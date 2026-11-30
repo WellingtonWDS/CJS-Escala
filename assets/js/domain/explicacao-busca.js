@@ -29,6 +29,7 @@ export const TIPOS_TENTATIVA = {
   funcao_periodo: "Alternar função por horário",
   funcoes_combinadas: "Realocar funções com substituto",
   funcoes_periodo_combinadas: "Combinar funções por horário",
+  compensacao_semanal: "Trabalhar no dia curto e compensar as horas nos demais dias",
 };
 export const MOTIVOS_BUSCA = {
   configuracao:["Troca incompatível com as folgas cadastradas","As trocas propostas foram verificadas, mas não podem substituir folgas fixas ou desrespeitar os dias permitidos."],

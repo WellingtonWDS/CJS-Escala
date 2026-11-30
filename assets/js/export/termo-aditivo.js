@@ -4,7 +4,7 @@
  * ficam em branco e todo o texto deve ser conferido pela assessoria. */
 import { configDaEscala } from "../domain/contexto-escala.js";
 import { diasDoModelo } from "../domain/modelo-escala.js";
-import { instrumentoValido } from "../domain/ec141.js";
+import { instrumentoValido, acordoIndividualValido } from "../domain/ec141.js";
 import { dateFromKey, getMonday, isoDate, horarioComDia } from "../domain/datas-horas.js";
 import { formatCnpj } from "../shared/empresas.js";
 
@@ -160,6 +160,9 @@ export function montarTermosAditivos(state, { empresa = "", servidor = null, cla
     if (maiorDia > 480) {
       const i = config.instrumentoColetivo || {};
       const act = trabalho.find((d) => instrumentoValido(config, d.data, "compensacaoDiaria"));
+      if (!act && acordoIndividualValido(config))
+        add("distribuicao", `As partes ajustam, por este acordo individual escrito, a compensação de jornada entre os dias da mesma semana (art. 59, §§ 5º e 6º, da CLT): a duração diária poderá chegar a ${horas(Math.round(Number(config.acordoIndividual.limiteDiario) * 60))}, sem ultrapassar a duração semanal contratada, com distribuição em até ${horas(maiorDia)} diárias conforme a escala.`);
+      else
       add("distribuicao", `A distribuição da jornada em até ${horas(maiorDia)} diárias observa o seguinte fundamento: ${act && i.identificacao ? `${i.identificacao}, vigente de ${i.inicio.split("-").reverse().join("/")} a ${i.fim.split("-").reverse().join("/")}` : "______________________________________________________________"}.`);
     }
     if (!fase40 && contratoMin > 40 * 60) add("segundaEtapa", "A partir de 16/12/2027, a duração normal do trabalho não excederá 40 (quarenta) horas semanais, mediante novo ajuste de horário entre as partes.");

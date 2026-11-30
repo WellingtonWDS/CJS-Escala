@@ -42,5 +42,5 @@ test("sem ACT, ninguém perde horas para trabalhar no sábado curto; a recomenda
   const s = cenarios()[0].drafts[0].state;
   const c = converter(s, { ...s.destinoConversao, periodo: "2027-03", fase: "transicao42", folgas: "distribuir" });
   assert.ok(c.comparacao.pessoas.every((p) => !p.deficits));
-  assert.match(c.comparacao.jornadaCurta.join(" "), /ACT\/CCT com compensação diária.*revezamento quinzenal do sábado/);
+  assert.match(c.comparacao.jornadaCurta.join(" "), /ACT\/CCT ou acordo individual com compensação.*revezamento quinzenal do sábado/);
 });

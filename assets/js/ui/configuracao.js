@@ -88,8 +88,31 @@ export function createConfiguracaoUI({
 
     const comp = document.getElementById("instrumento-compensacao");
     comp.value = state.instrumentoCompensacao;
+    // Acordo individual: permissão para compensar e limite diário (8h a 10h).
+    state.acordoIndividual ||= { compensacao: false, limiteDiario: 10 };
+    const acordo = document.getElementById("acordo-individual");
+    const mostrarAcordo = () => { if (acordo) acordo.hidden = state.instrumentoCompensacao !== "acordo_individual"; };
+    mostrarAcordo();
+    const acordoComp = document.getElementById("acordo-compensacao"), acordoLim = document.getElementById("acordo-limite");
+    if (acordoComp && acordoLim) {
+      acordoComp.checked = state.acordoIndividual.compensacao === true;
+      acordoLim.value = String(state.acordoIndividual.limiteDiario ?? 10);
+      acordoLim.disabled = !acordoComp.checked;
+      acordoComp.onchange = () => {
+        state.acordoIndividual.compensacao = acordoComp.checked;
+        acordoLim.disabled = !acordoComp.checked;
+        onInstrumentoChange(); invalidarEscala(); saveState();
+      };
+      acordoLim.onchange = () => {
+        const v = Math.min(10, Math.max(8, Math.round((Number(acordoLim.value) || 10) * 4) / 4));
+        acordoLim.value = String(v);
+        state.acordoIndividual.limiteDiario = v;
+        onInstrumentoChange(); invalidarEscala(); saveState();
+      };
+    }
     comp.onchange = (e) => {
       state.instrumentoCompensacao = e.target.value;
+      mostrarAcordo();
       onInstrumentoChange();
       invalidarEscala();
       renderRegimeAlerta();

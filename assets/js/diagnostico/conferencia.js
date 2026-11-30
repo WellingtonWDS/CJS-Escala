@@ -212,7 +212,7 @@ export function conferirDiagnostico(diagnostico, state) {
   const condicoes = valor("q25") || [];
   if (condicoes.includes("12×36") && config.tipoEscala !== "12x36")
     add("alerta", ["q25"], "Regime 12×36", "O diagnóstico indica que o instrumento prevê 12×36, mas a escala não usa esse regime. Confira se algum grupo deveria estar em 12×36.");
-  if (condicoes.includes("Compensação diária") && !(decl && decl.compensacaoDiaria))
+  if (condicoes.includes("Compensação diária") && !(decl && decl.compensacaoDiaria) && config.instrumentoCompensacao !== "acordo_individual")
     add("alerta", ["q25"], "Compensação diária", "O diagnóstico indica compensação diária no instrumento, mas ela não está declarada no preenchimento; a escala não usa jornadas acima de 8h por essa autorização.");
   const noturno = resultado.some((r) => diasTrab(r).some((d) => {
     for (let m = d.entradaMin; m < d.saidaMin; m += 15) { const h = ((m % 1440) + 1440) % 1440; if (h >= 1320 || h < 300) return true; }

@@ -48,6 +48,9 @@ export function createDefaultState(now = new Date()) {
       turnosIninterruptos: false,
     },
     instrumentoCompensacao: "nenhuma",
+    // Acordo individual de compensação (hipótese em debate para a EC 141): permite
+    // compensar horas entre os dias da semana até o limite diário informado.
+    acordoIndividual: { compensacao: false, limiteDiario: 10 },
     feriados: [],
     feriadosLocais: [],
     feriadosConfigurados: [],

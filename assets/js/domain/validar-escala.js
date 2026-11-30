@@ -129,6 +129,8 @@ export function createValidacao(state, jornada, feriados) {
         const fundamento =
           state.instrumentoCompensacao === "act_cct"
             ? "Há ACT/CCT informado; confirme que a cláusula efetivamente autoriza a distribuição utilizada."
+            : state.instrumentoCompensacao === "acordo_individual"
+            ? "Acima do limite diário do acordo individual de compensação informado (ou o acordo não autoriza compensação). Revise o acordo na Configuração inicial."
             : "Não foi indicada base suficiente para presumir a compensação. Verifique ACT/CCT ou outra hipótese legal aplicável.";
         out.push(
           issue(

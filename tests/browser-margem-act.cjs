@@ -33,11 +33,27 @@ module.exports = async ({ browser, baseURL }) => {
     assert.deepEqual(janelas, [{ inicio: "23:00", fim: "02:00" }]);
     await page.locator('[data-etapa-link="sec-tipo"]').click();
     assert.match(await page.locator("#instrumento-compensacao").locator("xpath=..").innerText(), /facultativo.*necessário/s);
+    // Acordo individual: permissão para compensar e limite diário (8h a 10h).
+    assert.equal(await page.locator("#acordo-individual").isVisible(), false);
+    await page.locator("#instrumento-compensacao").selectOption("acordo_individual");
+    assert.equal(await page.locator("#acordo-individual").isVisible(), true);
+    assert.equal(await page.locator("#acordo-limite").isDisabled(), true);
+    await page.locator("#acordo-compensacao").check();
+    await page.locator("#acordo-limite").fill("11");
+    await page.locator("#acordo-limite").dispatchEvent("change");
+    assert.equal(await page.locator("#acordo-limite").inputValue(), "10");
+    await page.locator("#acordo-limite").fill("9.5");
+    await page.locator("#acordo-limite").dispatchEvent("change");
+    const acordo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")));
+    assert.equal(acordo.instrumentoCompensacao, "acordo_individual");
+    assert.deepEqual(acordo.acordoIndividual, { compensacao: true, limiteDiario: 9.5 });
+    await page.locator("#instrumento-compensacao").selectOption("nenhuma");
+    assert.equal(await page.locator("#acordo-individual").isVisible(), false);
     await page.locator("#instrumento-detalhes > summary").click();
     const guia = page.locator("[data-act-guia]");
     assert.match(await guia.innerText(), /Facultativo[\s\S]*Necessário[\s\S]*Mais de 8h24 por dia/);
     assert.deepEqual(errors, []);
-    console.log("OK: margem antes/depois do funcionamento, janelas do almoço na Jornada e guia de quando preencher o ACT/CCT");
+    console.log("OK: margem antes/depois do funcionamento, janelas do almoço na Jornada, acordo individual de compensação e guia de quando preencher o ACT/CCT");
   } finally {
     await ctx.close();
   }

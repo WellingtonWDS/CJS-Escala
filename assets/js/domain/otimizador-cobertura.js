@@ -15,6 +15,7 @@ import { calcularPausaEfetiva } from "./cobertura.js";
 import { createFeriados } from "./feriados.js";
 import { contextoModelo, periodoModelo } from "./modelo-escala.js";
 import { configDoPerfil } from "./perfil-dominio.js";
+import { limiteDiario } from "./ec141.js";
 import { iniciosIntervalo, janelasAlmoco } from "./politica-intervalo.js";
 import { pausaMinimaPlanejada, funcionamentoDoDia } from "./janelas-planejamento.js";
 import { trabalhoDentroDoFuncionamento } from "./funcionamento-empresa.js";
@@ -117,7 +118,13 @@ export function limitesCobertura(config, escala, ctx) {
     const semana = semanaDe(d.data);
     const menor = Math.min(...r.dias.filter((x) => trabalha(x) && semanaDe(x.data) === semana && ctx.podeMudar(config, r.colaborador, x) &&
       ctx.podeVirarFolga(config, r.colaborador, x)).map((x) => Math.round(x.horas * 60) + pausaMinimaPlanejada(x.intervaloReduzido?.de ?? x.intervaloMin ?? 0)));
-    return ctx.janelas(config, r.colaborador, d).filter((j) => j.fim - j.inicio >= menor);
+    // Compensação semanal: um turno menor nesse dia, com os demais dias até o limite
+    // diário (ACT/CCT, acordo individual ou o limite geral), mantém a carga da semana.
+    const dias = r.dias.filter((x) => trabalha(x) && semanaDe(x.data) === semana);
+    const total = dias.reduce((t, x) => t + Math.round(x.horas * 60), 0);
+    const limite = Math.round(limiteDiario(configDoPerfil(config, r.colaborador) || config, d.data, r.colaborador) * 60);
+    return ctx.janelas(config, r.colaborador, d).filter((j) => j.fim - j.inicio >= menor ||
+      (dias.length > 1 && Math.min(j.fim - j.inicio, limite) + (dias.length - 1) * limite >= total));
   };
   for (const f of modelo.funcoes) {
     const habilitados = escala.resultado.filter((r) => habilitadoPara(r.colaborador, f.nome));
@@ -147,7 +154,9 @@ export function limitesCobertura(config, escala, ctx) {
           disponiveis++;
           for (const j of js) for (let t = j.inicio; t < Math.min(DIA, j.fim); t++) pode[t]++;
           const semana = r.dias.filter((x) => semanaDe(x.data) === semanaDe(data) && trabalha(x));
-          const horasMax = Math.max(0, ...semana.map((x) => Math.round(x.horas * 60)));
+          // Com a compensação semanal, um dia pode subir até o limite diário.
+          const horasMax = Math.max(0, ...semana.map((x) => Math.round(x.horas * 60)),
+            semana.length ? Math.round(limiteDiario(configDoPerfil(config, r.colaborador) || config, data, r.colaborador) * 60) : 0);
           // A busca nunca aumenta a pausa: a maior pausa possível é a já preenchida.
           const pausaMax = Math.max(0, ...semana.map((x) => x.intervaloReduzido?.de ?? x.intervaloMin ?? 0));
           capMax = Math.max(capMax, Math.min(horasMax || DIA, Math.max(...js.map((j) => j.fim - j.inicio))));
@@ -543,9 +552,12 @@ export function diasDeJornadaCurta(config, escala) {
       const capacidade = Math.max(0, janela - (janela > 360 ? 60 : janela > 240 ? 15 : 0));
       if (capacidade + pausa >= diario + pausa || capacidade >= diario) continue;
       // Máximo semanal trabalhando nesse dia, com os demais dias no limite diário.
+      // Demais dias até o limite diário: com compensação (ACT/CCT ou acordo individual)
+      // podem passar da jornada média e compensar o dia curto.
+      const limite = Math.max(diario, Math.round(limiteDiario(configDoPerfil(config, r.colaborador) || config, semana[0].data, r.colaborador) * 60));
       const outros = (config.diasTrabalho || []).filter((w) => w !== weekday).map((w) => {
         const g = funcionamentoDoDia(config, w);
-        return g ? Math.min(diario, g.saida - g.entrada - (g.saida - g.entrada > 360 ? 60 : 0)) : 0;
+        return g ? Math.min(limite, g.saida - g.entrada - (g.saida - g.entrada > 360 ? 60 : 0)) : 0;
       }).sort((a, b) => b - a).slice(0, dias - 1);
       const maximo = capacidade + outros.reduce((s, v) => s + v, 0);
       if (maximo >= alvo) continue;
@@ -598,7 +610,7 @@ export function recomendacoesJornadaCurta(config, escala, lacunas) {
     const porFuncao = new Map();
     for (const l of descobertas) porFuncao.set(l.funcao, Math.max(porFuncao.get(l.funcao) || 0, l.faltantes));
     const funcoes = [...porFuncao].map(([f, n]) => `${n} na função ${f}`).join(", ");
-    textos.push(`Aos ${NOMES_DIA[c.weekday]} a empresa funciona das ${minToTime(c.janela.entrada)} às ${minToTime(c.janela.saida)}. Quem trabalha nesse dia não completa as ${horasTexto(c.alvoMin)} semanais (máximo de ${horasTexto(c.maximoSemanalMin)} com os demais dias no limite diário), o que exigiria reduzir a carga — e a redução salarial é vedada (art. 2º da EC 141). Para cobrir esse dia: contratar colaborador(es) específico(s) para os ${NOMES_DIA[c.weekday]} (${funcoes}, ${horasTexto(c.janela.saida - c.janela.entrada)} por dia) ou reduzir a carga contratual das atuais para ${horasTexto(c.maximoSemanalMin)} semanais, mantendo o salário. Outras saídas: ACT/CCT com compensação diária (até 10h), para que quem trabalha no sábado complete as horas nos demais dias — dentro do funcionamento ou da margem da aba Jornada —, ou o revezamento quinzenal do sábado em Folgas da proposta.`);
+    textos.push(`Aos ${NOMES_DIA[c.weekday]} a empresa funciona das ${minToTime(c.janela.entrada)} às ${minToTime(c.janela.saida)}. Quem trabalha nesse dia não completa as ${horasTexto(c.alvoMin)} semanais (máximo de ${horasTexto(c.maximoSemanalMin)} com os demais dias no limite diário), o que exigiria reduzir a carga — e a redução salarial é vedada (art. 2º da EC 141). Para cobrir esse dia: contratar colaborador(es) específico(s) para os ${NOMES_DIA[c.weekday]} (${funcoes}, ${horasTexto(c.janela.saida - c.janela.entrada)} por dia) ou reduzir a carga contratual das atuais para ${horasTexto(c.maximoSemanalMin)} semanais, mantendo o salário. Outras saídas: ACT/CCT ou acordo individual com compensação (até 10h por dia), para que quem trabalha no sábado complete as horas nos demais dias — dentro do funcionamento ou da margem da aba Jornada —, ou o revezamento quinzenal do sábado em Folgas da proposta.`);
   }
   return textos;
 }

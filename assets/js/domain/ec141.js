@@ -125,7 +125,8 @@ export function distribuicaoTransitoria42(state, value, c = {}) {
   return TRANSICAO_42_SEM_ACT.ativa &&
     (antecipada || (data >= TRANSICAO_42_SEM_ACT.inicio && data <= TRANSICAO_42_SEM_ACT.fim)) &&
     state.tipoEscala === "5x2" &&
-    state.instrumentoCompensacao === "nenhuma" &&
+    // O acordo individual não afasta a distribuição transitória de até 8h24.
+    ["nenhuma", "acordo_individual"].includes(state.instrumentoCompensacao) &&
     referencia.horas === 42 && !referencia.semLimiteJornada;
 }
 /* Regra anterior à liminar: preservada para eventual reversão.
@@ -144,7 +145,24 @@ export function limiteDiario(state, data, c = {}) {
   const limite = Number(i.limiteDiario);
   if (instrumentoValido(state, data, "compensacaoDiaria") && limite >= 8 && limite <= 24)
     return limite;
+  // Acordo individual de compensação: nunca menos do que valeria sem ele.
+  if (acordoIndividualValido(state))
+    return Math.max(Number(state.acordoIndividual.limiteDiario),
+      limiteDiario({ ...state, instrumentoCompensacao: "nenhuma" }, data, c));
   return distribuicaoTransitoria42(state, data, c) ? TRANSICAO_42_SEM_ACT.limiteDiario : 8;
+}
+/** Acordo individual escrito de compensação de jornada (art. 59, §§ 5º e 6º, da CLT),
+ * hipótese defendida por parte dos especialistas para a EC 141 e ainda não
+ * confirmada. Limite de 8h a 10h por dia (no máximo 2h além das 8h). */
+export const LIMITE_ACORDO_INDIVIDUAL = Object.freeze({ minimo: 8, maximo: 10 });
+export function acordoIndividualValido(state) {
+  const a = state.acordoIndividual || {}, limite = Number(a.limiteDiario);
+  return state.instrumentoCompensacao === "acordo_individual" && a.compensacao === true &&
+    Number.isFinite(limite) && limite >= LIMITE_ACORDO_INDIVIDUAL.minimo && limite <= LIMITE_ACORDO_INDIVIDUAL.maximo;
+}
+/** Compensação de horas entre os dias autorizada (ACT/CCT ou acordo individual). */
+export function compensacaoDiariaAutorizada(state, data) {
+  return instrumentoValido(state, data, "compensacaoDiaria") || acordoIndividualValido(state);
 }
 export function unirDias(...listas) {
   return [...new Map(listas.flat().map((d) => [d.data, d])).values()].sort(

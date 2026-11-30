@@ -160,9 +160,14 @@ export function pendenciasPreenchimento(state, destino) {
         "Informe o instrumento para o regime 12×36 ao utilizar as condições especiais de cômputo.",
       );
   }
+  if (state.instrumentoCompensacao === "acordo_individual") {
+    const a = state.acordoIndividual || {}, limite = Number(a.limiteDiario);
+    if (a.compensacao && (!Number.isFinite(limite) || limite < 8 || limite > 10))
+      add("sec-tipo", "#acordo-limite", "Informe o limite diário do acordo individual (entre 8h e 10h).");
+  }
   if (
     state.instrumentoCompensacao &&
-    state.instrumentoCompensacao !== "nenhuma"
+    !["nenhuma", "acordo_individual"].includes(state.instrumentoCompensacao)
   ) {
     const i = state.instrumentoColetivo || {};
     if (!String(i.identificacao || "").trim())

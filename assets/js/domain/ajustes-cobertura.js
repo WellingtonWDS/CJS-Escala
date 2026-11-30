@@ -18,7 +18,7 @@ import {
   validarRestricoes,
 } from "./restricoes.js";
 import { apurarSemana } from "./resumo-semanal.js";
-import { VERSAO_REGRAS } from "./ec141.js";
+import { VERSAO_REGRAS, limiteDiario } from "./ec141.js";
 import {
   timeToMin,
   minToTime,
@@ -450,6 +450,84 @@ function* realocacoesComReforco(config, escala, c, d, novo) {
     ] };
   }
 }
+/* Compensação semanal: a pessoa passa a trabalhar no dia descoberto (ex.: sábado
+ * reduzido), folga num dia útil da mesma semana e as horas que sobram são
+ * distribuídas nos demais dias, até o limite diário (ACT/CCT ou acordo individual
+ * de compensação; sem eles, 8h ou 8h24). A carga semanal não muda. Na escala
+ * dinâmica, o mesmo arranjo vale em todas as semanas do mês em que for possível,
+ * mantendo o padrão; a semana da lacuna precisa aceitá-lo. */
+function planejarSemanaCompensada(config, c, alvo, folga, outros, funcao) {
+  if (!outros.length) return null;
+  const proprio = configDoPerfil(config, c) || config;
+  const limite = Math.round(limiteDiario(proprio, alvo.data, c) * 60);
+  const total = Math.round([folga, ...outros].reduce((s, d) => s + (d.horas || 0), 0) * 60);
+  // Maior janela disponível no dia que passa a ser trabalhado.
+  const j = janelas(config, c, alvo).sort((a, b) => (b.fim - b.inicio) - (a.fim - a.inicio))[0];
+  if (!j) return null;
+  const P = j.fim - j.inicio;
+  const possivel = P <= 240 ? P : P <= 255 ? 240 : P <= 375 ? P - 15 : P <= 420 ? 360 : P - 60;
+  const trabalhoAlvo = Math.min(possivel, limite, total - 60 * outros.length);
+  if (trabalhoAlvo < 120) return null;
+  const pausaAlvo = trabalhoAlvo <= 240 ? 0 : trabalhoAlvo <= 360 ? 15 : 60;
+  const meio = Math.round((j.inicio + (trabalhoAlvo + pausaAlvo) / 2 - pausaAlvo / 2) / 5) * 5;
+  const novoAlvo = horario(config, c, alvo, { horas: trabalhoAlvo / 60, intervaloMin: pausaAlvo, entradaMin: j.inicio,
+    intervaloInicioMin: pausaAlvo ? meio : null }, j.inicio, normalizarFuncao(funcao) === normalizarFuncao(c.cargo) ? undefined : funcao, true, pausaAlvo);
+  if (!novoAlvo) return null;
+  // Horas restantes nos outros dias, em minutos inteiros, sem passar do limite diário.
+  const restante = total - trabalhoAlvo, base = Math.floor(restante / outros.length);
+  let sobra = restante - base * outros.length;
+  const alteracoes = [];
+  for (const d of outros) {
+    const minutos = base + (sobra-- > 0 ? 1 : 0);
+    if (minutos > limite) return null;
+    if (minutos === Math.round((d.horas || 0) * 60)) continue; // dia sem mudança
+    const modelo = { ...d, horas: minutos / 60 };
+    const duracao = minutos + (d.intervaloMin || 0);
+    // Mantém a entrada; se a saída passar do funcionamento, antecipa a entrada.
+    const opcoes = [d.entradaMin, ...janelas(config, c, d).map((x) => x.fim - duracao)].filter((m) => m <= d.entradaMin);
+    let novo = null;
+    for (const inicio of opcoes) if ((novo = horario(config, c, d, modelo, inicio, d.funcaoAlocada))) break;
+    if (!novo) return null;
+    if (d.funcaoAlocada === undefined) delete novo.funcaoAlocada;
+    alteracoes.push({ colaboradorId: c.id, data: d.data, antes: structuredClone(d), depois: { ...novo, ajusteAutomatico: true } });
+  }
+  return [
+    { colaboradorId: c.id, data: alvo.data, antes: structuredClone(alvo), depois: { ...novoAlvo, ajusteAutomatico: true } },
+    { colaboradorId: c.id, data: folga.data, antes: structuredClone(folga), depois: transformarEmFolga(folga) },
+    ...alteracoes,
+  ];
+}
+function* compensacaoSemanal(config, escala, lacuna) {
+  const fixa = config.modeloEscala === "fixa";
+  for (const r of escala.resultado) {
+    const c = r.colaborador, proprio = configDoPerfil(config, c) || config;
+    if (!habilitadoPara(c, lacuna.funcao) || proprio.tipoEscala === "12x36" || proprio.cicloQuadro) continue;
+    const alvo = r.dias.find((d) => d.data === lacuna.data);
+    if (!alvo || !podeTrabalhar(config, r, alvo)) continue;
+    const semanaLacuna = semana(lacuna.data);
+    // Só para dia curto: se a jornada habitual cabe no dia, a troca simples de folga resolve.
+    const habitual = Math.max(0, ...r.dias.filter((d) => trabalha(d) && semana(d.data) === semanaLacuna)
+      .map((d) => Math.round((d.horas || 0) * 60) + pausaMinimaPlanejada(d.intervaloMin || 0)));
+    if (!janelas(config, c, alvo).some((j) => j.fim - j.inicio < habitual)) continue;
+    const folgas = [...new Set(r.dias.filter((d) => semana(d.data) === semanaLacuna && trabalha(d) &&
+      podeMudar(config, c, d) && podeVirarFolga(config, c, d)).map((d) => d.weekday))];
+    const semanas = fixa ? [semanaLacuna] : [...new Set(r.dias.filter((d) => noPeriodo(config, d)).map((d) => semana(d.data)))];
+    for (const wFolga of folgas) {
+      const alteracoes = [];
+      let ok = true;
+      for (const s of semanas) {
+        const dias = r.dias.filter((d) => semana(d.data) === s);
+        const a = dias.find((d) => d.weekday === alvo.weekday), f = dias.find((d) => d.weekday === wFolga);
+        const outros = dias.filter((d) => trabalha(d) && d !== f);
+        const plano = a && f && podeTrabalhar(config, r, a) && trabalha(f) && podeMudar(config, c, f) && podeVirarFolga(config, c, f) &&
+          outros.every((d) => podeMudar(config, c, d)) ? planejarSemanaCompensada(config, c, a, f, outros, lacuna.funcao) : null;
+        if (plano) alteracoes.push(...plano);
+        else if (s === semanaLacuna) { ok = false; break; }
+      }
+      if (ok && alteracoes.length) yield { tipo: "compensacao_semanal", recorrentes: !fixa, alteracoes };
+    }
+  }
+}
 function* candidatos(config, escala, lacuna, registrarTriagem = () => {}) {
   for (const r of escala.resultado) {
     const c = r.colaborador,
@@ -802,6 +880,14 @@ export function buscarAjustesCobertura(config, opcoes = {}) {
       if (minutosFaltantes(rel) <= limites.limiteInferiorMin) { yield* candidatosRateio(config,escala,podeMudar); return; }
       function* diretas() {
         yield* candidatosRateio(config,escala,podeMudar);
+        // Compensação semanal para as lacunas em dias de folga (ex.: sábado reduzido).
+        const diasLacuna=new Set();
+        for(const lacuna of prioritarias){
+          const k=`${lacuna.data}|${normalizarFuncao(lacuna.funcao)}`;
+          if(diasLacuna.has(k))continue;
+          diasLacuna.add(k);
+          yield* compensacaoSemanal(config,escala,lacuna);
+        }
         for(const lacuna of prioritarias) yield* candidatos(config,escala,lacuna,registroBusca.registrarTriagem);
       }
       const tetoDiretas=Math.min(limiteTentativas,tentativas+Math.max(1,Math.min(80,Math.floor((limiteTentativas-tentativas)/3))));

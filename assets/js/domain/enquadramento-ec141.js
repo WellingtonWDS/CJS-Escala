@@ -133,6 +133,16 @@ export function validarEnquadramento(state, c, dias) {
     );
   const i = state.instrumentoColetivo || {};
   if (state.instrumentoCompensacao !== "nenhuma") {
+    if (state.instrumentoCompensacao === "acordo_individual")
+      out.push(
+        issue(
+          "ACORDO_INDIVIDUAL",
+          "pendencia",
+          state.acordoIndividual?.compensacao
+            ? `Compensação por acordo individual, até ${String(state.acordoIndividual.limiteDiario).replace(".", ",")}h por dia: hipótese defendida por parte dos especialistas para a EC 141 (art. 59, §§ 5º e 6º, da CLT), ainda sem confirmação na lei, na regulamentação ou nos tribunais. Formalize o acordo por escrito com cada colaborador e acompanhe a regulamentação; se não for admitido, as horas acima do limite sem ACT/CCT serão extras.`
+            : "Acordo individual informado sem permissão para compensação de jornada: o limite diário continua o mesmo de quem não tem acordo.",
+        ),
+      );
     if (state.instrumentoCompensacao === "banco")
       out.push(
         issue(

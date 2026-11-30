@@ -1,5 +1,6 @@
 import {
   instrumentoValido,
+  acordoIndividualValido,
   distribuicaoTransitoria42,
   dataValida,
   TRANSICAO_42_SEM_ACT,
@@ -34,6 +35,7 @@ export function permiteSimular42(state, periodo) {
   };
   const i = state.instrumentoColetivo || {};
   const coletivo = (data) =>
+    (acordoIndividualValido(state) && Number(state.acordoIndividual.limiteDiario) >= 8.4) ||
     i.compativelEC141 === true &&
     Number.isFinite(Number(i.limiteDiario)) &&
     Number(i.limiteDiario) >= 8.4 &&
