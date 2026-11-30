@@ -307,14 +307,16 @@ export async function initRemoteWorkspace({
           state.proximoId = 1;
         }
       }
-      const local = workspace.activate({ ...s, revision }, state, {allowVolatile:true,persistContextOnFailure:false});
+      // A empresa escolhida fica registrada mesmo sem espaço para a cópia local: ao
+      // recarregar, o preenchimento salvo é reaberto do servidor (ver main.js).
+      const local = workspace.activate({ ...s, revision }, state, {allowVolatile:true});
       if(local.cached) { window.location.reload(); return true; }
       // A reload would discard the only in-memory copy of the selected server snapshot.
       app.init({preserveSavedPeriod:true,resetView:true});
       dialog.close();
       await refreshCurrent();
       window.dispatchEvent(new window.Event("cjs-plan-refresh"));
-      current("status").textContent += " Sem espaço para a cópia local: este preenchimento está aberto nesta aba. O que já foi salvo permanece no servidor. Salve novas alterações antes de sair; se recarregar, selecione o preenchimento novamente pelo servidor.";
+      current("status").textContent += " Sem espaço para a cópia local: este preenchimento está aberto nesta aba. O que já foi salvo permanece no servidor. Salve novas alterações antes de sair; ao recarregar, a empresa continua aberta e o preenchimento é reaberto pelo servidor.";
       painel(true);
       return true;
   }

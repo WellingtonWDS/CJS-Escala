@@ -50,6 +50,39 @@ export function createWorkspace(raw, userId) {
   } catch {}
   const cacheKey = (c) =>
     `${prefix}:${c?.officeId || "pending"}:${c?.companyId || "pending"}:${c?.draftId || "new"}`;
+  /* Cópias locais descartáveis quando falta espaço: primeiro as cópias de
+   * recuperação (":previous") de outros preenchimentos, depois as cópias de outros
+   * preenchimentos já salvos no servidor (reabertas de lá). Nunca remove a cópia em
+   * uso, envios pendentes nem preenchimentos novos ainda não salvos. */
+  function descartaveis(manter) {
+    if (typeof raw.key !== "function" || !Number.isInteger(raw.length)) return [];
+    const chaves = [];
+    for (let i = 0; i < raw.length; i++) {
+      const k = raw.key(i);
+      if (k && k.startsWith(`${prefix}:`) && k !== contextKey) chaves.push(k);
+    }
+    const salvo = /:[0-9a-f-]{36}:[0-9a-f-]{36}:[0-9a-f-]{36}$/i;
+    const pendentes = new Set(chaves.filter((k) => k.endsWith(":pending")).map((k) => k.slice(0, -":pending".length)));
+    const anteriores = chaves.filter((k) => k.endsWith(":previous") && k !== `${manter}:previous`);
+    const outras = chaves.filter((k) => salvo.test(k) && k !== manter && !pendentes.has(k));
+    return [...anteriores, ...outras];
+  }
+  function gravar(chave, valor, manter = chave) {
+    try {
+      raw.setItem(chave, valor);
+      return;
+    } catch (error) {
+      for (const k of descartaveis(manter)) {
+        if (k === chave) continue;
+        raw.removeItem(k);
+        try {
+          raw.setItem(chave, valor);
+          return;
+        } catch {}
+      }
+      throw error;
+    }
+  }
   return {
     context: () => (context ? { ...context } : null),
     cacheVolatile: () => volatileSnapshots.has(cacheKey(context)),
@@ -68,7 +101,8 @@ export function createWorkspace(raw, userId) {
             ? JSON.stringify(compactarSnapshot(JSON.parse(v)))
             : v;
         try {
-          raw.setItem(target, serialized);
+          if (k === STORAGE_KEY) gravar(target, serialized);
+          else raw.setItem(target, serialized);
           volatileSnapshots.delete(target);
         } catch (error) {
           if (k === STORAGE_KEY) volatileSnapshots.set(target, serialized);
@@ -105,11 +139,11 @@ export function createWorkspace(raw, userId) {
           try {
             recovery = JSON.stringify(compactarSnapshot(JSON.parse(previous)));
           } catch {}
-          raw.setItem(`${cacheKey(c)}:previous`, recovery);
+          gravar(`${cacheKey(c)}:previous`, recovery, cacheKey(c));
           volatileSnapshots.delete(`${cacheKey(c)}:previous`);
         }
-        raw.setItem(cacheKey(c), serialized);
-        raw.setItem(contextKey, JSON.stringify(c));
+        gravar(cacheKey(c), serialized);
+        gravar(contextKey, JSON.stringify(c), cacheKey(c));
         volatileSnapshots.delete(cacheKey(c));
       } catch (error) {
         if (!allowVolatile) throw error;
@@ -149,6 +183,8 @@ export function createWorkspace(raw, userId) {
       return active;
     },
     legacy: () => raw.getItem(STORAGE_KEY),
+    /** Há cópia local (durável ou só nesta aba) do preenchimento? */
+    temCopia: (c = context) => volatileSnapshots.has(cacheKey(c)) || raw.getItem(cacheKey(c)) != null,
     cached: (c) => {
       const value =
         volatileSnapshots.get(cacheKey(c)) ?? raw.getItem(cacheKey(c));

@@ -146,3 +146,56 @@ test("snapshot remoto em memória preserva recuperação local anterior do mesmo
   w.activate(c, { ...incoming, mes: 4 });
   assert.deepEqual(w.previous(), incoming);
 });
+
+/** Armazenamento com limite de tamanho, como o localStorage do navegador. */
+function limitado(limite) {
+  const map = new Map();
+  const total = () => [...map].reduce((s, [k, v]) => s + k.length + v.length, 0);
+  return {
+    map,
+    get length() { return map.size; },
+    key: (i) => [...map.keys()][i] ?? null,
+    getItem: (k) => map.get(k) ?? null,
+    setItem(k, v) {
+      const antes = map.get(k);
+      map.set(k, v);
+      if (total() > limite) {
+        if (antes === undefined) map.delete(k); else map.set(k, antes);
+        throw new Error("QuotaExceededError");
+      }
+    },
+    removeItem: (k) => map.delete(k),
+  };
+}
+test("sem espaço, abrir outra empresa descarta cópias de outros preenchimentos salvos e mantém a empresa escolhida após recarregar", () => {
+  const office = c.officeId, d = (n) => `50000000-0000-0000-0000-00000000000${n}`;
+  const empresaA = "30000000-0000-0000-0000-00000000000a", empresaB = "30000000-0000-0000-0000-00000000000b";
+  const estado = base(), tamanho = JSON.stringify(estado).length;
+  const r = limitado(tamanho * 2.6);
+  const w = create(r, user);
+  // Preenchimento salvo da empresa A (cópia local) e um novo, não salvo, da empresa B.
+  w.activate({ officeId: office, companyId: empresaA, draftId: d(1), revision: 1 }, estado);
+  w.activate({ officeId: office, companyId: empresaB, draftId: null, revision: null }, { ...estado, mes: 2 });
+  // Abrir o preenchimento salvo da empresa B: não cabe sem descartar a cópia da A.
+  const alvo = { officeId: office, companyId: empresaB, draftId: d(2), revision: 3 };
+  assert.equal(w.activate(alvo, { ...estado, mes: 5 }, { allowVolatile: true }).cached, true);
+  // Recarregar: o contexto durável é o da empresa B.
+  const recarregado = create(r, user);
+  assert.deepEqual(recarregado.context(), alvo);
+  assert.equal(JSON.parse(recarregado.storage.getItem(key)).mes, 5);
+  // A cópia descartada era de um preenchimento salvo no servidor; o novo não salvo ficou.
+  assert.equal(recarregado.temCopia({ officeId: office, companyId: empresaA, draftId: d(1) }), false);
+  assert.equal(recarregado.temCopia({ officeId: office, companyId: empresaB, draftId: null }), true);
+});
+test("sem espaço nem para a cópia, a empresa escolhida continua registrada para reabrir pelo servidor", () => {
+  const office = c.officeId, d = "50000000-0000-0000-0000-000000000009";
+  const r = limitado(JSON.stringify(base()).length * 1.3);
+  const w = create(r, user);
+  w.activate({ ...c, officeId: office }, base());
+  const grande = { ...base(), colaboradores: Array.from({ length: 40 }, (_, i) => ({ id: i + 1, nome: `Pessoa ${i}`, horasSemana: 44 })) };
+  const alvo = { officeId: office, companyId: "30000000-0000-0000-0000-00000000000b", draftId: d, revision: 2 };
+  assert.equal(w.activate(alvo, grande, { allowVolatile: true }).cached, false);
+  const recarregado = create(r, user);
+  assert.deepEqual(recarregado.context(), alvo);
+  assert.equal(recarregado.temCopia(), false);
+});

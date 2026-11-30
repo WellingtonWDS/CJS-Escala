@@ -41,6 +41,18 @@ if (session) {
         );
         if (!companies.some((c) => c.id === context.companyId))
           workspace.reset();
+        // Sem cópia local (faltou espaço no navegador): reabre o preenchimento salvo
+        // pelo servidor, mantendo a empresa que estava aberta.
+        else if (context.draftId && !workspace.temCopia()) {
+          const persistence = createRemotePersistence();
+          const row = await persistence.getDraft(context.officeId, context.companyId, context.draftId).catch(() => null);
+          if (row?.state && row.schema_version === 1) {
+            const { validateSnapshot } = await import("./state/workspace.js");
+            try {
+              workspace.activate({ ...context, revision: row.revision }, validateSnapshot(row.state), { allowVolatile: true });
+            } catch {} // formato incompatível: segue com o preenchimento vazio da empresa
+          }
+        }
       } catch {
         document.body.innerHTML =
           "<main><p>Não foi possível conferir o acesso à empresa. Recarregue a página para tentar novamente.</p></main>";

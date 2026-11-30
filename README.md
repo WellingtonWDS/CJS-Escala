@@ -4,6 +4,11 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Empresa aberta mantida ao recarregar a página — 30/11/2026
+
+- **Problema:** o navegador guarda uma cópia local de cada preenchimento aberto (com escalas e proposta). Quando o espaço do navegador (cerca de 5 MB) acabava, abrir outra empresa não conseguia gravar a cópia e, por segurança, a empresa anterior continuava registrada; ao dar F5, voltava a empresa antiga (ex.: Lanchonete DEMO).
+- **Correção** (`state/workspace.js`, `main.js`): sem espaço, o sistema descarta primeiro as cópias de recuperação e depois as cópias locais de outros preenchimentos já salvos no servidor (que são reabertos de lá). Nunca descarta a cópia em uso, envios pendentes nem preenchimentos novos ainda não salvos. A empresa escolhida fica sempre registrada; se ainda assim a cópia não couber, ao recarregar o preenchimento salvo é reaberto pelo servidor.
+
 ## Progresso da busca de ajustes no overlay de carregamento — 30/11/2026
 
 - Durante “Buscar ajustes de cobertura”, o overlay de carregamento mostra a barra de progresso e a descrição (“N alternativas avaliadas · N ajustes encontrados · sequências de até N operações”), atualizadas em tempo real. Antes, a barra ficava no painel, escondida atrás do overlay. Qualquer operação que marque a área de progresso com `data-loading-progresso` aparece da mesma forma (`ui/loading.js`).
