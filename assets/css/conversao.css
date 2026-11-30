@@ -104,3 +104,14 @@ html[data-theme="dark"] #conversao-visao-geral .conv-contratacao p { color: #d3d
 .escala-colaborador[data-a-contratar] { border-style: dashed !important; border-width: 2px !important; }
 .escala-colaborador[data-a-contratar]::before { content: "a contratar"; display: inline-block; margin-bottom: 3px; padding: 1px 7px; border-radius: 999px; background: #fff4dd; color: #8a4b00; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 html[data-theme="dark"] .escala-colaborador[data-a-contratar]::before { background: #3b2f1b; color: #ffdaa0; }
+/* Simulação manual de contratação (sempre disponível no resumo da proposta). */
+#conversao-visao-geral .conv-simular { border-style: dotted; border-color: #94a3b8; }
+#conversao-visao-geral .conv-simular summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1e3a5f; }
+#conversao-visao-geral .conv-simular[open] summary { margin-bottom: 8px; }
+.conv-simular-campos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.conv-simular-campos label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #33465b; }
+.conv-simular-campos select, .conv-simular-campos input { min-height: 36px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font-size: 13px; }
+.conv-simular-campos input { width: 110px; }
+html[data-theme="dark"] #conversao-visao-geral .conv-simular summary { color: #d3deea; }
+html[data-theme="dark"] .conv-simular-campos label { color: #d3deea; }
+html[data-theme="dark"] .conv-simular-campos select, html[data-theme="dark"] .conv-simular-campos input { background: #101b29; color: #e8eef7; border-color: #3b4e66; }

@@ -237,4 +237,5 @@ html[data-theme="dark"] #company-diagnostics {
  --diag-panel:var(--dark-raised);--diag-surface:var(--dark-surface);--diag-primary:var(--dark-primary);--diag-hover:var(--dark-hover);
 }
 html[data-theme="dark"] .ciclo-consecutiva th, html[data-theme="dark"] .ciclo-consecutiva td { border-color:var(--dark-line); }
+html[data-theme="dark"] .escala-legenda-marcas { color:var(--dark-muted, #b1bfd2); }
 }

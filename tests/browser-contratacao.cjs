@@ -26,8 +26,18 @@ module.exports = async ({ browser, baseURL }) => {
     await page.locator("[data-conv-sugestao-contratacao]").waitFor();
     salvo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")));
     assert.equal(salvo.destinoConversao.contratacoes.length, 0);
+    // Simulação manual, sempre disponível no resumo da proposta.
+    const simular = page.locator("[data-conv-simular-contratacao]");
+    await simular.locator("summary").click();
+    await simular.locator("[data-conv-simular-funcao]").selectOption("Caixa");
+    await simular.locator("[data-conv-simular-horas]").fill("30");
+    await clicarCalculo(page, "[data-conv-simular-incluir]");
+    await page.locator("[data-conv-contratados]").waitFor();
+    assert.match(await page.locator("[data-conv-contratados]").innerText(), /A contratar 1 — Caixa \(30h\)/);
+    salvo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")));
+    assert.deepEqual(salvo.destinoConversao.contratacoes, [{ funcao: "Caixa", horasSemana: 30 }]);
     assert.deepEqual(errors, []);
-    console.log("OK: contratação sugerida incluída na proposta com horário na grade e removida em seguida");
+    console.log("OK: contratação sugerida incluída na proposta com horário na grade e removida em seguida; simulação manual de contratação");
   } finally {
     await ctx.close();
   }

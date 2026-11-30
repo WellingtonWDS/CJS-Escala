@@ -155,6 +155,17 @@ export function createConversaoUI({
       });
       // Incluir/remover pessoas a contratar e gerar a proposta de novo.
       document.getElementById("conversao-visao-geral")?.addEventListener?.("click", (e) => {
+        const manual = e.target.closest?.("[data-conv-simular-incluir]");
+        if (manual) {
+          const caixa = manual.closest("[data-conv-simular-contratacao]");
+          const funcao = caixa.querySelector("[data-conv-simular-funcao]").value;
+          const horas = Math.round(Math.min(44, Math.max(1, Number(caixa.querySelector("[data-conv-simular-horas]").value) || 40)));
+          const quantidade = Math.round(Math.min(10, Math.max(1, Number(caixa.querySelector("[data-conv-simular-quantidade]").value) || 1)));
+          state.destinoConversao = { ...(state.destinoConversao || {}), contratacoes: [...(state.destinoConversao?.contratacoes || []),
+            ...Array.from({ length: quantidade }, () => ({ funcao, horasSemana: horas }))] };
+          el("btn-converter").click();
+          return;
+        }
         const incluir = e.target.closest?.("[data-conv-contratar]"), remover = e.target.closest?.("[data-conv-sem-contratacao]");
         if (!incluir && !remover) return;
         const atuais = state.destinoConversao?.contratacoes || [];

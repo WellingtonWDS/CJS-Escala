@@ -257,3 +257,4 @@ button[data-export-pdf]:hover:not(:disabled) { background:var(--dark-hover) !imp
  --diag-panel:var(--dark-raised);--diag-surface:var(--dark-surface);--diag-primary:var(--dark-primary);--diag-hover:var(--dark-hover);
 }
 .ciclo-consecutiva th, .ciclo-consecutiva td { border-color:var(--dark-line); }
+.escala-legenda-marcas { color:var(--dark-muted, #b1bfd2); }

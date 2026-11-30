@@ -1,4 +1,5 @@
-import { descricaoFuncoes } from "../shared/funcoes-horarios.js";
+import { marcasCard, legendaMarcas } from "./marcas-card.js";
+import { descricaoFuncoes, descricaoFuncoesCurta } from "../shared/funcoes-horarios.js";
 import { configurarFiltroFuncao } from "./filtro-funcao.js";
 import { renderAvisosEscala } from "./avisos-escala.js";
 import { bindArrasteEscala } from "./arrastar-escala.js";
@@ -26,6 +27,7 @@ import {
 } from "../domain/datas-horas.js";
 import { MESES, DIAS_SEMANA } from "../config/regras-jornada.js";
 import { escapeHtml } from "../shared/formatacao.js";
+
 
 export function createCalendarioUI({
   state,
@@ -410,10 +412,8 @@ export function createCalendarioUI({
                         : x.obj.status;
                 return `<button data-ri="${x.ri}" data-di="${x.r.dias.indexOf(x.obj)}"${x.r.colaborador.aContratar ? " data-a-contratar" : ""} class="escala-colaborador w-full text-left mb-2 last:mb-0 rounded border ${cls} hover:opacity-80" title="${escapeHtml(x.obj.restricao?.descricao || (trabalho ? "Trabalho" : x.obj.status === "NC" ? "Anterior à admissão" : "Folga"))}${trabalho && x.obj.intervaloInicioMin != null ? ` · Intervalo ${horarioComDia(x.obj.intervaloInicioMin)}–${horarioComDia(x.obj.intervaloFimMin)}` : ""} — clique para alterar">
               <div class="escala-colaborador-nome">${escapeHtml(x.r.colaborador.nome || "(sem nome)")}</div>
-              ${trabalho && (x.obj.funcaoAlocada || x.obj.alocacoesFuncao?.length) ? `<div class="escala-colaborador-detalhe font-semibold">Função: ${escapeHtml(descricaoFuncoes(x.r.colaborador, x.obj))}</div>` : ""}
-              ${x.obj.intervaloSugerido ? `<div class="escala-colaborador-detalhe font-semibold">Intervalo sugerido para cobertura</div>` : ""}
-              ${x.obj.intervaloReduzido ? `<div class="escala-colaborador-detalhe">Intervalo ajustado ao expediente (${fmtHoras(x.obj.intervaloReduzido.para / 60)})</div>` : ""}
-              ${x.obj.ajusteAutomatico ? `<div class="escala-colaborador-detalhe">Ajuste de cobertura aplicado</div>` : ""}
+              ${trabalho && (x.obj.funcaoAlocada || x.obj.alocacoesFuncao?.length) ? `<div class="escala-colaborador-detalhe font-semibold" title="${escapeHtml(descricaoFuncoes(x.r.colaborador, x.obj))}">Função: ${escapeHtml(descricaoFuncoesCurta(x.r.colaborador, x.obj))}</div>` : ""}
+              ${marcasCard(x.obj)}
               <div class="escala-colaborador-detalhe">${x.obj.restricao ? escapeHtml(x.obj.restricao.descricao) : status}${state.turnosRevezamento ? ` · ${x.obj.turno}` : ""}${x.obj.horas ? ` · ${fmtHoras(x.obj.horas)} trabalhadas` : ""}</div>
               ${trabalho && x.obj.horas ? `<div class="escala-colaborador-detalhe">Horário: ${horarioComDia(x.obj.entradaMin)}–${horarioComDia(x.obj.saidaMin)}</div><div class="escala-colaborador-detalhe">${x.obj.intervaloInicioMin != null && x.obj.intervaloFimMin != null ? `Intervalo: ${horarioComDia(x.obj.intervaloInicioMin)}–${horarioComDia(x.obj.intervaloFimMin)}` : "Sem intervalo"}</div>` : ""}
               ${(x.obj.creditoIntervaloCCT || 0) + (x.obj.creditoNoturnoCCT || 0) > 0 ? `<div class="escala-colaborador-detalhe font-semibold">${fmtHoras(x.obj.horasComputadasCCT)} computadas (CCT)</div>` : ""}
@@ -435,6 +435,7 @@ export function createCalendarioUI({
       }
 
       html += `</tbody></table></div></div>`;
+      html += legendaMarcas(html);
 
       // -------------------------------------------------------
       // RESUMO MENSAL — consolida o efeito das alterações feitas

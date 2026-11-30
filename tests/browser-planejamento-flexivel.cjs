@@ -37,7 +37,7 @@ module.exports = async ({browser,baseURL}) => {
    const depois=(await salvo()).escalaGerada;
    assert.equal(depois.coberturaOperacional.lacunas.length,0);
    assert(depois.resultado[0].dias.some(d=>d.alocacoesFuncao?.some(a=>a.funcao==='Caixa')));
-   assert.match(await page.locator('#resultado-gerar [data-escala-quadro]').innerText(),/11:00–12:00: Caixa/);
+   assert.match(await page.locator('#resultado-gerar [data-escala-quadro]').innerText(),/11:00–12:00: Caixa|Caixa 11:00–12:00/);
    const filtro=page.locator('#resultado-gerar [data-filtro-funcao]');
    await filtro.selectOption('funcao:caixa');
    assert.match(await filtro.innerText(),/Caixa/);

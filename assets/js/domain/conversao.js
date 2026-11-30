@@ -647,6 +647,9 @@ export function compararConversao(conversao) {
   return {
     status,
     contratacaoSugerida,
+    cargaContratacao: Math.min(44, cargaContratacao || 40),
+    funcoesContratacao: [...new Map(config.colaboradores.filter((c) => !c.aContratar && String(c.cargo || "").trim())
+      .map((c) => [String(c.cargo).trim().toLocaleLowerCase("pt-BR"), String(c.cargo).trim()])).values()],
     contratados: config.colaboradores.filter((c) => c.aContratar).map((c) => ({ id: c.id, nome: c.nome, funcao: c.cargo, horasSemana: c.horasSemana })),
     jornadaCurta: recomendacoesJornadaCurta(config, escala, cobertura.lacunas),
     domingo: {

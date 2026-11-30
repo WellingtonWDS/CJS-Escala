@@ -90,7 +90,16 @@ module.exports = async ({ browser, baseURL }) => {
         /Redistribuição encadeada de operações|Otimização global de folgas, horários, intervalos e funções/,
       );
       assert.deepEqual(await saved(), antes);
+      const alturaCards = () => page.evaluate(() => Math.max(0, ...[...document.querySelectorAll("#resultado-proposta .escala-colaborador")]
+        .filter((c) => c.getClientRects().length).map((c) => c.getBoundingClientRect().height)));
+      const alturaAntes = await alturaCards();
       await painel.locator("[data-ajuste-aplicar]").click();
+      // Os avisos do ajuste ficam no canto do card: não aumentam a altura do quadro.
+      await page.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); });
+      const alturaDepois = await alturaCards();
+      assert(alturaDepois - alturaAntes < 1, `Cards cresceram ${alturaAntes} → ${alturaDepois}`);
+      assert(await page.locator("#resultado-proposta .escala-colaborador-marcas").count(), "Ajustes aparecem como marcas no card");
+      assert.match(await page.locator("#resultado-proposta [data-legenda-marcas]").innerText(), /ajuste de cobertura aplicado/);
       let state = await saved();
       assert.equal(
         state.conversao.proposta.config.escalaGerada.coberturaOperacional

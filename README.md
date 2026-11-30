@@ -4,6 +4,11 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Altura dos cards após a busca e simulação manual de contratação — 30/11/2026
+
+- **Cards sem crescer após "Buscar ajustes de cobertura":** todos os cards do quadro têm a mesma altura (a do maior card). Os avisos “Ajuste de cobertura aplicado”, “Intervalo sugerido para cobertura” e “Intervalo ajustado ao expediente” ocupavam uma linha cada; um card com avisos aumentava todos. Agora viram símbolos no canto do card (↻, ⇄, ↓), com o texto completo ao passar o mouse e para leitor de tela, e uma legenda abaixo do quadro. A função do dia com alocação parcial mostra só o período em outra função (ex.: “Caixa 11:00–12:00”); a descrição completa fica no título.
+- **Simular contratação:** além da sugestão automática (que só aparece quando falta capacidade), o resumo da proposta tem **Simular contratação**, sempre disponível: escolha a função, a carga semanal e a quantidade e clique em **Incluir na proposta**.
+
 ## Janelas de início do almoço na aba Jornada — 30/11/2026
 
 - **Janelas cadastradas pela empresa:** a aba Jornada pede entre que horários o almoço (intervalo de 1h ou mais) pode começar, por exemplo 11:00 às 14:00. É possível adicionar mais de uma janela, para operação 24h ou turno noturno (ex.: 01:00 às 03:00), e a janela pode passar da meia-noite (23:00 às 02:00).
