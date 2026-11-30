@@ -27,6 +27,7 @@ module.exports = async ({ browser, baseURL }) => {
     assert.match(await page.locator("#conversao-visao-geral").innerText(), /suficiente/);
     // Análise: nota do revezamento; Pontos de atenção: semanas com sábado como informação.
     await page.locator('[data-conv-aba="analise"]').click();
+    await page.locator('#conversao-comparacao [data-conv-secoes="abrir"]').click();
     assert.match(await page.locator("[data-revezamento-quinzenal]").innerText(), /não reduz o salário/);
     assert.match(await page.locator("[data-folga-consecutiva]").innerText(), /Folga consecutiva a cada 2 meses[\s\S]*colada ao domingo/);
     assert.equal(salvo.destinoConversao.consecutiva, 2);

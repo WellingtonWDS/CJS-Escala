@@ -41,6 +41,9 @@ export function initConversaoLayout(document) {
     const ir = e.target.closest("[data-conv-ir]");
     if (!ir) return;
     mostrarAba(ir.dataset.convIr);
+    // Na análise, abre a seção do diagnóstico da equipe (horas descobertas).
+    const secao = ir.dataset.convIr === "analise" && raiz.querySelector('[data-conv-secao="equipe"]');
+    if (secao) secao.open = true;
     raiz.querySelector(".conv-abas")?.scrollIntoView({ block: "start", behavior: "smooth" });
   });
 

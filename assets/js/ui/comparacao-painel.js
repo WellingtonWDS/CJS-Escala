@@ -64,7 +64,7 @@ function contratacao(m) {
     : `<p>Não há horas descobertas na proposta. Se quiser, simule uma contratação mesmo assim.</p>`;
   return bloco + `<details class="conv-contratacao conv-simular" data-conv-simular-contratacao${descoberto.length && !incluidos.length ? " open" : ""}><summary>Simular contratação</summary>${resumo}<p>Ou escolha manualmente: inclui na proposta uma pessoa fictícia (“A contratar”), com horário e folgas na grade. Ela não entra na escala atual nem nos termos aditivos.</p><div class="conv-simular-campos">
     <label>Função<select data-conv-simular-funcao>${funcoes.map((f) => `<option value="${e(f)}"${f === funcaoPadrao ? " selected" : ""}>${e(f)}</option>`).join("")}</select></label>
-    <label>Carga semanal (h)<input type="number" data-conv-simular-horas min="1" max="44" step="0.25" value="${horasPadrao}"></label>
+    <label>Carga semanal (h)<input type="number" data-conv-simular-horas min="1" max="44" step="1" value="${horasPadrao}"></label>
     <label>Quantidade<input type="number" data-conv-simular-quantidade min="1" max="10" step="1" value="1"></label>
     <button type="button" class="conv-btn" data-conv-simular-incluir>Incluir na proposta</button></div></details>`;
 }
@@ -114,24 +114,58 @@ function notaAlmoco(config) {
     ? `<aside class="diagnostico-nota" data-nota-almoco><p><b>Início do almoço:</b> ${janelas.map((j) => `${fmt(j.inicio)} às ${fmt(j.fim)}`).join("; ")} (aba Jornada). Turnos em que nenhuma janela cabe usam a regra automática (3h a 6h após a entrada).</p></aside>`
     : `<aside class="diagnostico-nota" data-nota-almoco data-pendente><p><b>Janelas de início do almoço não preenchidas.</b> A proposta usou a regra automática (almoço entre 3h e 6h após a entrada). Preencha as janelas na aba Jornada para que os almoços sigam a rotina da empresa.</p></aside>`;
 }
+/** Seção recolhível da análise: título, contador de observações e resumo de uma
+ * linha no cabeçalho; o conteúdo só aparece quando a pessoa expande. */
+function secao(id, titulo, { qtd = 0, nivel = "info", resumo = "", conteudo = "", unidade = ["observação", "observações"] }) {
+  if (!conteudo.trim()) return "";
+  const rotulo = qtd ? `${qtd} ${qtd === 1 ? unidade[0] : unidade[1]}` : "";
+  return `<details class="conv-secao" data-conv-secao="${id}" data-nivel="${nivel}"><summary><span class="conv-secao-titulo">${titulo}</span>${qtd ? `<span class="conv-secao-qtd" data-nivel="${nivel}" aria-label="${rotulo}">${qtd}</span>` : ""}${resumo ? `<span class="conv-secao-resumo">${e(resumo)}</span>` : ""}</summary><div class="conv-secao-corpo">${conteudo}</div></details>`;
+}
 export function renderDetalhesConversao(c) {
   const m = c.comparacao, config = c.proposta.config, fixa = escalaFixa(config);
   const hora = n => n === 1440 ? "24:00" : minToTime(n);
-  return `<section class="diagnostico-conversao"><h3>${fixa ? "Comparação dos padrões semanais · 6×1 → 5×2" : "Comparação e suficiência da equipe"}</h3><p id="conversao-diagnostico">${c.desatualizada ? "Comparação desatualizada. Gere novamente antes de utilizar." : m.baseCobertura === "escala_atual" ? (m.status === "insuficiente" ? "O quadro atual é insuficiente para manter a presença atual, se essa cobertura continuar necessária." : "Sem demanda operacional confirmada, não é possível concluir se a equipe atende toda a empresa. A comparação usa a presença da escala atual.") : titulos[m.status]}</p>
-  ${fixa && !c.desatualizada && explicacaoSemanaFixa(config) ? `<aside class="diagnostico-nota" data-semana-calculo><p><b>Semana de cálculo.</b> ${e(explicacaoSemanaFixa(config))}</p></aside>` : ""}
-  ${c.desatualizada ? "" : notaAlmoco(config)}
-  ${c.desatualizada ? "" : renderDiagnosticoEquipe(m.diagnostico)}
-  ${rateios(config)}
-  ${c.desatualizada ? "" : domingos(m)}
-  ${!c.desatualizada && config.folgaConsecutiva ? folgaConsecutiva(config) : ""}
-  ${!c.desatualizada && config.folgasQuinzenal ? `<aside class="diagnostico-nota" data-revezamento-quinzenal><p><b>Revezamento quinzenal do sábado.</b> Em semanas alternadas, cada colaborador trabalha de segunda a sexta ou trabalha no sábado e folga em um dia útil; a equipe é dividida para cobrir todos os sábados. Nas semanas com sábado, a carga fica abaixo do alvo semanal porque o sábado é reduzido — isso não reduz o salário nem a carga contratual (art. 2º da EC 141) e aparece como informação, não como alerta. Para compensar horas entre as duas semanas, é preciso acordo de compensação ou ACT/CCT.</p></aside>` : ""}
-  ${!c.desatualizada && m.jornadaCurta?.length ? `<aside class="diagnostico-nota" data-jornada-curta>${m.jornadaCurta.map((t) => `<p>${e(t)}</p>`).join("")}</aside>` : ""}
-  ${c.buscaParcial || config.escalaGerada.limiteBuscaIntervalos ? '<aside class="diagnostico-nota">A busca atingiu seu limite de processamento. As sugestões não comprovam que esta seja a melhor escala possível nem que toda lacuna exija contratação.</aside>' : ""}
-  ${(m.avisos || []).length ? `<aside class="diagnostico-nota">${m.avisos.map(a=>`<p>${e(a)}</p>`).join("")}</aside>` : ""}
-  ${config.escalaGerada.realocacoesHabilitados?.length ? `<p data-realocacoes-habilitados>${config.escalaGerada.realocacoesHabilitados.length} dia(s) com colaborador habilitado cobrindo outra função: ${e([...new Set(config.escalaGerada.realocacoesHabilitados.map((x) => `${x.nome} → ${x.para}`))].join("; "))}. A função do dia aparece na grade.</p>` : ""}
-  ${config.escalaGerada.sugestoesIntervalos?.length ? `<p>${config.escalaGerada.sugestoesIntervalos.length} intervalo(s) redistribuído(s) na proposta para melhorar a cobertura. Confira os horários na grade.</p>` : ""}
-  ${tabela("Capacidade por função no período",["Função","Demanda (h-pessoa)","Trabalho proposto (h)","Lacunas (h-pessoa)","Pico de faltantes","Explicação"],m.funcoes.map(f=>`<tr><th scope="row">${e(f.funcao)}</th><td>${fmtHoras(f.necessarias)}</td><td>${fmtHoras(f.disponiveis)}</td><td>${fmtHoras(f.faltantes)}</td><td>${f.pico}</td><td>${e(f.insuficiencias.join(" ") || (f.faltantes ? "Revise a distribuição: insuficiência do quadro não comprovada." : "Referência atendida."))}</td></tr>`))}
-  ${tabela(fixa ? "Antes e depois por colaborador — semana recorrente" : "Antes e depois por colaborador — mesmo mês da proposta",["Colaborador","Função","Horas 6×1 → 5×2","Dias de trabalho","Dias sem trabalho","Semanas abaixo do alvo"],m.pessoas.map(p=>`<tr><th scope="row">${e(p.nome)}</th><td>${e(p.funcao || "Não informada")}</td><td>${fmtHoras(p.horasAntes)} → ${fmtHoras(p.horasDepois)}</td><td>${p.diasAntes} → ${p.diasDepois}</td><td>${p.folgasAntes} → ${p.folgasDepois}</td><td>${p.deficits}</td></tr>`))}
-  ${m.lacunas.length ? tabela(`Horários descobertos (${m.lacunas.length} faixas)`,[fixa?"Referência da semana":"Data","Função","Horário","Necessários","Presentes","Faltantes"],m.lacunas.map(l=>`<tr><td>${formatDateBR(dateFromKey(l.data))}</td><td>${e(l.funcao)}</td><td>${hora(l.inicioMin)}–${hora(l.fimMin)}</td><td>${l.necessarios}</td><td>${l.presentes}</td><td>${l.faltantes}</td></tr>`)) : ""}
+  const atual = !c.desatualizada, g = config.escalaGerada;
+  // 1. Equipe e contratação.
+  const diag = m.diagnostico, faixas = diag?.grupos?.length || 0;
+  const equipe = atual ? renderDiagnosticoEquipe(diag) : "";
+  // 2. Folgas e repousos.
+  const consecutiva = atual && config.folgaConsecutiva ? folgaConsecutiva(config) : "";
+  const quinzenal = atual && config.folgasQuinzenal ? `<aside class="diagnostico-nota" data-revezamento-quinzenal><p><b>Revezamento quinzenal do sábado.</b> Em semanas alternadas, cada colaborador trabalha de segunda a sexta ou trabalha no sábado e folga em um dia útil; a equipe é dividida para cobrir todos os sábados. Nas semanas com sábado, a carga fica abaixo do alvo semanal porque o sábado é reduzido — isso não reduz o salário nem a carga contratual (art. 2º da EC 141) e aparece como informação, não como alerta. Para compensar horas entre as duas semanas, é preciso acordo de compensação ou ACT/CCT.</p></aside>` : "";
+  const dom = atual ? domingos(m) : "";
+  const folgas = [consecutiva, quinzenal, dom].filter(Boolean);
+  // 3. Ajustes e premissas da proposta.
+  const almoco = atual ? notaAlmoco(config) : "";
+  const notas = [
+    fixa && atual && explicacaoSemanaFixa(config) ? `<aside class="diagnostico-nota" data-semana-calculo><p><b>Semana de cálculo.</b> ${e(explicacaoSemanaFixa(config))}</p></aside>` : "",
+    almoco,
+    g.realocacoesHabilitados?.length ? `<p data-realocacoes-habilitados>${g.realocacoesHabilitados.length} dia(s) com colaborador habilitado cobrindo outra função: ${e([...new Set(g.realocacoesHabilitados.map((x) => `${x.nome} → ${x.para}`))].join("; "))}. A função do dia aparece na grade.</p>` : "",
+    g.sugestoesIntervalos?.length ? `<p>${g.sugestoesIntervalos.length} intervalo(s) redistribuído(s) na proposta para melhorar a cobertura. Confira os horários na grade.</p>` : "",
+    atual && m.jornadaCurta?.length ? `<aside class="diagnostico-nota" data-jornada-curta>${m.jornadaCurta.map((t) => `<p>${e(t)}</p>`).join("")}</aside>` : "",
+    c.buscaParcial || g.limiteBuscaIntervalos ? '<aside class="diagnostico-nota">A busca atingiu seu limite de processamento. As sugestões não comprovam que esta seja a melhor escala possível nem que toda lacuna exija contratação.</aside>' : "",
+    (m.avisos || []).length ? `<aside class="diagnostico-nota">${m.avisos.map(a=>`<p>${e(a)}</p>`).join("")}</aside>` : "",
+  ].filter(Boolean);
+  const rateio = rateios(config);
+  const pessoasRateio = (rateio.match(/class="diagnostico-rateio-pessoa"/g) || []).length;
+  // 4. Tabelas detalhadas.
+  const tabelas = [
+    tabela("Capacidade por função no período",["Função","Demanda (h-pessoa)","Trabalho proposto (h)","Lacunas (h-pessoa)","Pico de faltantes","Explicação"],m.funcoes.map(f=>`<tr><th scope="row">${e(f.funcao)}</th><td>${fmtHoras(f.necessarias)}</td><td>${fmtHoras(f.disponiveis)}</td><td>${fmtHoras(f.faltantes)}</td><td>${f.pico}</td><td>${e(f.insuficiencias.join(" ") || (f.faltantes ? "Revise a distribuição: insuficiência do quadro não comprovada." : "Referência atendida."))}</td></tr>`)),
+    tabela(fixa ? "Antes e depois por colaborador — semana recorrente" : "Antes e depois por colaborador — mesmo mês da proposta",["Colaborador","Função","Horas 6×1 → 5×2","Dias de trabalho","Dias sem trabalho","Semanas abaixo do alvo"],m.pessoas.map(p=>`<tr><th scope="row">${e(p.nome)}</th><td>${e(p.funcao || "Não informada")}</td><td>${fmtHoras(p.horasAntes)} → ${fmtHoras(p.horasDepois)}</td><td>${p.diasAntes} → ${p.diasDepois}</td><td>${p.folgasAntes} → ${p.folgasDepois}</td><td>${p.deficits}</td></tr>`)),
+    m.lacunas.length ? tabela(`Horários descobertos (${m.lacunas.length} faixas)`,[fixa?"Referência da semana":"Data","Função","Horário","Necessários","Presentes","Faltantes"],m.lacunas.map(l=>`<tr><td>${formatDateBR(dateFromKey(l.data))}</td><td>${e(l.funcao)}</td><td>${hora(l.inicioMin)}–${hora(l.fimMin)}</td><td>${l.necessarios}</td><td>${l.presentes}</td><td>${l.faltantes}</td></tr>`)) : "",
+  ].filter(Boolean);
+  const abaixo = m.pessoas.filter((p) => p.deficits).length;
+  const secoes = [
+    consecutiva && secao("consecutiva", "Rodízio da folga consecutiva", { qtd: config.folgaConsecutiva.cadaMeses, unidade: ["mês", "meses"], resumo: `Ciclo de ${config.folgaConsecutiva.cadaMeses} meses · gerar a proposta de cada mês`, conteudo: consecutiva }),
+    secao("equipe", "Diagnóstico da equipe e contratação", { qtd: faixas, nivel: diag?.status === "capacidade_insuficiente" ? "erro" : faixas ? "alerta" : "info",
+      resumo: faixas ? `${faixas} faixa(s) de cobertura com atenção` : "Sem faixas descobertas", conteudo: equipe }),
+    secao("folgas", "Folgas e repousos", { qtd: [quinzenal, dom].filter(Boolean).length, resumo: [quinzenal && "revezamento quinzenal", dom && "domingos"].filter(Boolean).join(" · "), conteudo: [quinzenal, dom].join("") }),
+    secao("ajustes", "Ajustes e premissas da proposta", { qtd: notas.length, nivel: almoco.includes("data-pendente") ? "alerta" : "info",
+      resumo: almoco.includes("data-pendente") ? "Janelas de almoço não preenchidas" : "Almoço, intervalos, habilitados e avisos", conteudo: notas.join("") }),
+    secao("rateio", "Distribuição da carga semanal", { qtd: pessoasRateio, resumo: `${pessoasRateio} colaborador(es) com rateio`, conteudo: rateio }),
+    secao("tabelas", "Tabelas detalhadas", { qtd: m.lacunas.length, nivel: m.lacunas.length ? "alerta" : "info",
+      resumo: `Capacidade por função · antes e depois${abaixo ? ` (${abaixo} abaixo do alvo)` : ""}${m.lacunas.length ? ` · ${m.lacunas.length} faixa(s) descobertas` : ""}`, conteudo: tabelas.join("") }),
+  ].filter(Boolean).join("");
+  return `<section class="diagnostico-conversao"><div class="conv-analise-topo"><div><h3>${fixa ? "Comparação dos padrões semanais · 6×1 → 5×2" : "Comparação e suficiência da equipe"}</h3><p id="conversao-diagnostico">${c.desatualizada ? "Comparação desatualizada. Gere novamente antes de utilizar." : m.baseCobertura === "escala_atual" ? (m.status === "insuficiente" ? "O quadro atual é insuficiente para manter a presença atual, se essa cobertura continuar necessária." : "Sem demanda operacional confirmada, não é possível concluir se a equipe atende toda a empresa. A comparação usa a presença da escala atual.") : titulos[m.status]}</p></div>
+  <div class="conv-analise-acoes"><button type="button" class="conv-btn" data-conv-secoes="abrir">Expandir tudo</button><button type="button" class="conv-btn" data-conv-secoes="fechar">Recolher tudo</button></div></div>
+  <div class="conv-secoes">${secoes}</div>
   <p class="diagnostico-rodape">A origem foi preservada. ${fixa ? "Uma semana recorrente, sem feriados; as datas são da semana de cálculo explicada acima, e a data de referência determina a fase jurídica." : `Os dois padrões foram comparados em ${config.mes + 1}/${config.ano}, com feriados e restrições desse período.`} Saldo de horas não garante cobertura em todos os horários. A análise orienta a decisão e não certifica a regularidade da escala.</p></section>`;
 }

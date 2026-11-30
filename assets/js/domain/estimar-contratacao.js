@@ -6,8 +6,8 @@ import { normalizarFuncao } from "./funcoes.js";
  * ao menos k pessoas. Como o turno é contínuo, a necessidade do dia vai do
  * primeiro ao último minuto descoberto (limitada ao limite diário); por semana, no
  * máximo cinco dias (os de maior necessidade). A carga sugerida é a da semana
- * mais descoberta (turno mínimo de 4h, pausa legal descontada), em quartos de
- * hora e limitada à carga da fase (ex.: 42h). Quem cobriria menos de 2h por semana não é sugerido. */
+ * mais descoberta (turno mínimo de 4h, pausa legal descontada), em horas
+ * inteiras e limitada à carga da fase (ex.: 42h). Quem cobriria menos de 2h por semana não é sugerido. */
 const chave = (d) => isoDate(d.getFullYear(), d.getMonth(), d.getDate());
 const hhmm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 /** Turno mínimo considerado para quem será contratado (4h por dia trabalhado). */
@@ -74,9 +74,9 @@ export function estimarContratacao(lacunas, { carga = 44, limiteDiario = null, m
         const pausa = b - a > 375 ? 60 : b - a > 240 ? 15 : 0;
         return { dia, entrada: hhmm(a), saida: hhmm(b), trabalho: Math.min(limite, b - a - pausa) };
       });
-      // Carga: o que cabe nas janelas sugeridas em até cinco dias, em quartos de hora.
+      // Carga: o que cabe nas janelas sugeridas em até cinco dias, em horas inteiras.
       const minutos = horarios.map((h) => h.trabalho).sort((x, y) => y - x).slice(0, 5).reduce((t, m) => t + m, 0);
-      const horas = Math.min(cargaMax, Math.floor(minutos / 15) / 4);
+      const horas = Math.min(cargaMax, Math.floor(minutos / 60));
       if (horas < 2) continue;
       pessoas.push({ horas, horarios: horarios.map(({ trabalho, ...h }) => h) });
     }

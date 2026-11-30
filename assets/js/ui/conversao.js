@@ -19,6 +19,7 @@ export function createConversaoUI({
 }) {
   const { document } = env;
   const el = (id) => document.getElementById(id);
+  const secoesAbertas = new Set();
   // A cópia no navegador é só uma reserva. Com empresa do servidor aberta, o que vale é
   // "Salvar preenchimento", e a falta de espaço local não precisa de aviso aqui.
   function salvar() {
@@ -28,7 +29,11 @@ export function createConversaoUI({
   }
   function renderComparacao() {
     const c = state.conversao;
-    el("conversao-comparacao").innerHTML = c ? renderDetalhesConversao(c) : "";
+    const analise = el("conversao-comparacao");
+    analise.innerHTML = c ? renderDetalhesConversao(c) : "";
+    // Seções da análise: lembra quais estavam abertas entre uma geração e outra.
+    for (const d of analise.querySelectorAll?.("[data-conv-secao]") || [])
+      if (secoesAbertas.has(d.dataset.convSecao)) d.open = true;
     const resumo = el("conversao-visao-geral");
     if (resumo) resumo.innerHTML = c ? renderResumoConversao(c) : "";
   }
@@ -145,6 +150,17 @@ export function createConversaoUI({
     marcarDesatualizada,
     bindEvents() {
       initConversaoLayout(document);
+      const analise = document.getElementById("conversao-comparacao");
+      analise?.addEventListener?.("toggle", (e) => {
+        const id = e.target?.dataset?.convSecao;
+        if (!id) return;
+        if (e.target.open) secoesAbertas.add(id); else secoesAbertas.delete(id);
+      }, true);
+      analise?.addEventListener?.("click", (e) => {
+        const b = e.target.closest?.("[data-conv-secoes]");
+        if (!b) return;
+        for (const d of analise.querySelectorAll("[data-conv-secao]")) d.open = b.dataset.convSecoes === "abrir";
+      });
       // Ciclo da folga consecutiva: gera a proposta do mês escolhido.
       document.getElementById("conversao-comparacao")?.addEventListener?.("click", (e) => {
         const mes = e.target.closest?.("[data-conv-gerar-mes]");

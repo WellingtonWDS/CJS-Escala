@@ -42,6 +42,7 @@ module.exports = async ({ browser, baseURL }) => {
     assert.match(await page.locator("#resultado-proposta").innerText(), /08:24/);
     // Rateio, diagnóstico da equipe e tabelas ficam na aba "Análise da equipe".
     await page.locator('[data-conv-aba="analise"]').click();
+    await page.locator('#conversao-comparacao [data-conv-secoes="abrir"]').click();
     assert.match(await page.locator(".diagnostico-rateio").innerText(), /Rateio aplicado/);
     assert.match(await page.locator(".diagnostico-rateio").innerText(), /08:24/);
     assert(await page.locator("#conversao-visao-geral").evaluate(el => !!(el.compareDocumentPosition(document.querySelector("#resultado-proposta")) & Node.DOCUMENT_POSITION_FOLLOWING)));
@@ -53,6 +54,7 @@ module.exports = async ({ browser, baseURL }) => {
     assert.match(await executivo.innerText(), /manter a presença atual.*reforçar a equipe/s);
     assert.match(await executivo.innerText(), /Não é uma demanda operacional confirmada/);
     await page.locator('[data-conv-aba="analise"]').click();
+    await page.locator('#conversao-comparacao [data-conv-secoes="abrir"]').click();
     const diagnostico = page.locator("#conversao-comparacao [data-diagnostico-equipe]");
     assert.match(await diagnostico.innerText(), /necessidade de reforço é condicional/);
     assert.equal(await diagnostico.getAttribute("data-status"), "capacidade_insuficiente");
@@ -60,10 +62,10 @@ module.exports = async ({ browser, baseURL }) => {
     assert(await faixas.count());
     await faixas.first().locator("summary").filter({hasText:"ocorrência"}).click();
     assert.match(await faixas.first().innerText(), /\d{2}\/02\/2027/);
-    const capacidade = page.locator("#conversao-comparacao > section > details").filter({ has: page.locator('summary', { hasText: "Capacidade por função" }) });
+    const capacidade = page.locator("#conversao-comparacao [data-conv-secao=\"tabelas\"] details.diagnostico-detalhes").filter({ has: page.locator('summary', { hasText: "Capacidade por função" }) });
     await capacidade.locator("summary").click();
     assert.match(await capacidade.locator("tbody").innerText(), /Auxiliar/);
-    const lacunas = page.locator("#conversao-comparacao > section > details").filter({ has: page.locator('summary', { hasText: "Horários descobertos" }) });
+    const lacunas = page.locator("#conversao-comparacao [data-conv-secao=\"tabelas\"] details.diagnostico-detalhes").filter({ has: page.locator('summary', { hasText: "Horários descobertos" }) });
     await lacunas.locator("summary").click();
     assert.match(await lacunas.locator("tbody").innerText(), /\d{2}\/02\/2027/);
     // O quadro atual é referência; com funcionamento até 18h, a proposta reduz o almoço para 1h36.
