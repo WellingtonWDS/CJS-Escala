@@ -3,6 +3,7 @@ import { fmtHoras, minToTime, formatDateBR, dateFromKey } from "../domain/datas-
 import { escalaFixa, explicacaoSemanaFixa } from "../domain/modelo-escala.js";
 import { renderDiagnosticoEquipe } from "./diagnostico-equipe.js";
 import { analisarRateioSemanal } from "../domain/rateio-semanal.js";
+import { consecutivosNoMes } from "../domain/folga-consecutiva.js";
 
 const titulos = {
   suficiente: "O quadro atual é suficiente para cobrir a operação informada nesta proposta 5×2.",
@@ -59,7 +60,16 @@ function folgaConsecutiva(config) {
   const { cadaMeses, ids, semOpcao = [] } = config.folgaConsecutiva;
   const nome = (id) => config.colaboradores.find((x) => x.id === id)?.nome || id;
   const lista = ids.map(nome);
-  return `<aside class="diagnostico-nota" data-folga-consecutiva><p><b>Folga consecutiva a cada ${cadaMeses} meses.</b> Com o domingo como folga fixa, neste mês ${lista.length ? `têm a segunda folga colada ao domingo (sábado ou segunda): ${e(lista.join(", "))}` : "nenhum colaborador está no grupo da folga consecutiva"}. Nos próximos meses, os demais grupos de cada função recebem a folga consecutiva; gere a proposta de cada mês para ver o rodízio.${semOpcao.length ? ` Sem dia permitido para a folga consecutiva: ${e(semOpcao.map(nome).join(", "))} (confira os dias permitidos de folga).` : ""}</p></aside>`;
+  // Ciclo completo: um mês para cada grupo, a partir do mês da proposta.
+  const meses = Array.from({ length: cadaMeses }, (_, i) => {
+    const data = new Date(config.ano, config.mes + i, 1);
+    const ano = data.getFullYear(), mes = data.getMonth();
+    const grupo = [...consecutivosNoMes(config.colaboradores, ano, mes, cadaMeses)].map(nome);
+    return { periodo: `${ano}-${String(mes + 1).padStart(2, "0")}`, rotulo: `${String(mes + 1).padStart(2, "0")}/${ano}`, grupo, atual: i === 0 };
+  });
+  const linhas = meses.map((m) => `<tr${m.atual ? ' aria-current="true"' : ""}><th scope="row">${m.rotulo}${m.atual ? " (este)" : ""}</th><td>${e(m.grupo.join(", ") || "—")}</td><td>${m.atual ? "Proposta exibida" : `<button type="button" class="conv-btn" data-conv-gerar-mes="${m.periodo}">Gerar ${m.rotulo}</button>`}</td></tr>`).join("");
+  return `<aside class="diagnostico-nota" data-folga-consecutiva><p><b>Folga consecutiva a cada ${cadaMeses} meses.</b> Com o domingo como folga fixa, neste mês ${lista.length ? `têm a segunda folga colada ao domingo (sábado ou segunda): ${e(lista.join(", "))}` : "nenhum colaborador está no grupo da folga consecutiva"}. A tabela mostra o ciclo completo: gere a proposta de cada mês para conferir o rodízio.${semOpcao.length ? ` Sem dia permitido para a folga consecutiva: ${e(semOpcao.map(nome).join(", "))} (confira os dias permitidos de folga).` : ""}</p>
+  <div class="ciclo-consecutiva"><table data-ciclo-consecutiva><caption>Rodízio da folga consecutiva</caption><thead><tr><th scope="col">Mês</th><th scope="col">Com folga consecutiva</th><th scope="col">Proposta</th></tr></thead><tbody>${linhas}</tbody></table></div></aside>`;
 }
 export function renderDetalhesConversao(c) {
   const m = c.comparacao, config = c.proposta.config, fixa = escalaFixa(config);
@@ -74,6 +84,7 @@ export function renderDetalhesConversao(c) {
   ${!c.desatualizada && m.jornadaCurta?.length ? `<aside class="diagnostico-nota" data-jornada-curta>${m.jornadaCurta.map((t) => `<p>${e(t)}</p>`).join("")}</aside>` : ""}
   ${c.buscaParcial || config.escalaGerada.limiteBuscaIntervalos ? '<aside class="diagnostico-nota">A busca atingiu seu limite de processamento. As sugestões não comprovam que esta seja a melhor escala possível nem que toda lacuna exija contratação.</aside>' : ""}
   ${(m.avisos || []).length ? `<aside class="diagnostico-nota">${m.avisos.map(a=>`<p>${e(a)}</p>`).join("")}</aside>` : ""}
+  ${config.escalaGerada.realocacoesHabilitados?.length ? `<p data-realocacoes-habilitados>${config.escalaGerada.realocacoesHabilitados.length} dia(s) com colaborador habilitado cobrindo outra função: ${e([...new Set(config.escalaGerada.realocacoesHabilitados.map((x) => `${x.nome} → ${x.para}`))].join("; "))}. A função do dia aparece na grade.</p>` : ""}
   ${config.escalaGerada.sugestoesIntervalos?.length ? `<p>${config.escalaGerada.sugestoesIntervalos.length} intervalo(s) redistribuído(s) na proposta para melhorar a cobertura. Confira os horários na grade.</p>` : ""}
   ${tabela("Capacidade por função no período",["Função","Demanda (h-pessoa)","Trabalho proposto (h)","Lacunas (h-pessoa)","Pico de faltantes","Explicação"],m.funcoes.map(f=>`<tr><th scope="row">${e(f.funcao)}</th><td>${fmtHoras(f.necessarias)}</td><td>${fmtHoras(f.disponiveis)}</td><td>${fmtHoras(f.faltantes)}</td><td>${f.pico}</td><td>${e(f.insuficiencias.join(" ") || (f.faltantes ? "Revise a distribuição: insuficiência do quadro não comprovada." : "Referência atendida."))}</td></tr>`))}
   ${tabela(fixa ? "Antes e depois por colaborador — semana recorrente" : "Antes e depois por colaborador — mesmo mês da proposta",["Colaborador","Função","Horas 6×1 → 5×2","Dias de trabalho","Dias sem trabalho","Semanas abaixo do alvo"],m.pessoas.map(p=>`<tr><th scope="row">${e(p.nome)}</th><td>${e(p.funcao || "Não informada")}</td><td>${fmtHoras(p.horasAntes)} → ${fmtHoras(p.horasDepois)}</td><td>${p.diasAntes} → ${p.diasDepois}</td><td>${p.folgasAntes} → ${p.folgasDepois}</td><td>${p.deficits}</td></tr>`))}

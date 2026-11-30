@@ -3,12 +3,13 @@ import { minToTime } from "./datas-horas.js";
 // Product policy for shifts near eight effective hours (7h through 9h).
 // All offsets are absolute minutes, including shifts crossing midnight.
 export function faixaInicioIntervalo(d) {
-  // Jornadas acima de 6h (pausa mínima de 1h): almoço entre 3h e 5h após a
+  // Jornadas acima de 6h (pausa mínima de 1h): almoço entre 3h e 6h após a
   // entrada, próximo do horário habitual. Critério do produto, não do art. 71.
   const proximaDeOito = d.horas > 6 && d.horas <= 9;
   return {
     inicio: Math.max(d.entradaMin + (proximaDeOito ? 180 : 60), d.saidaMin - d.intervaloMin - 360),
-    fim: Math.min(d.entradaMin + (proximaDeOito ? 300 : 240), d.saidaMin - d.intervaloMin - 60),
+    // Até 6h de trabalho antes do almoço (ex.: entrada 07:30, almoço às 13:00).
+    fim: Math.min(d.entradaMin + (proximaDeOito ? 360 : 240), d.saidaMin - d.intervaloMin - 60),
   };
 }
 

@@ -85,8 +85,19 @@ export function createConversaoUI({
         : `Domingo como folga fixa: a cada ${consecutiva.value} meses, cada colaborador tem a segunda folga no sábado ou na segunda. Neste mês, ${consecutiva.value === "2" ? "metade" : "um terço"} de cada função; no mês seguinte, outro grupo.`);
     }
   }
+  function atualizarAjudas() {
+    const carga = el("conversao-ajuste-carga"), ajudaCarga = el("conversao-ajuste-carga-ajuda");
+    if (carga && ajudaCarga) ajudaCarga.textContent = carga.value === "intervalo"
+      ? "Para chegar à carga diária (ex.: 8h24), mantém entrada e saída do horário atual e reduz o almoço até o mínimo de 1h; só estende a saída se nem assim couber."
+      : "Para chegar à carga diária (ex.: 8h24), mantém o almoço e estende a saída (ou antecipa a entrada), dentro do funcionamento.";
+    const prioridade = el("conversao-prioridade"), ajudaP = el("conversao-prioridade-ajuda");
+    if (prioridade && ajudaP) ajudaP.textContent = prioridade.value === "cobertura"
+      ? "Distribui folgas e habilitados para cobrir os horários de funcionamento, mesmo que alguém fique abaixo da carga semanal em dias curtos (sem redução salarial)."
+      : "Garante primeiro a carga semanal de cada pessoa; entre as opções que fazem isso, escolhe a de melhor cobertura.";
+  }
   function atualizarOpcao42() {
     atualizarFolgas();
+    atualizarAjudas();
     const select=el("conversao-fase");
     const option=select.querySelector?.('[value="transicao42"]');
     if(!option)return;
@@ -115,6 +126,8 @@ export function createConversaoUI({
     el("conversao-folgas").value =
       state.destinoConversao?.folgas || "distribuir";
     if (el("conversao-consecutiva")) el("conversao-consecutiva").value = String(state.destinoConversao?.consecutiva || 0);
+    if (el("conversao-ajuste-carga")) el("conversao-ajuste-carga").value = state.destinoConversao?.ajusteCarga === "intervalo" ? "intervalo" : "jornada";
+    if (el("conversao-prioridade")) el("conversao-prioridade").value = state.destinoConversao?.prioridade === "cobertura" ? "cobertura" : "carga";
     atualizarOpcao42();
     const c = state.conversao;
     if (c && !c.desatualizada && c.versaoRegras === VERSAO_REGRAS) c.comparacao = compararConversao(c);
@@ -132,6 +145,14 @@ export function createConversaoUI({
     marcarDesatualizada,
     bindEvents() {
       initConversaoLayout(document);
+      // Ciclo da folga consecutiva: gera a proposta do mês escolhido.
+      document.getElementById("conversao-comparacao")?.addEventListener?.("click", (e) => {
+        const mes = e.target.closest?.("[data-conv-gerar-mes]");
+        if (!mes) return;
+        el("conversao-periodo").value = mes.dataset.convGerarMes;
+        state.destinoConversao = { ...(state.destinoConversao || {}), periodo: mes.dataset.convGerarMes };
+        el("btn-converter").click();
+      });
       // Incluir/remover pessoas a contratar e gerar a proposta de novo.
       document.getElementById("conversao-visao-geral")?.addEventListener?.("click", (e) => {
         const incluir = e.target.closest?.("[data-conv-contratar]"), remover = e.target.closest?.("[data-conv-sem-contratacao]");
@@ -142,8 +163,8 @@ export function createConversaoUI({
         state.destinoConversao = { ...(state.destinoConversao || {}), contratacoes: novas };
         el("btn-converter").click();
       });
-      for (const campo of ["periodo", "fase", "folgas", "consecutiva"])
-        el(`conversao-${campo}`).onchange = () => {
+      for (const campo of ["periodo", "fase", "folgas", "consecutiva", "ajuste-carga", "prioridade"])
+        if (el(`conversao-${campo}`)) el(`conversao-${campo}`).onchange = () => {
           atualizarOpcao42();
           state.destinoConversao = {
             modeloEscala: state.modeloEscala || "dinamica",
@@ -151,6 +172,8 @@ export function createConversaoUI({
             fase: el("conversao-fase").value,
             folgas: el("conversao-folgas").value,
             consecutiva: Number(el("conversao-consecutiva")?.value || 0),
+            ajusteCarga: el("conversao-ajuste-carga")?.value || "jornada",
+            prioridade: el("conversao-prioridade")?.value || "carga",
             contratacoes: state.destinoConversao?.contratacoes || [],
           };
           marcarDesatualizada();
@@ -168,6 +191,8 @@ export function createConversaoUI({
             fase: el("conversao-fase").value,
             folgas: el("conversao-folgas").value,
             consecutiva: Number(el("conversao-consecutiva")?.value || 0),
+            ajusteCarga: el("conversao-ajuste-carga")?.value || "jornada",
+            prioridade: el("conversao-prioridade")?.value || "carga",
             contratacoes: state.destinoConversao?.contratacoes || [],
           };
           await executarCalculoEscala({ state, env, botao: el("btn-converter"), operacao: "converter", opcoes,

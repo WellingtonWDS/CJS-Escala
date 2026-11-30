@@ -156,7 +156,7 @@ export function limitesCobertura(config, escala, ctx) {
           if (horasMax <= 360) semAlmoco = true;
           else for (const j of js) {
             // Zona onde a pausa obrigatória pode cair, para qualquer entrada possível.
-            const a = j.inicio + 180, b = Math.min(j.fim, Math.max(j.inicio, j.fim - horasMax - 60) + 300 + pausaMax);
+            const a = j.inicio + 180, b = Math.min(j.fim, Math.max(j.inicio, j.fim - horasMax - 60) + 360 + pausaMax);
             zona = zona ? { inicio: Math.min(zona.inicio, a), fim: Math.max(zona.fim, b) } : { inicio: a, fim: b };
           }
         }

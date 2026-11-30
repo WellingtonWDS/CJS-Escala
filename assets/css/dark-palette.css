@@ -256,3 +256,4 @@ button[data-export-pdf]:hover:not(:disabled) { background:var(--dark-hover) !imp
  --diag-ink:var(--dark-text);--diag-muted:var(--dark-muted);--diag-line:var(--dark-line);--diag-control:var(--dark-control);
  --diag-panel:var(--dark-raised);--diag-surface:var(--dark-surface);--diag-primary:var(--dark-primary);--diag-hover:var(--dark-hover);
 }
+.ciclo-consecutiva th, .ciclo-consecutiva td { border-color:var(--dark-line); }

@@ -100,3 +100,9 @@ html[data-theme="dark"] .conf-selo[data-nivel="divergencia"] { background: #4a1f
 html[data-theme="dark"] .conf-selo[data-nivel="alerta"] { background: #3b2f1b; color: #ffdaa0; }
 html[data-theme="dark"] .conf-selo[data-nivel="conferir"] { background: #1a354e; color: #a9cdf5; }
 html[data-theme="dark"] .conf-selo[data-nivel="ok"] { background: #143b30; color: #9ae8c6; }
+/* Ciclo da folga consecutiva: um mês por grupo, com botão para gerar cada mês. */
+.ciclo-consecutiva { overflow-x: auto; margin-top: 10px; }
+.ciclo-consecutiva table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.ciclo-consecutiva caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+.ciclo-consecutiva th, .ciclo-consecutiva td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: middle; }
+.ciclo-consecutiva tr[aria-current] th, .ciclo-consecutiva tr[aria-current] td { font-weight: 600; }

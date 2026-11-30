@@ -236,4 +236,5 @@ html[data-theme="dark"] #company-diagnostics {
  --diag-ink:var(--dark-text);--diag-muted:var(--dark-muted);--diag-line:var(--dark-line);--diag-control:var(--dark-control);
  --diag-panel:var(--dark-raised);--diag-surface:var(--dark-surface);--diag-primary:var(--dark-primary);--diag-hover:var(--dark-hover);
 }
+html[data-theme="dark"] .ciclo-consecutiva th, html[data-theme="dark"] .ciclo-consecutiva td { border-color:var(--dark-line); }
 }

@@ -145,3 +145,79 @@ export function sugerirIntervalosCobertura(config, original, limite = 1200) {
     limiteBuscaIntervalos: tentativas >= limite,
   };
 }
+
+/* Almoços que deixam a função sem ninguém. Sem cobertura cadastrada para a função, a
+ * proposta ainda evita que todos de uma mesma função estejam em intervalo ao mesmo
+ * tempo, dentro do período em que alguém dessa função trabalha. Mantém duração,
+ * entrada, saída e horas; a escolha vale para o mesmo horário em todas as semanas. */
+const assinaturaDia = (d) => [d.weekday, d.entradaMin, d.saidaMin, d.intervaloInicioMin, d.intervaloFimMin].join("|");
+function minutosSemNinguem(dias) {
+  if (dias.length < 2) return 0;
+  const ini = Math.min(...dias.map((d) => d.entradaMin)), fim = Math.max(...dias.map((d) => d.saidaMin));
+  const pontos = new Set([ini, fim]);
+  for (const d of dias) for (const p of [d.entradaMin, d.saidaMin, d.intervaloInicioMin, d.intervaloFimMin]) if (Number.isFinite(p)) pontos.add(p);
+  const ord = [...pontos].sort((a, b) => a - b);
+  let vazio = 0;
+  for (let i = 0; i < ord.length - 1; i++) {
+    const a = ord[i], b = ord[i + 1], meio = (a + b) / 2;
+    const alguem = dias.some((d) => meio > d.entradaMin && meio < d.saidaMin &&
+      !(Number.isFinite(d.intervaloInicioMin) && meio > d.intervaloInicioMin && meio < d.intervaloFimMin));
+    if (!alguem) vazio += b - a;
+  }
+  return vazio;
+}
+export function separarIntervalosNaFuncao(config, original) {
+  if (config.tipoEscala === "12x36") return original;
+  const comDemanda = new Set(config.coberturaAtiva ? (config.demandasCobertura || []).map((d) => normalizarFuncao(d.funcao)) : []);
+  let escala = structuredClone(original);
+  const trabalha = (d) => ["T", "FE"].includes(d.status) && Number.isFinite(d.intervaloInicioMin) && !d.ajusteManual;
+  // Dias de cada função por data, para medir os minutos sem ninguém.
+  const porData = () => {
+    const m = new Map();
+    for (const r of escala.resultado) for (const d of r.dias) {
+      if (!["T", "FE"].includes(d.status)) continue;
+      const f = normalizarFuncao(funcaoDoDia(r.colaborador, d));
+      if (comDemanda.has(f)) continue;
+      const k = `${d.data}|${f}`;
+      m.set(k, [...(m.get(k) || []), d]);
+    }
+    return m;
+  };
+  const alteracoes = [];
+  for (let rodada = 0; rodada < 2; rodada++) {
+    let mudou = false;
+    for (const r of escala.resultado) {
+      if (r.colaborador.quadroDominio?.tipo === "ciclo") continue;
+      const grupos = new Map();
+      for (const d of r.dias) if (trabalha(d)) grupos.set(assinaturaDia(d), [...(grupos.get(assinaturaDia(d)) || []), d]);
+      for (const dias of grupos.values()) {
+        const f = normalizarFuncao(funcaoDoDia(r.colaborador, dias[0]));
+        if (comDemanda.has(f)) continue;
+        const mapa = porData();
+        const custo = () => dias.reduce((s, d) => s + minutosSemNinguem(mapa.get(`${d.data}|${f}`) || []), 0);
+        const atual = custo();
+        if (!atual) continue;
+        const original = { inicio: dias[0].intervaloInicioMin, fim: dias[0].intervaloFimMin, jornada: structuredClone(dias[0].jornadaAplicada) };
+        let melhor = { custo: atual, alt: null };
+        for (const alt of alternativasIntervalo(r.colaborador, dias[0])) {
+          for (const d of dias) Object.assign(d, { intervaloInicioMin: alt.intervaloInicioMin, intervaloFimMin: alt.intervaloFimMin });
+          const c = custo();
+          const distancia = (x) => Math.abs(x.intervaloInicioMin - original.inicio);
+          if (c < melhor.custo || (c === melhor.custo && melhor.alt && distancia(alt) < distancia(melhor.alt))) melhor = { custo: c, alt };
+        }
+        for (const d of dias) Object.assign(d, { intervaloInicioMin: original.inicio, intervaloFimMin: original.fim, jornadaAplicada: original.jornada });
+        if (melhor.alt && melhor.custo < atual) {
+          for (const d of dias) {
+            Object.assign(d, { intervaloInicioMin: melhor.alt.intervaloInicioMin, intervaloFimMin: melhor.alt.intervaloFimMin, intervaloSugerido: true,
+              jornadaAplicada: { ...(d.jornadaAplicada || {}), intInicio: minToTime(melhor.alt.intervaloInicioMin), intFim: minToTime(melhor.alt.intervaloFimMin) } });
+            alteracoes.push({ colaboradorId: r.colaborador.id, data: d.data, antes: [original.inicio, original.fim], depois: [melhor.alt.intervaloInicioMin, melhor.alt.intervaloFimMin] });
+          }
+          mudou = true;
+        }
+      }
+    }
+    if (!mudou) break;
+  }
+  if (!alteracoes.length) return original;
+  return { ...escala, sugestoesIntervalos: [...(original.sugestoesIntervalos || []), ...alteracoes] };
+}

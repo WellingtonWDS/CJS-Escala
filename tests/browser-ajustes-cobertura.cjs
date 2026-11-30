@@ -229,22 +229,9 @@ module.exports = async function ({ browser, baseURL }) {
     await clicarCalculo(page, "#btn-converter");
     s = await saved();
     assert.ok(s.conversao);
-    const origem = structuredClone(s.conversao.origem),
-      faltantes = s.conversao.comparacao.faltantesDepois;
+    // A própria proposta já usa o supervisor habilitado para cobrir o Caixa.
     const proposta = page.locator("#resultado-proposta-ajustes");
-    await proposta.locator("[data-ajuste-buscar]").click();
-    await confirmarResultado(proposta);
-    await proposta
-      .locator("[data-ajuste-aplicar]")
-      .waitFor({ state: "visible" });
-    assert.match(
-      await proposta.locator("[data-ajuste-previa]").textContent(),
-      /Caixa/,
-    );
-    await proposta.locator("[data-ajuste-aplicar]").click();
-    s = await saved();
-    assert.deepEqual(s.conversao.origem, origem);
-    assert.ok(s.conversao.comparacao.faltantesDepois < faltantes);
+    assert.ok(s.conversao.proposta.config.escalaGerada.realocacoesHabilitados?.length);
     assert.ok(
       s.conversao.proposta.config.escalaGerada.resultado[1].dias.some(
         (d) => d.funcaoAlocada === "Caixa" || d.alocacoesFuncao?.some(a=>a.funcao === "Caixa"),
@@ -254,6 +241,7 @@ module.exports = async function ({ browser, baseURL }) {
       await page.locator("#resultado-proposta").textContent(),
       /Função:.*Caixa/s,
     );
+    assert.match(await page.locator("#conversao-comparacao").textContent(), /habilitado cobrindo outra função/);
     // A stale proposal cannot be optimized again.
     await irParaEtapa(page, "#tg-cobertura");
     await page.locator("#tg-cobertura").uncheck();

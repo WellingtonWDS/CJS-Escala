@@ -1,4 +1,5 @@
-import { sugerirIntervalosCobertura } from "./intervalos-cobertura.js";
+import { sugerirIntervalosCobertura, separarIntervalosNaFuncao } from "./intervalos-cobertura.js";
+import { realocarHabilitados } from "./realocar-habilitados.js";
 import { recomendacoesJornadaCurta } from "./otimizador-cobertura.js";
 import { contextoModelo, escalaFixa, diasDoModelo, conferirSuporteFixo, ocorrenciasDoModelo } from "./modelo-escala.js";
 import { configDaEscala } from "./contexto-escala.js";
@@ -238,6 +239,10 @@ function pontuacao(config, escala, cache, alvoDomingo = null) {
   // Cobrir uma faixa não autoriza deixar horas contratuais sem distribuição
   // quando existe um plano legal que completa a meta semanal. Primeiro mantém
   // legalidade e carga; entre planos equivalentes, minimiza as lacunas.
+  // Com prioridade na cobertura (opção da proposta), a cobertura vem antes da
+  // carga: a pessoa pode ficar abaixo do alvo semanal, sem redução salarial.
+  if (config.prioridadeProposta === "cobertura")
+    return [erros, faltantes, deficit, ...criteriosDominicais(config, escala, alvoDomingo)];
   return [erros, deficit, faltantes, ...criteriosDominicais(config, escala, alvoDomingo)];
 }
 const melhor = (a, b) => a.some((v, i) => v < b[i] && a.slice(0, i).every((n, j) => n === b[j]));
@@ -455,6 +460,9 @@ export function converterEscala(state, opcoes = {}) {
   if (opcoes.fase !== "automatico") config.regimeJornada = opcoes.fase;
   config.folgasFimSemana = opcoes.folgas === "fim_semana";
   config.folgasQuinzenal = opcoes.folgas === "quinzenal";
+  // Como completar a carga diária: estender a jornada (padrão) ou reduzir o almoço.
+  config.ajusteCargaDiaria = opcoes.ajusteCarga === "intervalo" ? "intervalo" : "jornada";
+  config.prioridadeProposta = opcoes.prioridade === "cobertura" ? "cobertura" : "carga";
   config.folgaTipo = "fixa";
   config.planoFolgasConversao = {};
   // Horários atuais são referência; restrições explícitas e ACT/CCT limitam a proposta.
@@ -534,7 +542,9 @@ export function converterEscala(state, opcoes = {}) {
     )
       break;
   }
+  escala = realocarHabilitados(config, escala);
   escala = sugerirIntervalosCobertura(config, escala);
+  escala = separarIntervalosNaFuncao(config, escala);
   config.escalaGerada = recalcular(config, escala);
   const conversao = {
     versaoRegras: VERSAO_REGRAS,

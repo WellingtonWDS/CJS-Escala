@@ -4,6 +4,14 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Almoços da mesma função, carga no almoço, prioridade de cobertura e ciclo da folga consecutiva — 30/11/2026
+
+- **Almoços sem deixar a função vazia:** sem demanda cadastrada, a proposta escalona os almoços de quem tem a mesma função para que sempre fique alguém trabalhando (ex.: duas pessoas no caixa). O almoço pode começar de 3h a 6h depois da entrada (antes, até 5h), por exemplo entrada 07:30 e almoço às 13:00.
+- **Completar a carga diária:** novo campo na proposta. *Estender a jornada* mantém o almoço e avança a saída (ou antecipa a entrada) até a carga do dia (ex.: 8h24). *Reduzir o almoço* mantém entrada e saída do horário atual e encurta o intervalo, até o mínimo de 1h; só estende a saída se nem assim couber.
+- **Prioridade da proposta:** *Completar a carga semanal* (padrão) ou *Cobrir o funcionamento*. Com cobertura em primeiro lugar, a proposta escala, por exemplo, o sábado curto mesmo que a pessoa fique abaixo da carga semanal nessa semana (sem redução salarial), em vez de dar folga a todos no sábado e no domingo.
+- **Habilitados na proposta:** quem é habilitado em outra função passa a cobrir as lacunas dela já na proposta, quando isso reduz o total de minutos descobertos. A análise lista as realocações e a grade mostra a função do dia. Módulo `domain/realocar-habilitados.js`.
+- **Ciclo da folga consecutiva:** a nota da análise mostra uma tabela com os meses do ciclo (2 ou 3), quem tem a folga consecutiva em cada um e um botão **Gerar mês** para conferir a proposta de cada mês.
+
 ## Contratação na proposta, carga abaixo de 44h e exemplos em janeiro de 2027 — 28/11/2026
 
 - **Contratação sugerida na proposta:** com capacidade insuficiente, o resumo da proposta sugere quantas pessoas contratar por função (pico de pessoas faltando ao mesmo tempo), com a carga da fase. **Incluir na proposta** gera a proposta de novo com “A contratar 1 — Função”, com horário e folgas na grade; **Remover contratações** volta ao quadro atual. As pessoas a contratar não entram na escala atual nem nos termos aditivos.

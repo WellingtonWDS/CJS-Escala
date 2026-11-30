@@ -59,7 +59,14 @@ export function janelaPlanejada(config, colaborador, dia, fonte, explorar = fals
     // O horário atual orienta, mas não limita a duração: a saída pode avançar até
     // a carga diária autorizada, sem ultrapassar o funcionamento da empresa.
     // No Turno B, o funcionamento é definido pelo próprio revezamento declarado.
-    fim = Math.max(fim, inicio + Math.round(limiteDiarioPlanejado(config, dia.data, colaborador) * 60) + j.intervalo);
+    if (config.ajusteCargaDiaria === "intervalo") {
+      // Completar a carga no almoço: mantém entrada e saída atuais e reduz o intervalo
+      // (mínimo de 1h); só estende a saída se nem assim couber.
+      const semanalA = Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas);
+      const precisa = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), semanalA / 5) * 60) + pausaMinimaPlanejada(j.intervalo);
+      fim = Math.max(fim, inicio + precisa);
+    } else
+      fim = Math.max(fim, inicio + Math.round(limiteDiarioPlanejado(config, dia.data, colaborador) * 60) + j.intervalo);
     const funcionamento = deslocamento ? null : funcionamentoDoDia(config, dia.weekday);
     if (funcionamento) {
       // Jornada diária realmente necessária: carga da semana em cinco dias, até o limite diário.
