@@ -4,6 +4,12 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Sugestão de contratação por função, com carga e horário — 30/11/2026
+
+- **Resumo em “Simular contratação”:** tabela com as horas-pessoa descobertas por função no mês da proposta, a semana mais descoberta, quantas pessoas faltam ao mesmo tempo e a sugestão do sistema, com o botão **Incluir sugestão**. O painel abre sozinho quando há horas descobertas.
+- **Como a sugestão é calculada** (`domain/estimar-contratacao.js`): a k-ésima pessoa cobre os minutos em que faltam ao menos k pessoas. Para cada dia da semana, o horário sugerido vai do primeiro ao último minuto descoberto, com turno mínimo de 4h, a pausa legal (15 min acima de 4h; 1h acima de 6h) e dentro do funcionamento. A carga contratual é o que cabe nesses horários em até cinco dias, em quartos de hora, limitada à carga da fase. Ex.: almoço descoberto de segunda a sexta e o sábado inteiro → 1 pessoa de 21h45 (Seg a Sex 10:00–14:00; Sáb 08:00–14:00).
+- A pessoa incluída pela sugestão trabalha nesses horários na proposta. A contratação sugerida automática (capacidade insuficiente) usa o mesmo cálculo, em vez da carga cheia da fase.
+
 ## Ordem do quadro da escala (PDF) — 30/11/2026
 
 - Ao clicar em **Baixar quadro da escala (PDF)**, um modal pergunta a ordem dos colaboradores: **Ordem alfabética** (padrão) ou **Agrupado por função principal** (um bloco por cargo, com título e quantidade, em ordem alfabética dentro de cada função). A última escolha fica marcada na próxima vez. Módulos `ui/ordem-quadro.js` e `export/pdf-quadro.js`.

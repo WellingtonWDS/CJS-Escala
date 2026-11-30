@@ -27,20 +27,46 @@ export function renderResumoConversao(c) {
 }
 /** Contratação: sugestão para incluir na proposta, as pessoas já incluídas e a
  * simulação manual (sempre disponível, mesmo sem falta de capacidade). */
+/** Carga contratual: "21h45", "30h". */
+const carga = (h) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`; };
+const SIGLAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+/** "Seg a Sex 10:00–14:00; Sáb 08:00–14:00": agrupa dias seguidos com o mesmo horário. */
+function horariosTexto(horarios) {
+  const grupos = [];
+  for (const h of [...horarios].sort((a, b) => ((a.dia + 6) % 7) - ((b.dia + 6) % 7))) {
+    const g = grupos.at(-1), faixa = `${h.entrada}–${h.saida}`;
+    if (g && g.faixa === faixa && (g.ultimo + 1) % 7 === h.dia) { g.ultimo = h.dia; g.n++; }
+    else grupos.push({ primeiro: h.dia, ultimo: h.dia, faixa, n: 1 });
+  }
+  return grupos.map((g) => `${SIGLAS[g.primeiro]}${g.n > 1 ? ` a ${SIGLAS[g.ultimo]}` : ""} ${g.faixa}`).join("; ");
+}
 function contratacao(m) {
   const incluidos = m.contratados || [], sugestao = m.contratacaoSugerida || [];
   let bloco = "";
   if (incluidos.length)
-    bloco = `<div class="conv-contratacao" data-conv-contratados><p><b>Inclui ${incluidos.length} pessoa(s) a contratar:</b> ${incluidos.map((x) => `${e(x.nome)} (${x.horasSemana}h)`).join(", ")}. Os horários e folgas estão na grade.${sugestao.length ? ` Ainda falta capacidade: sugestão de mais ${sugestao.map((x) => `${x.quantidade} ${e(x.funcao)}`).join(", ")}.` : ""}</p><div class="conv-botoes">${sugestao.length ? `<button type="button" class="conv-btn conv-btn-pri" data-conv-contratar>Incluir mais na proposta</button>` : ""}<button type="button" class="conv-btn" data-conv-sem-contratacao>Remover contratações</button></div></div>`;
+    bloco = `<div class="conv-contratacao" data-conv-contratados><p><b>Inclui ${incluidos.length} pessoa(s) a contratar:</b> ${incluidos.map((x) => `${e(x.nome)} (${carga(x.horasSemana)})`).join(", ")}. Os horários e folgas estão na grade.${sugestao.length ? ` Ainda falta capacidade: sugestão de mais ${sugestao.map((x) => `${x.quantidade} ${e(x.funcao)}`).join(", ")}.` : ""}</p><div class="conv-botoes">${sugestao.length ? `<button type="button" class="conv-btn conv-btn-pri" data-conv-contratar>Incluir mais na proposta</button>` : ""}<button type="button" class="conv-btn" data-conv-sem-contratacao>Remover contratações</button></div></div>`;
   else if (sugestao.length)
-    bloco = `<div class="conv-contratacao" data-conv-sugestao-contratacao><p><b>Contratação sugerida:</b> ${sugestao.map((x) => `${x.quantidade} ${e(x.funcao)} (${x.horasSemana}h)`).join(", ")}, pelo pico de pessoas faltando ao mesmo tempo. Inclua na proposta para ver o horário e as folgas de quem será contratado.</p><div class="conv-botoes"><button type="button" class="conv-btn conv-btn-pri" data-conv-contratar>Incluir na proposta</button></div></div>`;
+    bloco = `<div class="conv-contratacao" data-conv-sugestao-contratacao><p><b>Contratação sugerida:</b> ${sugestao.map((x) => `${x.quantidade} ${e(x.funcao)} (${carga(x.horasSemana)})`).join(", ")}, com carga e horário calculados a partir dos horários descobertos. Inclua na proposta para ver o horário e as folgas de quem será contratado.</p><div class="conv-botoes"><button type="button" class="conv-btn conv-btn-pri" data-conv-contratar>Incluir na proposta</button></div></div>`;
   const funcoes = m.funcoesContratacao || [];
   if (!funcoes.length) return bloco;
-  return bloco + `<details class="conv-contratacao conv-simular" data-conv-simular-contratacao><summary>Simular contratação</summary><p>Inclui na proposta uma pessoa fictícia (“A contratar”), com horário e folgas na grade. Ela não entra na escala atual nem nos termos aditivos.</p><div class="conv-simular-campos">
-    <label>Função<select data-conv-simular-funcao>${funcoes.map((f) => `<option value="${e(f)}">${e(f)}</option>`).join("")}</select></label>
-    <label>Carga semanal (h)<input type="number" data-conv-simular-horas min="1" max="44" step="1" value="${m.cargaContratacao || 40}"></label>
+  const descoberto = (m.descobertoPorFuncao || []).filter((d) => d.horasDescobertas > 0);
+  const topo = descoberto.find((d) => d.sugestao.length);
+  const funcaoPadrao = topo && funcoes.some((f) => f.toLocaleLowerCase("pt-BR") === topo.funcao.toLocaleLowerCase("pt-BR")) ? topo.funcao : funcoes[0];
+  const horasPadrao = topo?.sugestao[0]?.horasSemana || m.cargaContratacao || 40;
+  const textoSugestao = (d) => d.sugestao.length
+    ? d.sugestao.map((x) => `${x.quantidade} pessoa${x.quantidade > 1 ? "s" : ""} de ${carga(x.horasSemana)}/semana${x.horarios?.length ? ` (${horariosTexto(x.horarios)})` : ""}`).join(" + ")
+    : "Menos de 2h por semana: ajuste horários em vez de contratar";
+  const resumo = descoberto.length
+    ? `<div class="conv-simular-resumo"><p><b>Horas-pessoa descobertas por função</b> no mês da proposta, com a sugestão de contratação. Para cada pessoa, o sistema sugere o horário de cada dia onde a função fica descoberta (turno mínimo de 4h, com a pausa legal) e a carga semanal que cabe nesses horários em até cinco dias, limitada a ${m.cargaContratacao || 40}h. Quando faltam várias pessoas ao mesmo tempo, cada contratação cobre uma camada.</p>
+      <table data-conv-descoberto><thead><tr><th scope="col">Função</th><th scope="col">Descobertas no mês</th><th scope="col">Pior semana</th><th scope="col">Faltam ao mesmo tempo</th><th scope="col">Sugestão</th><th scope="col"><span class="conv-sr">Ação</span></th></tr></thead><tbody>
+      ${descoberto.map((d, i) => `<tr><th scope="row">${e(d.funcao)}</th><td>${carga(d.horasDescobertas)}</td><td>${carga(d.piorSemana)}</td><td>${d.pico}</td><td>${e(textoSugestao(d))}</td><td>${d.sugestao.length ? `<button type="button" class="conv-btn conv-btn-pri" data-conv-simular-sugestao="${i}">Incluir sugestão</button>` : ""}</td></tr>`).join("")}
+      </tbody></table><p class="conv-simular-nota">Lacunas que a busca de ajustes consegue fechar não exigem contratação: confira “Buscar ajustes de cobertura” antes de decidir.</p></div>`
+    : `<p>Não há horas descobertas na proposta. Se quiser, simule uma contratação mesmo assim.</p>`;
+  return bloco + `<details class="conv-contratacao conv-simular" data-conv-simular-contratacao${descoberto.length && !incluidos.length ? " open" : ""}><summary>Simular contratação</summary>${resumo}<p>Ou escolha manualmente: inclui na proposta uma pessoa fictícia (“A contratar”), com horário e folgas na grade. Ela não entra na escala atual nem nos termos aditivos.</p><div class="conv-simular-campos">
+    <label>Função<select data-conv-simular-funcao>${funcoes.map((f) => `<option value="${e(f)}"${f === funcaoPadrao ? " selected" : ""}>${e(f)}</option>`).join("")}</select></label>
+    <label>Carga semanal (h)<input type="number" data-conv-simular-horas min="1" max="44" step="0.25" value="${horasPadrao}"></label>
     <label>Quantidade<input type="number" data-conv-simular-quantidade min="1" max="10" step="1" value="1"></label>
-    <button type="button" class="conv-btn conv-btn-pri" data-conv-simular-incluir>Incluir na proposta</button></div></details>`;
+    <button type="button" class="conv-btn" data-conv-simular-incluir>Incluir na proposta</button></div></details>`;
 }
 function tabela(titulo, colunas, linhas) {
   return `<details class="diagnostico-detalhes"><summary>${titulo}</summary><div class="diagnostico-tabela-scroll" tabindex="0" role="region" aria-label="${titulo}"><table class="comparacao-tabela"><thead><tr>${colunas.map(t => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table></div></details>`;

@@ -115,3 +115,12 @@ html[data-theme="dark"] .escala-colaborador[data-a-contratar]::before { backgrou
 html[data-theme="dark"] #conversao-visao-geral .conv-simular summary { color: #d3deea; }
 html[data-theme="dark"] .conv-simular-campos label { color: #d3deea; }
 html[data-theme="dark"] .conv-simular-campos select, html[data-theme="dark"] .conv-simular-campos input { background: #101b29; color: #e8eef7; border-color: #3b4e66; }
+.conv-simular-resumo { margin: 4px 0 12px; }
+.conv-simular-resumo table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+.conv-simular-resumo th, .conv-simular-resumo td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: middle; }
+.conv-simular-resumo thead th { font-size: 12px; color: #526477; }
+.conv-simular-resumo .conv-simular-nota { font-size: 12px !important; color: #526477 !important; }
+.conv-simular-resumo { overflow-x: auto; }
+.conv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html[data-theme="dark"] .conv-simular-resumo th, html[data-theme="dark"] .conv-simular-resumo td { border-color: #3b4e66; color: #d3deea; }
+html[data-theme="dark"] .conv-simular-resumo thead th, html[data-theme="dark"] .conv-simular-resumo .conv-simular-nota { color: #b1bfd2 !important; }

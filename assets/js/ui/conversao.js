@@ -155,11 +155,20 @@ export function createConversaoUI({
       });
       // Incluir/remover pessoas a contratar e gerar a proposta de novo.
       document.getElementById("conversao-visao-geral")?.addEventListener?.("click", (e) => {
+        const sugestao = e.target.closest?.("[data-conv-simular-sugestao]");
+        if (sugestao) {
+          const d = (state.conversao?.comparacao?.descobertoPorFuncao || []).filter((x) => x.horasDescobertas > 0)[Number(sugestao.dataset.convSimularSugestao)];
+          if (!d?.sugestao?.length) return;
+          state.destinoConversao = { ...(state.destinoConversao || {}), contratacoes: [...(state.destinoConversao?.contratacoes || []),
+            ...d.sugestao.flatMap((x) => Array.from({ length: x.quantidade }, () => ({ funcao: x.funcao, horasSemana: x.horasSemana, horarios: x.horarios || [] })))] };
+          el("btn-converter").click();
+          return;
+        }
         const manual = e.target.closest?.("[data-conv-simular-incluir]");
         if (manual) {
           const caixa = manual.closest("[data-conv-simular-contratacao]");
           const funcao = caixa.querySelector("[data-conv-simular-funcao]").value;
-          const horas = Math.round(Math.min(44, Math.max(1, Number(caixa.querySelector("[data-conv-simular-horas]").value) || 40)));
+          const horas = Math.round(Math.min(44, Math.max(1, Number(caixa.querySelector("[data-conv-simular-horas]").value) || 40)) * 4) / 4;
           const quantidade = Math.round(Math.min(10, Math.max(1, Number(caixa.querySelector("[data-conv-simular-quantidade]").value) || 1)));
           state.destinoConversao = { ...(state.destinoConversao || {}), contratacoes: [...(state.destinoConversao?.contratacoes || []),
             ...Array.from({ length: quantidade }, () => ({ funcao, horasSemana: horas }))] };
@@ -170,7 +179,7 @@ export function createConversaoUI({
         if (!incluir && !remover) return;
         const atuais = state.destinoConversao?.contratacoes || [];
         const novas = remover ? [] : [...atuais, ...(state.conversao?.comparacao?.contratacaoSugerida || [])
-          .flatMap((x) => Array.from({ length: x.quantidade }, () => ({ funcao: x.funcao, horasSemana: x.horasSemana })))];
+          .flatMap((x) => Array.from({ length: x.quantidade }, () => ({ funcao: x.funcao, horasSemana: x.horasSemana, horarios: x.horarios || [] })))];
         state.destinoConversao = { ...(state.destinoConversao || {}), contratacoes: novas };
         el("btn-converter").click();
       });

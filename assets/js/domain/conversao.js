@@ -1,5 +1,7 @@
 import { sugerirIntervalosCobertura, separarIntervalosNaFuncao } from "./intervalos-cobertura.js";
 import { realocarHabilitados } from "./realocar-habilitados.js";
+import { estimarContratacao, agruparSugestao } from "./estimar-contratacao.js";
+import { funcionamentoDoDia } from "./janelas-planejamento.js";
 import { recomendacoesJornadaCurta } from "./otimizador-cobertura.js";
 import { contextoModelo, escalaFixa, diasDoModelo, conferirSuporteFixo, ocorrenciasDoModelo } from "./modelo-escala.js";
 import { configDaEscala } from "./contexto-escala.js";
@@ -421,6 +423,8 @@ export function converterEscala(state, opcoes = {}) {
       cargo: String(x.funcao).trim(),
       horasSemana: Math.min(44, Math.max(1, Number(x.horasSemana) || 40)),
       aContratar: true,
+      // Sugestão do sistema: horário por dia da semana onde a função fica descoberta.
+      ...(Array.isArray(x.horarios) && x.horarios.length ? { restricoes: { horariosPermitidos: x.horarios.map((h) => ({ dia: h.dia, entrada: h.entrada, saida: h.saida })) } } : {}),
     }));
   }
   config.ano = ano;
@@ -641,12 +645,22 @@ export function compararConversao(conversao) {
           : "suficiente";
   // Contratação sugerida: funções com capacidade insuficiente, pelo pico de faltantes.
   const cargaContratacao = referenciaDia(config, isoDate(config.ano, config.mes, 1)).horas;
+  // Horas descobertas por função e carga sugerida para cada pessoa a contratar.
+  const prefixo = `${config.ano}-${String(config.mes + 1).padStart(2, "0")}`;
+  const estimativa = estimarContratacao(
+    cobertura.lacunas.filter((l) => escalaFixa(config) || l.data.startsWith(prefixo)),
+    { carga: Math.min(44, cargaContratacao || 40), funcionamento: (wd) => funcionamentoDoDia(config, wd) });
   const contratacaoSugerida = [...grupos.values()]
     .filter((g) => g.insuficiencias.length && g.pico > 0)
-    .map((g) => ({ funcao: g.funcao, quantidade: Math.min(10, g.pico), horasSemana: Math.min(44, cargaContratacao || 40) }));
+    .flatMap((g) => {
+      const e = estimativa.find((x) => normalizarFuncao(x.funcao) === normalizarFuncao(g.funcao));
+      return e?.pessoas.length ? agruparSugestao(g.funcao, e.pessoas)
+        : [{ funcao: g.funcao, quantidade: Math.min(10, g.pico), horasSemana: Math.min(44, cargaContratacao || 40) }];
+    });
   return {
     status,
     contratacaoSugerida,
+    descobertoPorFuncao: estimativa.map((e) => ({ ...e, sugestao: agruparSugestao(e.funcao, e.pessoas) })),
     cargaContratacao: Math.min(44, cargaContratacao || 40),
     funcoesContratacao: [...new Map(config.colaboradores.filter((c) => !c.aContratar && String(c.cargo || "").trim())
       .map((c) => [String(c.cargo).trim().toLocaleLowerCase("pt-BR"), String(c.cargo).trim()])).values()],

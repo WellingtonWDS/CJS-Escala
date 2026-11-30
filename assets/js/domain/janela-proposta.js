@@ -1,3 +1,4 @@
+import { janelaPermitida } from "./restricoes.js";
 import { normalizarJornada, minToTime } from "./datas-horas.js";
 import { janelaPlanejada, planejamento5x2 } from "./janelas-planejamento.js";
 import { referenciaDia } from "./ec141.js";
@@ -5,6 +6,16 @@ import { referenciaDia } from "./ec141.js";
 /** Ajusta a janela antes de repartir horas; recortar só depois perde carga que
  * poderia ser alocada nos outros dias. Mantém a duração do intervalo declarado. */
 export function janelaDaProposta(config, colaborador, dia, fonte) {
+  // Pessoa a contratar com horário sugerido: o dia segue a janela sugerida, com a
+  // pausa exigida pela duração (sem pausa até 4h, 15 min até 6h, 1h acima disso).
+  const sugerida = colaborador?.aContratar && planejamento5x2(config) ? janelaPermitida(colaborador, dia) : null;
+  if (sugerida) {
+    const total = sugerida.fim - sugerida.inicio;
+    const pausa = total > 375 ? 60 : total > 240 ? 15 : 0;
+    const meio = Math.round((sugerida.inicio + (total - pausa) / 2) / 15) * 15;
+    fonte = { entrada: minToTime(sugerida.inicio), saida: minToTime(sugerida.fim % 1440),
+      intInicio: pausa ? minToTime(meio) : "", intFim: pausa ? minToTime(meio + pausa) : "" };
+  }
   let j = normalizarJornada(fonte);
   if (!j) return fonte;
   // Carga abaixo de 44h mantida em cinco dias: quem hoje trabalha sem intervalo (até 4h
