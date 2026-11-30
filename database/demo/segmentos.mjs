@@ -161,6 +161,8 @@ function lanchonete({ comercio = false } = {}) {
   s.jornada = horario("16:00", "19:00", "20:00", "01:00");
   // Fechamento do caixa até 1h30 (margem da aba Jornada): cabe a fase de 42h (8h24 por dia).
   s.margemDepoisFechamento = 30;
+  // Janta escalonada à noite: a janela de início pode passar da meia-noite.
+  s.janelasAlmoco = [{ inicio: "19:00", fim: "23:00" }];
   // [sexo, entrada, início e fim do intervalo, carga semanal]; todos saem à 1h.
   const equipe = {
     "Atendente": [

@@ -95,8 +95,37 @@ export function createJornadaFolgasUI({
       };
     }
   }
+  function renderJanelasAlmoco() {
+    const lista = document.getElementById("janelas-almoco-lista");
+    if (!lista) return;
+    if (!Array.isArray(state.janelasAlmoco)) state.janelasAlmoco = [];
+    const salvar = () => { invalidarEscala(); saveState(); };
+    const aviso = document.getElementById("janelas-almoco-aviso");
+    const validas = state.janelasAlmoco.filter((j) => Number.isFinite(timeToMin(j.inicio)) && Number.isFinite(timeToMin(j.fim)));
+    aviso.textContent = validas.length
+      ? ""
+      : "Preencha ao menos uma janela. Enquanto não houver janela, a proposta usa a regra automática: almoço entre 3h e 6h após a entrada.";
+    aviso.className = `text-xs mt-2 ${validas.length ? "text-slate-500" : "text-amber-700 font-semibold"}`;
+    lista.innerHTML = state.janelasAlmoco.map((j, i) => `<div class="flex flex-wrap items-end gap-2" data-janela-almoco="${i}">
+      <label class="text-xs font-semibold text-fintria-navySoft">Começa a partir de<input type="time" data-janela-campo="inicio" value="${escapeHtml(j.inicio || "")}" class="mt-1 block px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white"></label>
+      <label class="text-xs font-semibold text-fintria-navySoft">Começa até<input type="time" data-janela-campo="fim" value="${escapeHtml(j.fim || "")}" class="mt-1 block px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white"></label>
+      ${timeToMin(j.fim) < timeToMin(j.inicio) ? '<span class="text-xs text-slate-500 pb-2">passa da meia-noite</span>' : ""}
+      <button type="button" data-janela-remover="${i}" class="text-sm text-red-700 underline pb-2" aria-label="Remover janela ${i + 1}">Remover</button></div>`).join("");
+    for (const linha of lista.querySelectorAll("[data-janela-almoco]")) {
+      const i = Number(linha.dataset.janelaAlmoco);
+      for (const input of linha.querySelectorAll("[data-janela-campo]"))
+        input.onchange = () => { state.janelasAlmoco[i][input.dataset.janelaCampo] = input.value; salvar(); renderJanelasAlmoco(); };
+      linha.querySelector("[data-janela-remover]").onclick = () => { state.janelasAlmoco.splice(i, 1); salvar(); renderJanelasAlmoco(); };
+    }
+    document.getElementById("janelas-almoco-adicionar").onclick = () => {
+      state.janelasAlmoco.push(state.janelasAlmoco.length ? { inicio: "", fim: "" } : { inicio: "11:00", fim: "14:00" });
+      salvar(); renderJanelasAlmoco();
+      lista.querySelector("[data-janela-almoco]:last-child input")?.focus();
+    };
+  }
   function renderJornadaSection() {
     renderMargemFuncionamento();
+    renderJanelasAlmoco();
     const oculta = ["12x36"].includes(state.tipoEscala);
     document.getElementById("ciclo-12x36-config").hidden = !oculta;
     document.getElementById("dias-trabalho-wrap").style.display = oculta

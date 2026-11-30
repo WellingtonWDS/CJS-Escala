@@ -4,9 +4,9 @@ import { minToTime } from "./datas-horas.js";
 import { violacoesDia } from "./restricoes.js";
 
 export { faixaInicioIntervalo } from "./politica-intervalo.js";
-import { faixaInicioIntervalo } from "./politica-intervalo.js";
+import { iniciosIntervalo } from "./politica-intervalo.js";
 
-export function* alternativasIntervalo(c, d) {
+export function* alternativasIntervalo(c, d, config) {
   if (
     !["T", "FE"].includes(d.status) ||
     d.ajusteManual ||
@@ -21,8 +21,7 @@ export function* alternativasIntervalo(c, d) {
     violacoesDia(c, d).length
   )
     return;
-  const { inicio, fim } = faixaInicioIntervalo(d);
-  for (let pausa = Math.ceil(inicio / 15) * 15; pausa <= fim; pausa += 15) {
+  for (const pausa of iniciosIntervalo(d, config)) {
     if (pausa === d.intervaloInicioMin) continue;
     yield {
       ...d,
@@ -113,7 +112,7 @@ export function sugerirIntervalosCobertura(config, original, limite = 1200) {
         continue;
       let escolhido = null,
         melhor = rel;
-      for (const novo of alternativasIntervalo(r.colaborador, dia)) {
+      for (const novo of alternativasIntervalo(r.colaborador, dia, config)) {
         if (++tentativas > limite) break;
         const proposta = substituir(escala, r.colaborador.id, dia.data, novo, config.modeloEscala === "fixa"),
           cobertura = analisarCobertura(config, proposta.resultado);
@@ -199,7 +198,7 @@ export function separarIntervalosNaFuncao(config, original) {
         if (!atual) continue;
         const original = { inicio: dias[0].intervaloInicioMin, fim: dias[0].intervaloFimMin, jornada: structuredClone(dias[0].jornadaAplicada) };
         let melhor = { custo: atual, alt: null };
-        for (const alt of alternativasIntervalo(r.colaborador, dias[0])) {
+        for (const alt of alternativasIntervalo(r.colaborador, dias[0], config)) {
           for (const d of dias) Object.assign(d, { intervaloInicioMin: alt.intervaloInicioMin, intervaloFimMin: alt.intervaloFimMin });
           const c = custo();
           const distancia = (x) => Math.abs(x.intervaloInicioMin - original.inicio);

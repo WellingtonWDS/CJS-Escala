@@ -36,7 +36,7 @@ export function* candidatosRateio(config,escala,podeAlterar = () => true) {
       for(const d of novos) d.jornadaAplicada=janelaDaProposta(proprio,r.colaborador,d,
         (proprio.horarioPorDia?proprio.jornadaPorDia?.[d.weekday]:null)||proprio.jornada);
       createDomain(proprio).distribuirHorasIndividuais(r.colaborador,novos);
-      for(const d of novos) ajustarIntervaloDaProposta(d);
+      for(const d of novos) ajustarIntervaloDaProposta(d,proprio);
       const alteracoes=novos.flatMap((d,i)=>!podeAlterar(config,r.colaborador,dias[i]) || JSON.stringify(d)===JSON.stringify(dias[i])?[]:[{
         colaboradorId:r.colaborador.id,data:d.data,antes:structuredClone(dias[i]),depois:{...d,ajusteAutomatico:true}
       }]);

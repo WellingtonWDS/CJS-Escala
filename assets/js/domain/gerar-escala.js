@@ -356,7 +356,7 @@ export function createGerador(state, jornada, feriados, validacao) {
           Object.assign(dia, apurarComputoCCT(state, dia)),
         );
     if (planejamento5x2(state))
-      for (const d of periodo) ajustarIntervaloDaProposta(d);
+      for (const d of periodo) ajustarIntervaloDaProposta(d, state);
     garantirDescansos(periodo);
     ajustarSabadoCompensado(colab, periodo);
     return periodo;

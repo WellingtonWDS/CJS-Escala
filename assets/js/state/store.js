@@ -65,6 +65,8 @@ export function createDefaultState(now = new Date()) {
     // Atividades fora do funcionamento (minutos antes da abertura / depois do fechamento).
     margemAntesAbertura: 0,
     margemDepoisFechamento: 0,
+    // Janelas em que o almoço pode começar (aba Jornada). Vazio: regra automática.
+    janelasAlmoco: [],
     ancora12x36: "2026-01-01",
     diasTrabalho: [1, 2, 3, 4, 5, 6],
     folgaTipo: "rotativa",

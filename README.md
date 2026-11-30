@@ -4,6 +4,13 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Janelas de início do almoço na aba Jornada — 30/11/2026
+
+- **Janelas cadastradas pela empresa:** a aba Jornada pede entre que horários o almoço (intervalo de 1h ou mais) pode começar, por exemplo 11:00 às 14:00. É possível adicionar mais de uma janela, para operação 24h ou turno noturno (ex.: 01:00 às 03:00), e a janela pode passar da meia-noite (23:00 às 02:00).
+- **Onde vale:** a proposta 5×2, o rateio e a busca de ajustes de cobertura só posicionam o almoço dentro das janelas, sempre com ao menos 1h e no máximo 6h de trabalho antes e depois dele. Cada turno usa a janela que cabe nele; um turno em que nenhuma janela cabe usa a regra automática.
+- **Sem janelas:** enquanto nada for preenchido, vale a regra automática anterior (almoço de 3h a 6h após a entrada). A aba Jornada mostra um aviso e a análise da proposta indica que as janelas não foram preenchidas. O preenchimento não bloqueia a geração.
+- Os exemplos DEMO têm janelas preenchidas (escritório 11:00–14:00; lanchonete 19:00–23:00). Módulo `domain/politica-intervalo.js`.
+
 ## Almoços da mesma função, carga no almoço, prioridade de cobertura e ciclo da folga consecutiva — 30/11/2026
 
 - **Almoços sem deixar a função vazia:** sem demanda cadastrada, a proposta escalona os almoços de quem tem a mesma função para que sempre fique alguém trabalhando (ex.: duas pessoas no caixa). O almoço pode começar de 3h a 6h depois da entrada (antes, até 5h), por exemplo entrada 07:30 e almoço às 13:00.

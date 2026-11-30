@@ -15,7 +15,7 @@ import { calcularPausaEfetiva } from "./cobertura.js";
 import { createFeriados } from "./feriados.js";
 import { contextoModelo, periodoModelo } from "./modelo-escala.js";
 import { configDoPerfil } from "./perfil-dominio.js";
-import { faixaInicioIntervalo } from "./politica-intervalo.js";
+import { iniciosIntervalo, janelasAlmoco } from "./politica-intervalo.js";
 import { pausaMinimaPlanejada, funcionamentoDoDia } from "./janelas-planejamento.js";
 import { trabalhoDentroDoFuncionamento } from "./funcionamento-empresa.js";
 import { descansoMinimo, repousoDoDia, sequenciasDomingo, regrasDomingo } from "./descanso.js";
@@ -96,7 +96,8 @@ function trechos(modelo, indiceFuncao, c, d) {
  *  - minuto a minuto: presença máxima é min(k, pessoas que alcançam o minuto);
  *  - horas: cada pessoa cobre no máximo a sua jornada do dia;
  *  - almoço: jornadas acima de 6h precisam de 1h de pausa dentro da faixa de
- *    3h a 5h após a entrada, e essa ausência ocorre dentro da zona de almoço.
+ *    início do almoço (janelas da aba Jornada ou 3h a 6h após a entrada), e essa
+ *    ausência ocorre dentro da zona de almoço.
  * f é convexa em k; a melhor alocação dos dias-pessoa da semana é obtida pela
  * distribuição gulosa dos ganhos marginais, o que torna o limite exato para a
  * relaxação e, portanto, válido para a escala real. */
@@ -156,7 +157,7 @@ export function limitesCobertura(config, escala, ctx) {
           if (horasMax <= 360) semAlmoco = true;
           else for (const j of js) {
             // Zona onde a pausa obrigatória pode cair, para qualquer entrada possível.
-            const a = j.inicio + 180, b = Math.min(j.fim, Math.max(j.inicio, j.fim - horasMax - 60) + 360 + pausaMax);
+            const a = j.inicio + (janelasAlmoco(config).length ? 60 : 180), b = Math.min(j.fim, Math.max(j.inicio, j.fim - horasMax - 60) + 360 + pausaMax);
             zona = zona ? { inicio: Math.min(zona.inicio, a), fim: Math.max(zona.fim, b) } : { inicio: a, fim: b };
           }
         }
@@ -315,8 +316,7 @@ export function otimizarCobertura(config, escala, ctx) {
           if (!novo) continue;
           const variantes = [novo];
           if (pausa > 0) {
-            const faixa = faixaInicioIntervalo(novo);
-            for (let q = Math.ceil(faixa.inicio / 15) * 15; q <= faixa.fim; q += 15) {
+            for (const q of iniciosIntervalo(novo, config)) {
               if (q === novo.intervaloInicioMin) continue;
               const v = { ...novo, intervaloInicioMin: q, intervaloFimMin: q + pausa };
               v.jornadaAplicada = { ...novo.jornadaAplicada, intInicio: minToTime(q), intFim: minToTime(q + pausa) };

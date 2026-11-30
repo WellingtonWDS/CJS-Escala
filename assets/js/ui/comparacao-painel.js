@@ -4,6 +4,7 @@ import { escalaFixa, explicacaoSemanaFixa } from "../domain/modelo-escala.js";
 import { renderDiagnosticoEquipe } from "./diagnostico-equipe.js";
 import { analisarRateioSemanal } from "../domain/rateio-semanal.js";
 import { consecutivosNoMes } from "../domain/folga-consecutiva.js";
+import { janelasAlmoco } from "../domain/politica-intervalo.js";
 
 const titulos = {
   suficiente: "O quadro atual é suficiente para cobrir a operação informada nesta proposta 5×2.",
@@ -71,11 +72,19 @@ function folgaConsecutiva(config) {
   return `<aside class="diagnostico-nota" data-folga-consecutiva><p><b>Folga consecutiva a cada ${cadaMeses} meses.</b> Com o domingo como folga fixa, neste mês ${lista.length ? `têm a segunda folga colada ao domingo (sábado ou segunda): ${e(lista.join(", "))}` : "nenhum colaborador está no grupo da folga consecutiva"}. A tabela mostra o ciclo completo: gere a proposta de cada mês para conferir o rodízio.${semOpcao.length ? ` Sem dia permitido para a folga consecutiva: ${e(semOpcao.map(nome).join(", "))} (confira os dias permitidos de folga).` : ""}</p>
   <div class="ciclo-consecutiva"><table data-ciclo-consecutiva><caption>Rodízio da folga consecutiva</caption><thead><tr><th scope="col">Mês</th><th scope="col">Com folga consecutiva</th><th scope="col">Proposta</th></tr></thead><tbody>${linhas}</tbody></table></div></aside>`;
 }
+function notaAlmoco(config) {
+  const janelas = janelasAlmoco(config);
+  const fmt = (n) => minToTime(n % 1440);
+  return janelas.length
+    ? `<aside class="diagnostico-nota" data-nota-almoco><p><b>Início do almoço:</b> ${janelas.map((j) => `${fmt(j.inicio)} às ${fmt(j.fim)}`).join("; ")} (aba Jornada). Turnos em que nenhuma janela cabe usam a regra automática (3h a 6h após a entrada).</p></aside>`
+    : `<aside class="diagnostico-nota" data-nota-almoco data-pendente><p><b>Janelas de início do almoço não preenchidas.</b> A proposta usou a regra automática (almoço entre 3h e 6h após a entrada). Preencha as janelas na aba Jornada para que os almoços sigam a rotina da empresa.</p></aside>`;
+}
 export function renderDetalhesConversao(c) {
   const m = c.comparacao, config = c.proposta.config, fixa = escalaFixa(config);
   const hora = n => n === 1440 ? "24:00" : minToTime(n);
   return `<section class="diagnostico-conversao"><h3>${fixa ? "Comparação dos padrões semanais · 6×1 → 5×2" : "Comparação e suficiência da equipe"}</h3><p id="conversao-diagnostico">${c.desatualizada ? "Comparação desatualizada. Gere novamente antes de utilizar." : m.baseCobertura === "escala_atual" ? (m.status === "insuficiente" ? "O quadro atual é insuficiente para manter a presença atual, se essa cobertura continuar necessária." : "Sem demanda operacional confirmada, não é possível concluir se a equipe atende toda a empresa. A comparação usa a presença da escala atual.") : titulos[m.status]}</p>
   ${fixa && !c.desatualizada && explicacaoSemanaFixa(config) ? `<aside class="diagnostico-nota" data-semana-calculo><p><b>Semana de cálculo.</b> ${e(explicacaoSemanaFixa(config))}</p></aside>` : ""}
+  ${c.desatualizada ? "" : notaAlmoco(config)}
   ${c.desatualizada ? "" : renderDiagnosticoEquipe(m.diagnostico)}
   ${rateios(config)}
   ${c.desatualizada ? "" : domingos(m)}

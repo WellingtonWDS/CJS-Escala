@@ -14,6 +14,7 @@ export function criarEstadoDemo() {
     proximoId: 6,
     horarioPorDia: true,
     jornada: { entrada: "08:00", intInicio: "11:00", intFim: "13:00", saida: "18:00" },
+    janelasAlmoco: [{ inicio: "11:00", fim: "14:00" }],
     folgaTipo: "fixa",
     folgaDiasPermitidos: [0],
     coberturaAtiva: true,

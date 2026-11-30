@@ -1,6 +1,7 @@
 import { candidatosRateio, deficitContratual } from "./ajustes-rateio.js";
 import { analisarRateioSemanal } from "./rateio-semanal.js";
-import { alternativasIntervalo, faixaInicioIntervalo } from "./intervalos-cobertura.js";
+import { alternativasIntervalo } from "./intervalos-cobertura.js";
+import { inicioIntervaloMaisProximo } from "./politica-intervalo.js";
 import { configDaEscala } from "./contexto-escala.js";
 import { trabalhoDentroDoFuncionamento, validarFuncionamentoEmpresa } from "./funcionamento-empresa.js";
 import { criarRegistroBusca, explicarResultadoBusca } from "./explicacao-busca.js";
@@ -175,9 +176,9 @@ function horario(config, c, base, modelo, inicio, funcao, conferirJanela=true, p
     horasComputadasCCT: modelo.horas,
   };
   if (pausa && modelo.horas > 6 && modelo.horas <= 9) {
-    const faixa = faixaInicioIntervalo(novo);
-    if (faixa.inicio > faixa.fim) return null;
-    novo.intervaloInicioMin = Math.max(faixa.inicio, Math.min(pInicio, faixa.fim));
+    const q = inicioIntervaloMaisProximo(novo, config, pInicio);
+    if (q == null) return null;
+    novo.intervaloInicioMin = q;
     novo.intervaloFimMin = novo.intervaloInicioMin + pausa;
   }
   novo.jornadaAplicada = {
@@ -513,7 +514,7 @@ function* candidatos(config, escala, lacuna, registrarTriagem = () => {}) {
             }]};
           }
         }
-        for (const novo of alternativasIntervalo(c, d))
+        for (const novo of alternativasIntervalo(c, d, config))
           yield { tipo: "intervalo", alteracoes: [alterar(novo)] };
         // A realocação para outra função vale pelo plantão, sem contagem simultânea.
         if (
@@ -536,7 +537,7 @@ function* candidatos(config, escala, lacuna, registrarTriagem = () => {}) {
             yield { tipo: "horario", alteracoes: [alterar(novo)] };
             // Mover o turno e a pausa pode ser necessário no mesmo passo;
             // isoladamente cada mudança pode abrir uma nova lacuna.
-            for (const pausa of alternativasIntervalo(c, novo))
+            for (const pausa of alternativasIntervalo(c, novo, config))
               yield { tipo: "horario_intervalo", alteracoes: [alterar(pausa)] };
           }
         }
