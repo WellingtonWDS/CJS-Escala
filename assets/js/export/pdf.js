@@ -5,7 +5,7 @@ import { temaPdf, caixaLogo } from "./marca-pdf.js";
 export async function criarPdf(
   rel,
   pessoas,
-  { logo, marca = null, empregador = false, quadro = false, libs, emitido = new Date() },
+  { logo, marca = null, empregador = false, quadro = false, ordem = "alfabetica", libs, emitido = new Date() },
 ) {
   const { jsPDF, autoTable } = libs;
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -42,7 +42,7 @@ export async function criarPdf(
   const nova = () => doc.addPage();
   const titulares = new Map();
   if (empregador) renderPdfEmpregador({ doc, rel, pessoas, tabela, cor: navy, folga: azul });
-  else if (quadro) renderPdfQuadro({ doc, rel, pessoas, tabela, cor: navy, folga: azul, textoFolga: tema.textoFolga });
+  else if (quadro) renderPdfQuadro({ doc, rel, pessoas, tabela, cor: navy, folga: azul, textoFolga: tema.textoFolga, ordem });
   else
     for (let pi = 0; pi < pessoas.length; pi++) {
       if (pi || empregador) nova();

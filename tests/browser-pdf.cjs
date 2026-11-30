@@ -39,6 +39,14 @@ module.exports = async ({ browser, baseURL }) => {
           );
           const waiting = page.waitForEvent("download");
           await button.click();
+          if (tipo === "quadro") {
+            // Modal da ordem: alfabética na escala atual, por função na proposta.
+            const modal = page.locator('dialog[data-app-dialog="ordem-quadro"][open]');
+            await modal.waitFor();
+            assert.equal(await modal.locator('[value="alfabetica"]').isChecked(), true);
+            if (origem === "proposta") await modal.locator('[value="funcao"]').check();
+            await modal.locator("[data-ordem-gerar]").click();
+          }
           const download = await waiting;
           const bytes = await fs.readFile(await download.path());
           if (tipo === "quadro") {

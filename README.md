@@ -4,6 +4,10 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Ordem do quadro da escala (PDF) — 30/11/2026
+
+- Ao clicar em **Baixar quadro da escala (PDF)**, um modal pergunta a ordem dos colaboradores: **Ordem alfabética** (padrão) ou **Agrupado por função principal** (um bloco por cargo, com título e quantidade, em ordem alfabética dentro de cada função). A última escolha fica marcada na próxima vez. Módulos `ui/ordem-quadro.js` e `export/pdf-quadro.js`.
+
 ## Altura dos cards após a busca e simulação manual de contratação — 30/11/2026
 
 - **Cards sem crescer após "Buscar ajustes de cobertura":** todos os cards do quadro têm a mesma altura (a do maior card). Os avisos “Ajuste de cobertura aplicado”, “Intervalo sugerido para cobertura” e “Intervalo ajustado ao expediente” ocupavam uma linha cada; um card com avisos aumentava todos. Agora viram símbolos no canto do card (↻, ⇄, ↓), com o texto completo ao passar o mouse e para leitor de tela, e uma legenda abaixo do quadro. A função do dia com alocação parcial mostra só o período em outra função (ex.: “Caixa 11:00–12:00”); a descrição completa fica no título.

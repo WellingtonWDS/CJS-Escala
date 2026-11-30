@@ -2,12 +2,20 @@ import { prepararRelatorio, nomeArquivo } from "./relatorio.js";
 import { criarPdf } from "./pdf.js";
 import { initLoading } from "../ui/loading.js";
 import { carregarLogoReescala as carregarLogo } from "./logo-reescala.js";
+import { perguntarOrdemQuadro } from "../ui/ordem-quadro.js";
 export function bindPdfEvents(state, env) {
   for (const button of env.document.querySelectorAll?.("[data-export-pdf]") ||
     [])
     button.onclick = async () => {
       if (button.disabled) return;
       if (env.planGate && !(await env.planGate("exportar"))) return;
+      // Quadro da escala: pergunta a ordem dos colaboradores antes de gerar.
+      let ordem = "alfabetica";
+      if (button.dataset.exportPdf === "quadro") {
+        ordem = await perguntarOrdemQuadro(env.document, state.ordemQuadro);
+        if (!ordem) return;
+        state.ordemQuadro = ordem;
+      }
       try {
         const rel = prepararRelatorio(state, {
           proposta: button.dataset.origem === "proposta",
@@ -45,6 +53,7 @@ export function bindPdfEvents(state, env) {
             marca,
             empregador: button.dataset.exportPdf !== "quadro",
             quadro: button.dataset.exportPdf === "quadro",
+            ordem,
           });
         const url = env.URL.createObjectURL(
           new env.Blob([bytes], {

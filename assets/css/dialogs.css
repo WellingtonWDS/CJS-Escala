@@ -136,3 +136,12 @@ html[data-theme="dark"] .termo-dialog p.termo-status { color: #9ae8c6; }
 .replicar-dialog fieldset input { width: 17px; height: 17px; margin: 0; padding: 0; accent-color: #167455; }
 .replicar-dialog p.replicar-nota { font-size: 0.8rem; margin: 10px 0 0; }
 html[data-theme="dark"] .replicar-dialog fieldset { border-color: #3b4e66; }
+/* Ordem do quadro da escala (PDF). */
+.ordem-quadro-dialog fieldset { border: 1px solid #dbe4ef; border-radius: 10px; padding: 8px 14px 10px; margin: 10px 0 0; display: grid; gap: 6px; }
+.ordem-quadro-dialog legend { font-weight: 700; font-size: 0.85rem; padding: 0 6px; }
+.ordem-quadro-dialog fieldset label { display: flex !important; align-items: flex-start; gap: 10px; font-weight: 500 !important; font-size: 0.92rem !important; padding: 6px 0; cursor: pointer; }
+.ordem-quadro-dialog fieldset label span { display: grid; gap: 2px; }
+.ordem-quadro-dialog fieldset small { font-size: 0.8rem; color: #526477; }
+.ordem-quadro-dialog fieldset input { width: 17px; height: 17px; margin: 2px 0 0; padding: 0; accent-color: #167455; flex: none; }
+html[data-theme="dark"] .ordem-quadro-dialog fieldset { border-color: #3b4e66; }
+html[data-theme="dark"] .ordem-quadro-dialog fieldset small { color: #b1bfd2; }

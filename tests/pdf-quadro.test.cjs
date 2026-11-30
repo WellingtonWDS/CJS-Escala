@@ -1,11 +1,12 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-let cenarios, converter, preparar, criarPdf, libs;
+let cenarios, converter, preparar, criarPdf, libs, ordenarQuadro;
 before(async () => {
   ({ criarCenariosSegmentos: cenarios } = await import("../database/demo/segmentos.mjs"));
   ({ converterEscala: converter } = await import("../assets/js/domain/conversao.js"));
   ({ prepararRelatorio: preparar } = await import("../assets/js/export/relatorio.js"));
   ({ criarPdf } = await import("../assets/js/export/pdf.js"));
+  ({ ordenarQuadro } = await import("../assets/js/export/pdf-quadro.js"));
   const { jsPDF } = await import("jspdf");
   const { autoTable } = await import("jspdf-autotable");
   libs = { jsPDF, autoTable };
@@ -39,4 +40,17 @@ test("PDF do quadro: semanas na escala dinâmica e padrão semanal na fixa", asy
   assert.doesNotMatch(fixa, /Semana de/);
   // Sem as seções do relatório do empregador.
   assert.doesNotMatch(fixa, /Carga semanal|Pontos de aten/);
+});
+
+test("quadro: ordem alfabética ou agrupado pela função principal", async () => {
+  const pessoas = [{ nome: "Zélia", cargo: "Caixa" }, { nome: "ana", cargo: "Atendente" }, { nome: "Bruno", cargo: "Caixa" }, { nome: "Carla", cargo: "Atendente" }];
+  assert.deepEqual(ordenarQuadro(pessoas).map((p) => p.nome), ["ana", "Bruno", "Carla", "Zélia"]);
+  assert.deepEqual(ordenarQuadro(pessoas, "funcao").map((p) => p.nome), ["ana", "Carla", "Bruno", "Zélia"]);
+  const rel = preparar(estado(false), { proposta: true });
+  const t = textos(await criarPdf(rel, rel.pessoas, { libs, quadro: true, ordem: "funcao" }));
+  assert.match(t, /agrupados pela fun/);
+  // Título de cada grupo com a quantidade (parênteses escapados no PDF).
+  assert.match(t, /Atendente \\\(4\\\) \| 1\. Atendente Demo 01/);
+  assert.match(t, /Cozinheiro\\\(a\\\) \\\(4\\\) \| 5\. Cozinheira Demo 05/);
+  assert.match(textos(await criarPdf(rel, rel.pessoas, { libs, quadro: true })), /em ordem alfab/);
 });

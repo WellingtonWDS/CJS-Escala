@@ -6,7 +6,17 @@ const DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const chave = (d) => isoDate(d.getFullYear(), d.getMonth(), d.getDate());
 const curta = (iso) => formatDateBR(dateFromKey(iso)).slice(0, 5);
 
-export function renderPdfQuadro({ doc, rel, pessoas, tabela, cor, folga, textoFolga }) {
+const comparar = (a, b) => String(a || "").localeCompare(String(b || ""), "pt-BR", { sensitivity: "base" });
+/** Ordem do quadro: alfabética por nome, ou agrupada pela função principal
+ * (cargo) e, dentro de cada função, por nome. */
+export function ordenarQuadro(pessoas, ordem = "alfabetica") {
+  return [...pessoas].sort((a, b) =>
+    (ordem === "funcao" ? comparar(a.cargo || "Sem função", b.cargo || "Sem função") : 0) || comparar(a.nome, b.nome));
+}
+
+export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, cor, folga, textoFolga, ordem = "alfabetica" }) {
+  const pessoas = ordenarQuadro(lista, ordem);
+  const porFuncao = ordem === "funcao";
   let y = 49;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
@@ -19,6 +29,8 @@ export function renderPdfQuadro({ doc, rel, pessoas, tabela, cor, folga, textoFo
   doc.text(rel.fixa
     ? "Padrão semanal recorrente: os mesmos horários e folgas em todas as semanas."
     : "Cada célula mostra o horário de trabalho e o intervalo (Int.), ou a situação do dia.", 13, y);
+  y += 4.5;
+  doc.text(porFuncao ? "Colaboradores agrupados pela função principal e, em cada função, em ordem alfabética." : "Colaboradores em ordem alfabética.", 13, y);
   y += 6;
   // Semanas (segunda a domingo) que contêm dias do período do relatório.
   const datas = [...new Set(pessoas.flatMap((p) => p.quadro.map((d) => d.data)))].sort();
@@ -29,12 +41,20 @@ export function renderPdfQuadro({ doc, rel, pessoas, tabela, cor, folga, textoFo
   for (const semana of semanas) {
     const dias = semana ? DIAS.map((_, i) => chave(addDays(semana, i))) : null;
     const cabecalho = ["Colaborador", ...DIAS.map((d, i) => (dias ? `${d} ${curta(dias[i])}` : d))];
-    const corpo = pessoas.map((p, n) => {
+    const corpo = [];
+    let funcaoAtual = null;
+    pessoas.forEach((p, n) => {
+      const funcao = p.cargo || "Sem função";
+      if (porFuncao && funcao !== funcaoAtual) {
+        funcaoAtual = funcao;
+        corpo.push([{ content: `${funcao} (${pessoas.filter((x) => (x.cargo || "Sem função") === funcao).length})`, colSpan: 8, grupo: true }]);
+      }
       const celulas = DIAS.map((_, i) => {
         const dia = dias ? p.quadro.find((d) => d.data === dias[i]) : p.quadro.find((d) => (d.weekday + 6) % 7 === i);
         return dia ? { content: dia.texto, folga: !dia.trabalho } : { content: "", fora: true };
       });
-      return [{ content: `${n + 1}. ${p.nome}${p.cargo ? `\n${p.cargo}` : ""}` }, ...celulas];
+      // Agrupado por função, a função já está no título do grupo.
+      corpo.push([{ content: `${n + 1}. ${p.nome}${p.cargo && !porFuncao ? `\n${p.cargo}` : ""}` }, ...celulas]);
     });
     if (y > 160) { doc.addPage(); y = 49; }
     if (semana) {
@@ -50,7 +70,12 @@ export function renderPdfQuadro({ doc, rel, pessoas, tabela, cor, folga, textoFo
       columnStyles: { 0: { cellWidth: 47, halign: "left", fontStyle: "bold" }, ...Object.fromEntries(DIAS.map((_, i) => [i + 1, { cellWidth: 32 }])) },
       alternateRowStyles: {},
       didParseCell(d) {
-        if (d.section !== "body" || d.column.index === 0) return;
+        if (d.section !== "body") return;
+        if (d.row.raw[0]?.grupo) {
+          Object.assign(d.cell.styles, { halign: "left", fontStyle: "bold", fillColor: [232, 239, 247], textColor: cor, fontSize: 8.4 });
+          return;
+        }
+        if (d.column.index === 0) return;
         const raw = d.row.raw[d.column.index];
         if (raw?.folga) { d.cell.styles.fillColor = folga; d.cell.styles.textColor = textoFolga; }
         if (raw?.fora) d.cell.styles.fillColor = [244, 246, 249];
