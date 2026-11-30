@@ -6,7 +6,8 @@ export function initLoading(document) {
     overlay,
     started = 0,
     closing = false,
-    cancelAction;
+    cancelAction,
+    espelho;
   const window = document.defaultView;
   const label = (root) =>
     root.dataset.loadingLabel ||
@@ -22,7 +23,35 @@ export function initLoading(document) {
       (root) => !root.closest("[data-loading-overlay]"),
     );
   }
+  /* Barra de progresso da operação (ex.: alternativas avaliadas na busca de ajustes):
+   * a original fica atrás do overlay, então o overlay mostra uma cópia atualizada. */
+  function espelharProgresso(roots) {
+    espelho?.disconnect();
+    espelho = null;
+    const fonte = roots.map((r) => r.querySelector("[data-loading-progresso]:not([hidden])")).find(Boolean);
+    const area = overlay.querySelector("[data-loading-barra]");
+    const status = overlay.querySelector("[data-loading-status]");
+    if (!fonte) { area.hidden = true; status.hidden = false; return; }
+    const copiar = () => {
+      const origem = fonte.querySelector("progress"), barra = area.querySelector("progress");
+      if (origem) {
+        barra.max = origem.max;
+        barra.value = origem.value;
+        barra.setAttribute("aria-label", origem.getAttribute("aria-label") || "Progresso");
+      }
+      barra.hidden = !origem;
+      const texto = fonte.textContent.replace(/\s+/g, " ").trim();
+      area.querySelector("[data-loading-detalhe]").textContent = texto;
+    };
+    area.hidden = false;
+    status.hidden = true;
+    copiar();
+    espelho = new MutationObserver(copiar);
+    espelho.observe(fonte, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["value", "max"] });
+  }
   function hide() {
+    espelho?.disconnect();
+    espelho = null;
     clearTimeout(timer);
     timer = null;
     if (!overlay?.open || closing) return;
@@ -44,7 +73,7 @@ export function initLoading(document) {
       overlay.className = "loading-overlay no-print";
       overlay.dataset.loadingOverlay = "";
       overlay.setAttribute("aria-label", "Operação em andamento");
-      overlay.innerHTML = `<div class="loading-visual" aria-hidden="true"><span class="loading-orbit"></span><span class="loading-orbit loading-orbit-inner"></span><img class="loading-core" src="/logos/Reescala_branco_transparente.png" alt="" width="48" height="42" style="width:48px;height:42px;max-width:48px;object-fit:contain"></div><h2 data-loading-label></h2><p role="status" aria-live="polite">Aguarde um instante…</p><button type="button" hidden data-loading-cancel>Cancelar busca</button>`;
+      overlay.innerHTML = `<div class="loading-visual" aria-hidden="true"><span class="loading-orbit"></span><span class="loading-orbit loading-orbit-inner"></span><img class="loading-core" src="/logos/Reescala_branco_transparente.png" alt="" width="48" height="42" style="width:48px;height:42px;max-width:48px;object-fit:contain"></div><h2 data-loading-label></h2><p role="status" aria-live="polite" data-loading-status>Aguarde um instante…</p><div class="loading-progresso" data-loading-barra hidden><progress max="1" value="0"></progress><p data-loading-detalhe></p></div><button type="button" hidden data-loading-cancel>Cancelar busca</button>`;
       overlay.addEventListener("cancel", (event) => event.preventDefault());
       overlay.querySelector("button").addEventListener("click", () => {
         const action = cancelAction;
@@ -63,6 +92,7 @@ export function initLoading(document) {
       )
       .find(Boolean);
     overlay.querySelector("button").hidden = !cancelAction;
+    espelharProgresso(roots);
     if (!overlay.open) {
       started = performance.now();
       overlay.showModal();

@@ -67,6 +67,11 @@ module.exports = async ({ browser, baseURL }) => {
       await painel.locator("[data-ajuste-buscar]").click();
       assert.equal(await painel.getAttribute("aria-busy"), "true");
       assert(await painel.locator("[data-ajuste-buscar]").isDisabled());
+      // A barra de progresso da busca aparece dentro do overlay de carregamento.
+      const barra = page.locator("[data-loading-overlay][open] [data-loading-barra]");
+      await barra.waitFor({ state: "visible" });
+      assert.match(await barra.innerText(), /Preparando a busca/);
+      assert.equal(await barra.locator("progress").count(), 1);
       await page
         .locator("[data-loading-overlay][open] [data-loading-cancel]")
         .click();

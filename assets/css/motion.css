@@ -183,3 +183,11 @@ dialog[open].is-closing::backdrop {
     animation: none !important;
   }
 }
+/* Progresso da operação dentro do overlay (ex.: busca de ajustes de cobertura). */
+.loading-progresso { margin-top: 6px; }
+.loading-progresso progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 999px; background: #ffffff26; overflow: hidden; }
+.loading-progresso progress::-webkit-progress-bar { background: #ffffff26; border-radius: 999px; }
+.loading-progresso progress::-webkit-progress-value { background: linear-gradient(90deg, #5ad1a0, #9ae8c6); border-radius: 999px; transition: width .25s ease; }
+.loading-progresso progress::-moz-progress-bar { background: linear-gradient(90deg, #5ad1a0, #9ae8c6); border-radius: 999px; }
+.loading-progresso p { margin-top: 8px !important; font-variant-numeric: tabular-nums; }
+.loading-overlay:has(.loading-progresso:not([hidden])) { width: min(420px, calc(100% - 32px)); }

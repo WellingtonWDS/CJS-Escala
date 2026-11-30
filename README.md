@@ -4,6 +4,10 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Progresso da busca de ajustes no overlay de carregamento — 30/11/2026
+
+- Durante “Buscar ajustes de cobertura”, o overlay de carregamento mostra a barra de progresso e a descrição (“N alternativas avaliadas · N ajustes encontrados · sequências de até N operações”), atualizadas em tempo real. Antes, a barra ficava no painel, escondida atrás do overlay. Qualquer operação que marque a área de progresso com `data-loading-progresso` aparece da mesma forma (`ui/loading.js`).
+
 ## Aba “Análise” organizada em seções recolhíveis — 30/11/2026
 
 - A aba **Análise** da proposta mostra seções recolhidas, cada uma com um contador e um resumo de uma linha: **Rodízio da folga consecutiva** (no topo, com os botões “Gerar mês”), **Diagnóstico da equipe e contratação**, **Folgas e repousos**, **Ajustes e premissas da proposta**, **Distribuição da carga semanal** e **Tabelas detalhadas**. A borda e o contador ficam em laranja quando há algo a conferir (ex.: horários descobertos, janelas de almoço não preenchidas).
