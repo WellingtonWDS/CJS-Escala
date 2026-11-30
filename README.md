@@ -4,6 +4,12 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Replicar horário em semanas diferentes e no sábado reduzido — 30/11/2026
+
+- O diálogo **Replicar este horário?** ganhou o alcance **Todos os dias de trabalho do mês (mesmo nas semanas com folga em outros dias)**, além de “dias da semana marcados, em todas as semanas” e “só nesta semana”. Antes, a replicação seguia apenas os dias da semana marcados e não alcançava os dias que só são trabalhados em algumas semanas (ex.: revezamento de folgas).
+- **Dias com funcionamento reduzido** (ex.: sábado 08:00–12:00): o horário é encaixado no funcionamento desses dias, com a pausa pela duração (sem pausa até 4h, 15 min até 6h, 1h acima), e o diálogo mostra a prévia (ex.: “Sábado: 08:00–12:00 (sem intervalo)”). A opção pode ser desmarcada; nesse caso esses dias ficam de fora, com o motivo.
+- Já vêm marcados os dias que tinham o mesmo horário, inclusive a versão reduzida dele no sábado; quando todos estão marcados, o alcance padrão é “todos os dias de trabalho do mês”. Ao final, o aviso lista os dias encaixados no funcionamento reduzido e os que não puderam receber o horário.
+
 ## Empresa aberta mantida ao recarregar a página — 30/11/2026
 
 - **Problema:** o navegador guarda uma cópia local de cada preenchimento aberto (com escalas e proposta). Quando o espaço do navegador (cerca de 5 MB) acabava, abrir outra empresa não conseguia gravar a cópia e, por segurança, a empresa anterior continuava registrada; ao dar F5, voltava a empresa antiga (ex.: Lanchonete DEMO).

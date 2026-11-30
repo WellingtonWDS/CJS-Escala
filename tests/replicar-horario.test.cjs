@@ -37,13 +37,37 @@ test("replica o horário e intervalo editados; folgas e outros colaboradores nã
   assert.deepEqual(escala.resultado[1].dias, s.escalaGerada.resultado[1].dias);
 });
 
-test("dia que não aceita o horário fica de fora, com o motivo", () => {
+test("horário fora do funcionamento: encaixado no funcionamento, ou fora com o motivo se o encaixe for recusado", () => {
   const s = proposta(), r = s.escalaGerada.resultado[0];
   const longo = { entrada: "06:00", intInicio: "12:00", intFim: "13:00", saida: "18:00" };
   const alvo = destinos(s, r.colaborador.id, "2028-02-07", [2], "semana");
-  const { aplicados, ignorados } = replicar(s, r.colaborador.id, alvo, "T", longo);
-  assert.equal(aplicados.length, 0);
-  assert.match(ignorados[0].motivo, /funcionamento/);
+  const sem = replicar(s, r.colaborador.id, alvo, "T", longo, { ajustarReduzidos: false });
+  assert.equal(sem.aplicados.length, 0);
+  assert.match(sem.ignorados[0].motivo, /funcionamento/);
+  const com = replicar(s, r.colaborador.id, alvo, "T", longo);
+  assert.equal(com.aplicados.length, 1);
+  assert.equal(com.ajustados[0].horario.entrada, "08:00");
+});
+
+test("todos os dias de trabalho do mês, com semanas diferentes e sábado reduzido encaixado", () => {
+  // Revezamento quinzenal: semanas alternam folga no sábado ou num dia útil.
+  const s = converter(demo(), { periodo: "2027-02", fase: "automatico", folgas: "quinzenal" }).proposta.config;
+  const r = s.escalaGerada.resultado[0];
+  const doMes = (d) => d.data.startsWith("2027-02") && d.status === "T";
+  const terca = r.dias.find((d) => doMes(d) && d.weekday === 2);
+  const J2 = { entrada: "08:00", intInicio: "12:00", intFim: "13:00", saida: "17:00" };
+  const editado = { ...s, escalaGerada: aplicar(s, r.colaborador.id, terca.data, "T", J2) };
+  const alvo = destinos(editado, r.colaborador.id, terca.data, [], "todos");
+  assert.equal(alvo.length, r.dias.filter(doMes).length - 1, "todos os dias de trabalho, inclusive sábados");
+  const { escala, ignorados, ajustados } = replicar(editado, r.colaborador.id, alvo, "T", J2);
+  assert.equal(ignorados.length, 0);
+  const dias = escala.resultado[0].dias.filter(doMes);
+  for (const d of dias)
+    if (d.weekday === 6) assert.deepEqual([d.entradaMin, d.saidaMin, d.intervaloMin], [480, 720, 0], "sábado 08:00–12:00");
+    else assert.deepEqual([d.entradaMin, d.saidaMin, d.intervaloInicioMin], [480, 1020, 720]);
+  assert(ajustados.length && ajustados.every((x) => x.dia.weekday === 6));
+  // As folgas continuam nos mesmos dias.
+  assert.deepEqual(escala.resultado[0].dias.map((d) => d.status), editado.escalaGerada.resultado[0].dias.map((d) => d.status));
 });
 
 test("escala fixa: um destino por dia da semana, a edição vale para todas as semanas", () => {

@@ -161,13 +161,18 @@ export function createCalendarioUI({
       // Replicar o horário editado para outros dias de trabalho, se o usuário quiser.
       if (jornada && env.document?.createElement) {
         const { perguntarReplicacao, destinosReplicacao, replicarHorario } = await import("./replicar-horario.js");
-        const escolha = await perguntarReplicacao(env, state, colaborador.id, obj, antesDoDia);
+        const escolha = await perguntarReplicacao(env, state, colaborador.id, obj, antesDoDia, jornada);
         if (escolha) {
           const destinos = destinosReplicacao(state, colaborador.id, obj.data, escolha.weekdays, escolha.escopo);
-          const resultado = replicarHorario(state, colaborador.id, destinos, status, jornada);
+          const resultado = replicarHorario(state, colaborador.id, destinos, status, jornada, { ajustarReduzidos: escolha.ajustarReduzidos });
           state.escalaGerada = resultado.escala;
-          if (resultado.ignorados.length)
-            await alert(`Horário replicado em ${resultado.aplicados.length} dia(s). Não aplicado em ${resultado.ignorados.length}:\n${resultado.ignorados.slice(0, 5).map((x) => `• ${state.modeloEscala === "fixa" ? DIAS_SEMANA[x.dia.weekday] : x.dia.data.split("-").reverse().join("/")}: ${x.motivo}`).join("\n")}`, { title: "Replicação do horário" });
+          const quando = (d) => state.modeloEscala === "fixa" ? DIAS_SEMANA[d.weekday] : d.data.split("-").reverse().join("/");
+          if (resultado.ignorados.length || resultado.ajustados.length)
+            await alert([
+              `Horário replicado em ${resultado.aplicados.length} dia(s).`,
+              resultado.ajustados.length ? `Encaixado no funcionamento reduzido em ${resultado.ajustados.length}:\n${resultado.ajustados.slice(0, 5).map((x) => `• ${quando(x.dia)} (${DIAS_SEMANA[x.dia.weekday]}): ${x.horario.entrada}–${x.horario.saida}${x.horario.intInicio ? `, intervalo ${x.horario.intInicio}–${x.horario.intFim}` : ", sem intervalo"}`).join("\n")}${resultado.ajustados.length > 5 ? "\n…" : ""}` : "",
+              resultado.ignorados.length ? `Não aplicado em ${resultado.ignorados.length}:\n${resultado.ignorados.slice(0, 5).map((x) => `• ${quando(x.dia)}: ${x.motivo}`).join("\n")}` : "",
+            ].filter(Boolean).join("\n\n"), { title: "Replicação do horário" });
         }
       }
       renderEscalaGerada();

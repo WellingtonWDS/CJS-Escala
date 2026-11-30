@@ -145,3 +145,4 @@ html[data-theme="dark"] .replicar-dialog fieldset { border-color: #3b4e66; }
 .ordem-quadro-dialog fieldset input { width: 17px; height: 17px; margin: 2px 0 0; padding: 0; accent-color: #167455; flex: none; }
 html[data-theme="dark"] .ordem-quadro-dialog fieldset { border-color: #3b4e66; }
 html[data-theme="dark"] .ordem-quadro-dialog fieldset small { color: #b1bfd2; }
+.replicar-dias[data-desativado] { opacity: .55; }

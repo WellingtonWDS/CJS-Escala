@@ -50,6 +50,23 @@ export function ajustarAoFuncionamento(horarioOriginal, janela, { maxTrabalho = 
   return { entrada: minToTime(entrada), saida: minToTime(saida), intInicio, intFim };
 }
 
+/** Horário encaixado no funcionamento do dia de destino (ex.: sábado 08h–14h), com
+ * a pausa pela duração e o limite diário do colaborador. null se não couber ou se
+ * o horário já cabe. */
+export function encaixarNoFuncionamento(state, colaboradorId, dia, horarioOriginal) {
+  const config = configDaEscala(state);
+  try {
+    validarFuncionamentoEmpresa(config, dia, validarHorarioManual(horarioOriginal));
+    return null;
+  } catch {}
+  const r = state.escalaGerada?.resultado.find((x) => x.colaborador.id === colaboradorId);
+  const janela = funcionamentoDoDia(config, dia.weekday);
+  if (!janela || !r) return null;
+  const perfil = configDoPerfil(config, r.colaborador) || config;
+  const limite = planejamento5x2(perfil) ? Infinity : limiteHorasDia(perfil, dia.weekday);
+  return ajustarAoFuncionamento(horarioOriginal, janela, { maxTrabalho: Number.isFinite(limite) && limite > 0 ? Math.round(limite * 60) : Infinity });
+}
+
 export function trocarDias(state, colaboradorId, dataA, dataB, { ajustarFuncionamento = false } = {}) {
   if (dataA === dataB) throw Error("Escolha outro dia para realizar a troca.");
   const escala = structuredClone(state.escalaGerada),
