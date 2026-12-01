@@ -4,6 +4,14 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Intervalos equilibrados por função — 01/12/2026
+
+- **Almoços espalhados como o rodízio dos domingos:** a proposta 5×2 distribui os intervalos de cada função e dia para não deixar a operação descoberta (`domain/equilibrio-intervalos.js`, substitui a busca limitada anterior e a separação só para funções sem cobertura).
+- **Critério, em ordem:** falta em relação ao mínimo cadastrado; concentração dessa falta; minutos com a função sem ninguém trabalhando; pausas simultâneas; menor deslocamento do horário original.
+- **Lei primeiro:** só horários permitidos (janelas de almoço, intervalo mínimo legal ou do ACT/CCT, tempo de trabalho antes e depois, restrições individuais); entrada, saída, duração da pausa e horas não mudam; dias editados manualmente e ciclos importados são preservados.
+- **Previsível para o colaborador:** cada pessoa recebe o mesmo almoço nos dias com o mesmo turno e dia da semana; na escala dinâmica, um ajuste por data só acontece quando reduz falta de cobertura ou evita a função vazia. No padrão fixo, o horário se repete no mesmo dia da semana.
+- **Mais rápido e sem limite de tentativas:** cálculo incremental por função e dia (ex.: 40 caixas — antes 28 de 32 almoçavam às 12h; agora 8 por horário, com 44% menos falta de cobertura).
+
 ## Central de Soluções e tutorial atualizado — 01/12/2026
 
 - **Central de Soluções (`/ajuda`)**: página pública de documentação, aberta pelo ícone **?** no menu lateral (nova aba). Índice lateral por módulo, busca sem acento, trilha, anterior/próximo e endereço próprio para cada assunto (`/ajuda#/modulo/assunto`). São 13 módulos e 67 assuntos planejados em `ajuda/conteudo.js`; todos já existem com o aviso **Em construção** até receberem o passo a passo com prints (marque o 4º item do assunto como `true` quando o conteúdo estiver pronto).

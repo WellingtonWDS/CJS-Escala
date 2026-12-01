@@ -1,4 +1,4 @@
-import { sugerirIntervalosCobertura, separarIntervalosNaFuncao } from "./intervalos-cobertura.js";
+import { equilibrarIntervalos } from "./equilibrio-intervalos.js";
 import { realocarHabilitados } from "./realocar-habilitados.js";
 import { estimarContratacao, agruparSugestao } from "./estimar-contratacao.js";
 import { funcionamentoDoDia } from "./janelas-planejamento.js";
@@ -560,8 +560,8 @@ export function converterEscala(state, opcoes = {}) {
       break;
   }
   escala = realocarHabilitados(config, escala);
-  escala = sugerirIntervalosCobertura(config, escala);
-  escala = separarIntervalosNaFuncao(config, escala);
+  // Intervalos equilibrados por função e dia (cobertura, função sem ninguém, pausas simultâneas).
+  escala = equilibrarIntervalos(config, escala);
   config.escalaGerada = recalcular(config, escala);
   const conversao = {
     versaoRegras: VERSAO_REGRAS,

@@ -58,7 +58,7 @@ export function calcularPausaEfetiva(dia, jornada) {
   return { inicio, fim: inicio + pausa };
 }
 
-function segmentosTrabalho(dia, jornada) {
+export function segmentosTrabalho(dia, jornada) {
   if (!["T", "FE"].includes(dia.status) || !(dia.horas > 0)) return [];
   const { entradaMin: entrada, saidaMin: saida, intervaloMin: pausa } = dia;
   if (
@@ -102,26 +102,18 @@ function segmentosTrabalho(dia, jornada) {
 /** Demandas recorrentes são explícitas: dias selecionados valem mesmo se a operação
  * estiver configurada como fechada. Sobreposições da mesma função usam o maior
  * mínimo, e não somam a mesma necessidade duas vezes. Intervalos são [início, fim). */
-export function analisarCobertura(config, resultado) {
+/** Faixas de demanda em minutos absolutos (desde 1970, UTC) por função normalizada. */
+export function demandasAbsolutas(config) {
   config = contextoModelo(config);
   const { feriadoDaData } = createFeriados(config);
-  const demandas = config.demandasCobertura ?? [];
-  const relatorio = {
-    configurada: demandas.length > 0,
-    periodos: [],
-    lacunas: [],
-    avisos: [],
-  };
-  if (config.coberturaAtiva === false)
-    return { ...relatorio, configurada: false };
-  if (!demandas.length) return relatorio;
+  const demandas = config.coberturaAtiva === false ? [] : config.demandasCobertura ?? [];
   const fixo = periodoModelo(config);
   const inicio = minutoData(fixo?.inicio || isoDate(config.ano, config.mes, config.diaInicio));
   const fim =
     minutoData(
       fixo?.fim || isoDate(config.ano, config.mes, diasNoMes(config.mes, config.ano)),
     ) + DIA;
-  const grupos = new Map();
+  const grupos = new Map(), avisos = [];
   const grupo = (nome) => {
     const key = normalizarFuncao(nome);
     if (!grupos.has(key))
@@ -131,7 +123,7 @@ export function analisarCobertura(config, resultado) {
   for (const demanda of demandas) {
     const erro = validarDemanda(demanda);
     if (erro) {
-      relatorio.avisos.push(`Demanda inválida: ${erro}`);
+      avisos.push(`Demanda inválida: ${erro}`);
       continue;
     }
     const g = grupo(demanda.funcao);
@@ -156,6 +148,30 @@ export function analisarCobertura(config, resultado) {
         });
     }
   }
+  return { inicio, fim, grupos, avisos };
+}
+
+/** Jornada de referência do dia (horários por dia da semana, exceto 12×36). */
+export function jornadaDoDia(config, d) {
+  return config.tipoEscala !== "12x36" && config.horarioPorDia && config.jornadaPorDia?.[d.weekday]
+    ? config.jornadaPorDia[d.weekday]
+    : config.jornada;
+}
+
+export function analisarCobertura(config, resultado) {
+  config = contextoModelo(config);
+  const demandas = config.demandasCobertura ?? [];
+  const relatorio = {
+    configurada: demandas.length > 0,
+    periodos: [],
+    lacunas: [],
+    avisos: [],
+  };
+  if (config.coberturaAtiva === false)
+    return { ...relatorio, configurada: false };
+  if (!demandas.length) return relatorio;
+  const { inicio, fim, grupos, avisos } = demandasAbsolutas(config);
+  relatorio.avisos.push(...avisos);
   resultado.forEach((r, indice) => {
     // O dia anterior é necessário para o plantão que atravessa a meia-noite.
     const dias = new Map(
@@ -173,13 +189,7 @@ export function analisarCobertura(config, resultado) {
       }
       const base = minutoData(d.data);
       if (base + 2 * DIA <= inicio || base >= fim) continue;
-      const jornada =
-        config.tipoEscala !== "12x36" &&
-        config.horarioPorDia &&
-        config.jornadaPorDia?.[d.weekday]
-          ? config.jornadaPorDia[d.weekday]
-          : config.jornada;
-      const partes = segmentosTrabalho(d, d.jornadaAplicada || jornada);
+      const partes = segmentosTrabalho(d, d.jornadaAplicada || jornadaDoDia(config, d));
       if (partes === null) {
         relatorio.avisos.push(
           `${r.colaborador.nome || "(sem nome)"} · ${d.data}: horário incompleto ou inválido; não contabilizado na cobertura.`,
