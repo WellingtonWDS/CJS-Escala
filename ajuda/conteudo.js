@@ -1,0 +1,164 @@
+// Plano da Central de Soluções: módulos e assuntos. Cada assunto já tem
+// endereço próprio (#/modulo/assunto); o conteúdo detalhado, com prints e
+// passo a passo, será escrito aos poucos. Enquanto `pronto` não for true, a
+// página mostra "Em construção" com o resumo do que será abordado.
+export const MODULOS = [
+  {
+    id: "primeiros-passos",
+    titulo: "Primeiros passos",
+    descricao: "Acesso, navegação e os conceitos básicos do Reescala.",
+    assuntos: [
+      ["o-que-e", "O que é o Reescala", "Para que serve, quem usa e o fluxo geral: da escala 6×1 atual à proposta 5×2."],
+      ["acesso", "Acesso, login e senha", "Entrar no sistema, recuperar a senha, confirmar o e-mail e editar os dados da conta."],
+      ["termos", "Termos de Uso e privacidade", "O aceite no primeiro acesso, novas versões e onde consultar os termos."],
+      ["navegacao", "Menu lateral, etapas e tema", "Recolher o menu, navegar entre as etapas, tema claro/escuro e atalhos."],
+      ["tutorial", "Tutorial guiado", "Como abrir, avançar, mover o cartão e encerrar o tutorial."],
+      ["dados-salvos", "Onde os dados ficam salvos", "Navegador × servidor, rascunho automático e o que acontece ao atualizar a página (F5)."],
+    ],
+  },
+  {
+    id: "empresas",
+    titulo: "Empresas e usuários",
+    descricao: "Organização do escritório: empresas atendidas, preenchimentos e permissões.",
+    assuntos: [
+      ["cadastrar", "Cadastrar e abrir uma empresa", "Criar a empresa, abrir o contexto de trabalho e trocar de empresa."],
+      ["preenchimentos", "Preenchimentos e versões", "Salvar, abrir e organizar os preenchimentos de cada empresa."],
+      ["preenchimento-cliente", "Preenchimento pelo cliente", "Enviar o preenchimento para o cliente completar e acompanhar a devolução."],
+      ["diagnostico-empresa", "Diagnóstico da empresa", "Leitura geral da situação da empresa antes da conversão."],
+      ["usuarios", "Usuários e permissões", "Gestor e operador, convidar, desativar e redefinir acessos."],
+    ],
+  },
+  {
+    id: "periodo",
+    titulo: "Período e modelo de escala",
+    descricao: "A primeira etapa: o mês analisado e a forma da escala.",
+    assuntos: [
+      ["dinamica-fixa", "Escala mensal dinâmica × padrão fixo", "Quando usar cada modelo e o que muda nas demais etapas."],
+      ["mes-ano", "Escolher o mês e o ano", "O mês da escala atual e o mês da proposta 5×2."],
+      ["data-referencia", "Data de referência (padrão fixo)", "Como a data define a fase legal e a vigência do ACT/CCT."],
+    ],
+  },
+  {
+    id: "colaboradores",
+    titulo: "Colaboradores",
+    descricao: "Cadastro e importação da equipe, com funções e restrições.",
+    assuntos: [
+      ["manual", "Cadastro manual", "Nome, função, carga contratual, sexo, admissão e jornada."],
+      ["csv", "Importar pelo modelo CSV", "Baixar o modelo, preencher, conferir a prévia e importar."],
+      ["dominio", "Importar da Domínio (Quadro de Horário)", "O relatório esperado, a leitura do PDF e a conferência dos dados."],
+      ["sci", "Importar da SCI (Horário de Trabalho)", "O relatório esperado, CNPJ, sexo por nome e pendências."],
+      ["carga-sexo-admissao", "Carga contratual, sexo e admissão", "Por que cada campo importa: limites, domingos e proporcionalidade."],
+      ["funcoes", "Funções e funções habilitadas", "Quem pode cobrir outras funções na proposta."],
+      ["restricoes", "Restrições individuais", "Férias, afastamentos, folgas obrigatórias e horários permitidos."],
+    ],
+  },
+  {
+    id: "instrumentos",
+    titulo: "Tipo de escala, ACT/CCT e feriados",
+    descricao: "A escala de origem e as regras negociadas que alteram os limites legais.",
+    assuntos: [
+      ["tipos", "Tipos de escala (6×1, 12×36 e outros)", "Qual escolher e quais tipos podem ser convertidos."],
+      ["compensacao-diaria", "ACT/CCT: compensação diária", "Limite diário com instrumento coletivo e vigência."],
+      ["domingo-igual", "ACT/CCT: domingo igual para homens e mulheres", "Regra coletiva do domingo e a frequência em semanas."],
+      ["intervalo-reduzido", "ACT/CCT: intervalo intrajornada reduzido", "Intervalo mínimo em minutos e como é validado."],
+      ["acordo-individual", "Acordo individual de compensação", "Hipótese ainda em debate: limite diário, riscos e o termo aditivo."],
+      ["feriados", "Feriados nacionais, locais e trabalhados", "Conferir, acrescentar e marcar feriados; abono no resumo semanal."],
+    ],
+  },
+  {
+    id: "jornada",
+    titulo: "Jornada e funcionamento",
+    descricao: "Horários da empresa e de cada pessoa, intervalos e exceções.",
+    assuntos: [
+      ["funcionamento", "Horário de funcionamento", "O limite da proposta e como ele é calculado por dia."],
+      ["horarios-dia", "Horários por dia da semana", "Diferenças como o sábado reduzido e dias sem expediente."],
+      ["turnos", "Dois turnos (A/B)", "Grupos de turno, alternância e o padrão fixo."],
+      ["noturno", "Jornadas noturnas e após a meia-noite", "Saída no dia seguinte, descansos e trabalho noturno."],
+      ["fora-horario", "Atividades fora do horário", "Abertura e fechamento por colaborador: minutos antes e depois."],
+      ["janelas-almoco", "Janelas de início do almoço", "Uma ou mais janelas, operação 24h e a pausa mínima."],
+    ],
+  },
+  {
+    id: "folgas",
+    titulo: "Folgas e domingos",
+    descricao: "Como as folgas são distribuídas e quais regras são absolutas.",
+    assuntos: [
+      ["modelos", "Modelos de folga", "Rodízio, revezamento quinzenal do sábado e sábado e domingo fixos."],
+      ["dias-permitidos", "Dias permitidos para a rotação", "Dias respeitados à risca na proposta e na busca de ajustes."],
+      ["domingo-lei", "Domingo de repouso previsto em lei", "Comércio a cada 3 semanas, mulheres a cada 2, demais a cada 4."],
+      ["equilibrio-domingos", "Equilíbrio dos domingos por função", "Como o sistema reparte os domingos dentro de cada função."],
+      ["selecao-massa", "Selecionar todos / remover seleção", "Atalhos de seleção em dias, funções e feriados."],
+    ],
+  },
+  {
+    id: "cobertura",
+    titulo: "Cobertura operacional",
+    descricao: "O mínimo de pessoas por função e horário.",
+    assuntos: [
+      ["ativar", "Ativar a cobertura", "Quando vale a pena e o que muda na proposta."],
+      ["minimos", "Mínimo por função, horário e dia", "Montar as faixas e copiar para outros dias."],
+      ["leitura", "Ler a cobertura no resultado", "Faltas, excessos e a conclusão sobre a equipe."],
+    ],
+  },
+  {
+    id: "legislacao",
+    titulo: "Legislação e pendências",
+    descricao: "As regras aplicadas pelo sistema e como resolver os alertas.",
+    assuntos: [
+      ["ec141", "EC 141/2026: fases de 42h e 40h", "Datas, limites semanais e diários de cada fase."],
+      ["stf-portaria", "Liminar do STF e Portaria MTE 2.041/2026", "O que está suspenso, o que vale e os prazos."],
+      ["pendencias", "Pendências e pontos de atenção", "O que bloqueia a proposta e como corrigir cada alerta."],
+      ["descansos", "Descansos, intervalos e limites", "Interjornada, intrajornada, DSR e hora extra."],
+    ],
+  },
+  {
+    id: "proposta",
+    titulo: "Proposta 5×2",
+    descricao: "As opções de geração e o que cada uma faz.",
+    assuntos: [
+      ["gerar", "Gerar a proposta e comparar", "Escolher mês e fase e ler o resumo da comparação."],
+      ["distribuicao", "Distribuição das folgas", "Rodízio, quinzenal e sábado e domingo fixos na proposta."],
+      ["folga-consecutiva", "Folga consecutiva periódica", "A cada 2 ou 3 meses e a tabela do ciclo."],
+      ["carga-diaria", "Completar a carga diária", "Estender a jornada, reduzir o almoço ou manter o horário de hoje."],
+      ["prioridade", "Prioridade: carga × cobertura", "Quando priorizar a carga semanal ou o funcionamento."],
+      ["habilitados", "Remanejamento de habilitados", "Como pessoas habilitadas cobrem outras funções."],
+    ],
+  },
+  {
+    id: "resultado",
+    titulo: "Resultado e ajustes",
+    descricao: "Conferir, editar e melhorar a escala gerada.",
+    assuntos: [
+      ["abas", "Resumo e abas do resultado", "Escala, pontos de atenção, análise e diagnóstico."],
+      ["editar-grade", "Editar dias na grade", "Trocar status e horários direto nos cards."],
+      ["replicar", "Replicar horário", "Aplicar a mesma alteração em outras semanas e dias reduzidos."],
+      ["busca-ajustes", "Buscar ajustes de cobertura", "O que a busca tenta, a barra de progresso e o painel de resultado."],
+      ["marcas", "Marcas dos cards e legenda", "O significado de cada marca no canto do card."],
+      ["analise", "Aba Análise", "Seções recolhíveis, folga consecutiva e indicadores."],
+      ["contratacao", "Simular contratação", "Horas descobertas por função e a sugestão de pessoa e horário."],
+    ],
+  },
+  {
+    id: "documentos",
+    titulo: "Documentos e exportação",
+    descricao: "Relatórios para o escritório, o empregador e os colaboradores.",
+    assuntos: [
+      ["pdf-escala", "PDF da escala", "Conteúdo, quebras de página e impressão."],
+      ["resumo-empregador", "Resumo para o empregador", "O relatório agrupado por função."],
+      ["quadro", "Quadro de horário e ordenação", "Ordem alfabética ou por função."],
+      ["termos-aditivos", "Termos aditivos", "Gerar, revisar e colher assinaturas."],
+      ["csv", "Exportar CSV", "Levar a escala para planilhas e outros sistemas."],
+    ],
+  },
+  {
+    id: "duvidas",
+    titulo: "Dúvidas frequentes",
+    descricao: "Situações comuns e como resolvê-las.",
+    assuntos: [
+      ["busca-manual", "A busca não chegou à minha solução manual", "Por que acontece e como orientar o sistema."],
+      ["equipe-insuficiente", "A equipe é insuficiente: e agora?", "Ajustes possíveis e a simulação de contratação."],
+      ["domingo-fora", "Domingo fora dos dias permitidos", "A exceção do repouso dominical previsto em lei."],
+      ["dados-perdidos", "Não encontro meus dados", "Recuperar o rascunho e conferir a empresa aberta."],
+    ],
+  },
+];

@@ -122,6 +122,8 @@ module.exports=async({browser,baseURL})=>{
   await capture('05-tutorial');
   await page.keyboard.press('Escape');
   await page.locator('.tutorial-card').waitFor({state:'hidden'});
+  assert.equal(await page.locator('[data-sidebar-ajuda]').getAttribute('href'),'/ajuda','atalho da Central de Soluções no menu');
+  assert(await page.locator('[data-sidebar-ajuda]').isVisible());
   await page.locator('#sidebar-toggle').click();
   assert(await page.locator('#btn-theme').isVisible());
   await page.locator('#sidebar-toggle').click();

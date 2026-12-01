@@ -131,6 +131,7 @@ export function publicPath(path) {
   if (path === "/sobre" || path.startsWith("/sobre/")) return true;
   // Termos de Uso e Privacidade: consulta pública, antes e depois do login.
   if (path === "/termos" || path.startsWith("/termos/")) return true;
+  if (path === "/ajuda" || path.startsWith("/ajuda/")) return true;
   return [
     "/login.html",
     "/redefinir-senha.html",

@@ -34,7 +34,7 @@ module.exports = async function testarPendencias({ browser, baseURL }) {
     await nome.dispatchEvent("change");
     assert.deepEqual(await marcadas(), []);
     await page.locator("#btn-tutorial").click();
-    for (let i = 0; i < 9; i++) await page.locator("#tutorial-proximo").click();
+    for (let i = 0; i < 12; i++) await page.locator("#tutorial-proximo").click();
     assert.deepEqual(await marcadas(), []);
     assert.equal(
       await page.locator("#sec-config-pendencias").isVisible(),
@@ -143,7 +143,7 @@ module.exports = async function testarPendencias({ browser, baseURL }) {
     );
     assert.deepEqual(await marcadas(), []);
     await page.locator("#btn-tutorial").click();
-    for (let i = 0; i < 9; i++) await page.locator("#tutorial-proximo").click();
+    for (let i = 0; i < 12; i++) await page.locator("#tutorial-proximo").click();
     assert.deepEqual(await marcadas(), []);
     await clicarCalculo(page, "#btn-converter");
     assert.equal(

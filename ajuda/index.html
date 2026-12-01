@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Central de Soluções · Reescala</title>
+    <meta name="description" content="Central de Soluções do Reescala: passo a passo de cada etapa, da escala 6×1 à proposta 5×2." />
+    <link rel="icon" type="image/png" href="/logos/Reescala_original_transparente.png" />
+    <meta name="theme-color" content="#0B2545" />
+    <script src="/assets/js/theme.js"></script>
+    <link rel="stylesheet" href="/sobre/sobre.css" />
+    <link rel="stylesheet" href="/ajuda/ajuda.css" />
+  </head>
+  <body>
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+    <header class="topo">
+      <div class="largura topo-linha">
+        <a class="marca" href="/ajuda#/" aria-label="Central de Soluções — início">
+          <img data-theme-logo src="/logos/Reescala_original_transparente.png" alt="" width="40" height="34" />
+          <span>Central de Soluções</span>
+        </a>
+        <div class="topo-acoes">
+          <button type="button" class="tema" data-theme-toggle role="switch" aria-checked="false" aria-label="Tema escuro"><span data-theme-icon aria-hidden="true">☀</span></button>
+          <a class="botao botao-sec" href="/">Voltar ao sistema</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="largura ajuda">
+      <aside class="ajuda-lateral" aria-label="Módulos">
+        <label class="ajuda-busca">
+          <span>Buscar assunto</span>
+          <input id="ajuda-busca" type="search" placeholder="Ex.: domingo, CSV, almoço" autocomplete="off" />
+        </label>
+        <nav id="ajuda-indice"></nav>
+      </aside>
+      <main id="conteudo" class="ajuda-conteudo" tabindex="-1" aria-live="polite"></main>
+    </div>
+
+    <footer class="rodape">
+      <div class="largura rodape-linha">
+        <p>Reescala · Fintria</p>
+        <p><a href="/termos">Termos de Uso e Privacidade</a></p>
+      </div>
+    </footer>
+    <script type="module" src="/ajuda/ajuda.js"></script>
+  </body>
+</html>

@@ -9,6 +9,11 @@
 .theme-toggle:focus-visible { outline:3px solid #3b82f6; outline-offset:3px; }
 .sidebar-account-actions { margin-top:auto; display:grid; gap:8px; padding-top:18px; flex-shrink:0; }
 .app-sidebar .sidebar-account-actions .sidebar-logout { margin-top:0; }
+.sidebar-ajuda { display:flex; align-items:center; gap:9px; min-height:40px; padding:8px 12px; border:1px solid #47627c; border-radius:9px; color:#edf4fb; background:transparent; font:600 12px/1.5 Inter,system-ui,sans-serif; text-decoration:none; }
+.sidebar-ajuda:hover { background:#23476c; color:#fff; }
+.sidebar-ajuda:focus-visible { outline:3px solid #3b82f6; outline-offset:3px; }
+.sidebar-ajuda-icone { display:inline-grid; place-items:center; width:22px; height:22px; border:1.6px solid currentColor; border-radius:50%; font-weight:700; font-size:13px; line-height:1; }
+.sidebar-collapsed .sidebar-ajuda { justify-content:center; padding-inline:4px; }
 .app-sidebar .theme-toggle { width:100%; justify-content:flex-start; border-color:#47627c; background:#17354e; color:#edf4fb; }
 .app-sidebar .theme-switch { margin-left:auto; }
 .sidebar-collapsed .theme-toggle .sidebar-label, .sidebar-collapsed .theme-switch { display:none; }

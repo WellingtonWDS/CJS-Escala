@@ -192,6 +192,14 @@ test("Termos de Uso e Privacidade (/termos) são públicos, antes e depois do lo
   assert.equal((await guard(new Request("https://example.com/termosx"), env)).status, 303);
 });
 
+test("Central de Soluções (/ajuda) é pública, antes e depois do login", async () => {
+  const { guard } = await load();
+  const env = { AUTH_SESSION_SECRET: "x".repeat(40) };
+  for (const path of ["/ajuda", "/ajuda/", "/ajuda/index.html", "/ajuda/ajuda.css", "/ajuda/ajuda.js", "/ajuda/conteudo.js"])
+    assert.equal(await guard(new Request("https://example.com" + path), env), null, path);
+  assert.equal((await guard(new Request("https://example.com/ajudax"), env)).status, 303);
+});
+
 test("painel /admin exige sessão e só abre para conta individual", async () => {
   const { guard, issueSession } = await load();
   const env = { AUTH_SESSION_SECRET: "x".repeat(40), AUTH_MODE: "n8n" };

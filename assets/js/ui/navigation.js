@@ -53,7 +53,18 @@ export function initNavigation({ session, document, window, app, workspace, remo
     '<span class="sidebar-icon" aria-hidden="true">↪</span><span class="sidebar-label">Sair</span>';
   const accountActions = document.createElement("div");
   accountActions.className = "sidebar-account-actions";
-  accountActions.append(document.getElementById("btn-theme"), logout);
+  // Atalho para a Central de Soluções (documentação passo a passo).
+  const ajuda = document.createElement("a");
+  ajuda.className = "sidebar-ajuda";
+  ajuda.href = "/ajuda";
+  ajuda.target = "_blank";
+  ajuda.rel = "noopener";
+  ajuda.setAttribute("data-sidebar-ajuda", "");
+  ajuda.setAttribute("aria-label", "Central de Soluções (abre em nova aba)");
+  ajuda.title = "Central de Soluções";
+  ajuda.innerHTML =
+    '<span class="sidebar-icon sidebar-ajuda-icone" aria-hidden="true">?</span><span class="sidebar-label">Central de Soluções</span>';
+  accountActions.append(ajuda, document.getElementById("btn-theme"), logout);
   sidebar.append(accountActions);
   const role = session.user.role || "operator";
   // Nome do usuário abre "Minha conta" (nome, e-mail e senha) no login individual.

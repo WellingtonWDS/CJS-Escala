@@ -133,6 +133,7 @@ html[data-theme="dark"] .app-sidebar button { background:transparent !important;
 html[data-theme="dark"] .app-sidebar button:hover:not(:disabled) { background:var(--dark-raised) !important; color:var(--dark-text) !important; }
 html[data-theme="dark"] .app-sidebar button[aria-current="page"] { background:var(--dark-positive-bg) !important; color:var(--dark-accent) !important; border-color:#52b994 !important; }
 html[data-theme="dark"] .app-sidebar .theme-toggle { border-color:var(--dark-control) !important; }
+html[data-theme="dark"] .app-sidebar .sidebar-ajuda { border-color:var(--dark-control); color:var(--dark-text); }
 html[data-theme="dark"] .etapas-nav, html[data-theme="dark"] .etapas-nav.is-sticky { background:var(--dark-canvas); }
 html[data-theme="dark"] .etapas-linha { background:var(--dark-surface); border-color:var(--dark-line); box-shadow:0 6px 20px #00000020; }
 html[data-theme="dark"] .etapas-linha a { color:var(--dark-muted); background:transparent; }

@@ -29,7 +29,7 @@ module.exports = async ({ browser, baseURL }) => {
     assert.match(await page.locator('#folga-tipo-bloqueios').innerText(),/Rotativas: disponível na escala mensal dinâmica/);
     await page.locator('[data-etapa-link="sec-config"]').click();
     await page.locator('#btn-tutorial').click();
-    assert.match(await page.locator('#tutorial-contador').textContent(),/1 de 8/);
+    assert.match(await page.locator('#tutorial-contador').textContent(),/1 de 11/);
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('[data-etapa-link][data-pendente]').count(),0);
     await page.locator('[data-etapa-link="sec-gerar"]').click();

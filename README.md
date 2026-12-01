@@ -4,6 +4,11 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Central de Soluções e tutorial atualizado — 01/12/2026
+
+- **Central de Soluções (`/ajuda`)**: página pública de documentação, aberta pelo ícone **?** no menu lateral (nova aba). Índice lateral por módulo, busca sem acento, trilha, anterior/próximo e endereço próprio para cada assunto (`/ajuda#/modulo/assunto`). São 13 módulos e 67 assuntos planejados em `ajuda/conteudo.js`; todos já existem com o aviso **Em construção** até receberem o passo a passo com prints (marque o 4º item do assunto como `true` quando o conteúdo estiver pronto).
+- **Tutorial guiado com 12 etapas**: inclui as condições de ACT/CCT e o acordo individual, as atividades fora do horário por colaborador, as janelas de almoço, os dias de rotação absolutos com a exceção do domingo legal, as opções da proposta (folga consecutiva, completar a carga, prioridade) e uma etapa final com resultado, busca de ajustes, simulação de contratação e documentos. No padrão fixo são 11 etapas (sem Feriados).
+
 ## Termos de Uso e Privacidade (LGPD) — 01/12/2026
 
 - **Página pública `/termos`** (consulta a qualquer momento, antes e depois do login): Termos de Uso (ferramenta de apoio, responsabilidade do usuário, termos aditivos como modelos de referência, limitação de responsabilidade ao valor pago nos últimos 12 meses, disponibilidade, propriedade intelectual, alterações e aceite registrado, foro) e Privacidade/LGPD (papéis de controlador e operador, dados tratados, finalidades e bases legais, minimização e dados sensíveis, segurança, fornecedores e transferência internacional, retenção, direitos dos titulares, incidentes e contato). Links no login, no rodapé do sistema e na página Sobre.

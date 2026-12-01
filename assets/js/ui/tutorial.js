@@ -1,48 +1,63 @@
 const ETAPAS = [
   [
     "config-periodo",
-    "Escolha o período",
-    "Informe o mês e o ano da escala atual 6×1. O sistema inicia no mês atual. Preencha as próximas seções como a empresa funciona hoje; o mês de destino da proposta 5×2 será escolhido ao final.",
+    "Escolha o período e o modelo",
+    "Informe o mês e o ano da escala atual (6×1). Na escala mensal dinâmica, folgas e horários variam por data; no padrão fixo, repetem-se por dia da semana. Preencha as próximas etapas como a empresa funciona hoje; o mês da proposta 5×2 é escolhido ao final.",
   ],
   [
     "config-colaboradores",
     "Cadastre os colaboradores",
-    "Use Definir horário individual por dia quando necessário. Escolha o modelo CSV, o cadastro manual ou Importar planilha da Domínio — Quadro de Horário de Trabalho. Confira a prévia antes de importar. Na Domínio, os horários são individuais; revise campos ausentes e datas iniciais de ciclos na lista Colaboradores cadastrados/importados, ao final da seção. As três áreas abrem ao clicar no título. Na lista, marque Funções habilitadas para cobertura quando a pessoa puder exercer outros cargos. Abra Restrições individuais para informar férias, afastamentos, indisponibilidades, folgas obrigatórias e horários permitidos, quando houver.",
+    "Cadastre manualmente, pelo modelo CSV ou importe da Domínio (Quadro de Horário) ou do SCI. Confira a prévia, a carga contratual, o sexo (usado nas regras do domingo) e a admissão. Na lista, marque as Funções habilitadas para cobertura e abra Restrições individuais para férias, afastamentos, folgas obrigatórias e horários permitidos.",
   ],
   [
     "sec-tipo",
-    "Defina o tipo de escala",
-    "Para converter, mantenha 6×1 como modelo atual. Informe o ACT/CCT quando houver compensação coletiva aplicável. Os demais modelos e a referência desta seção continuam disponíveis para escalas avulsas; a fase da conversão será escolhida no destino.",
+    "Tipo de escala e compensação",
+    "Mantenha 6×1 para converter. Em Base para compensação, informe ACT/CCT (compensação diária, domingo igual para homens e mulheres, intervalo reduzido) ou o acordo individual de compensação, hipótese ainda em debate. Sem instrumento, vale até 8h24 por dia na fase de 42h.",
   ],
   [
     "sec-feriados",
     "Confira os feriados",
-    "Revise os feriados do período e adicione os locais. Informe quais serão trabalhados e escolha como os não trabalhados entram na distribuição das folgas. O abono aplicável aparece no resumo semanal.",
+    "Revise os feriados do período, acrescente os locais e marque quais serão trabalhados. Os não trabalhados entram na distribuição das folgas conforme a política escolhida; o abono aparece no resumo semanal.",
   ],
   [
     "sec-jornada",
-    "Preencha os horários",
-    "Informe entrada, intervalo e saída. Ative horários por dia para diferenças como o sábado, ou dois turnos para distribuir os grupos. No modelo 12×36, confira a data de referência do ciclo. Horários que atravessam a meia-noite exigem atenção às pendências de trabalho noturno.",
+    "Funcionamento e horários",
+    "Informe o horário de funcionamento da empresa: ele é o limite da proposta. Use horários por dia para diferenças como o sábado, ou dois turnos (A/B). Horários que passam da meia-noite exigem atenção ao trabalho noturno.",
+  ],
+  [
+    "margem-funcionamento",
+    "Atividades fora do horário",
+    "Se alguém abre ou fecha a loja fora do horário (preparação, caixa, limpeza), ative a opção e informe, por colaborador, os minutos antes da abertura e depois do fechamento. Só essas pessoas poderão usar esse tempo na proposta.",
+  ],
+  [
+    "janelas-almoco",
+    "Janelas de início do almoço",
+    "Informe entre que horários o almoço pode começar (ex.: 11:00 às 14:00). Adicione outra janela para turno noturno ou operação 24h. A proposta e a busca de ajustes só posicionam o almoço dentro delas.",
   ],
   [
     "sec-folgas",
     "Organize as folgas",
-    "Informe as folgas atuais e os dias permitidos para distribuição. A conversão respeita os dias de funcionamento e busca distribuir as folgas da equipe. Se quiser sábado e domingo fixos na proposta, escolha essa opção no destino, ao final.",
+    "Escolha o modelo de folgas e marque os dias permitidos para a rotação: eles são respeitados à risca na proposta e na busca de ajustes. A única exceção é o domingo de repouso previsto em lei (comércio a cada 3 semanas, empregadas a cada 2, demais a cada 4), distribuído de forma equilibrada em cada função.",
   ],
   [
     "sec-cobertura",
-    "Cobertura operacional (opcional)",
-    "Ative esta opção e informe o mínimo de pessoas por função, horário e dia para avaliar se o quadro atende à empresa. A conversão buscará distribuir folgas para reduzir lacunas. Sem essa demanda, o sistema pode gerar a proposta, mas não pode concluir se a equipe é suficiente.",
+    "Cobertura operacional",
+    "Ative e informe o mínimo de pessoas por função, horário e dia. É o que permite à proposta distribuir folgas e horários para cobrir a operação e concluir se a equipe é suficiente. Sem ela, a comparação usa a presença atual como referência.",
   ],
   [
     "sec-pec",
-    "Consulte a transição da EC 141",
-    "Revise as fases, os prazos e as condições descritas nesta seção. Confira as pendências e os documentos aplicáveis antes de utilizar a escala.",
+    "Regras da EC 141",
+    "Consulte as fases (42h a partir de 16/12/2026; 40h a partir de 16/12/2027), a liminar do STF, a Portaria MTE 2.041/2026 e os prazos. Confira as pendências antes de usar a escala.",
   ],
   [
     "sec-gerar",
-    "Converta e compare",
-    "Escolha o mês da proposta, a fase automática ou simulada e como distribuir as folgas. Clique em Gerar proposta 5×2 e comparar. Confira a suficiência da equipe, os horários descobertos e as mudanças por pessoa. A escala original fica preservada; ajustes na proposta recalculam a comparação. Depois, exporte o CSV da proposta ou imprima.",
+    "Opções da proposta 5×2",
+    "Escolha o mês e a fase, como distribuir as folgas (rodízio, revezamento quinzenal do sábado ou sábado e domingo fixos), a folga consecutiva periódica, como completar a carga diária (estender a jornada, reduzir o almoço ou manter o horário de hoje) e a prioridade (carga semanal ou cobertura).",
+  ],
+  [
+    "btn-converter",
+    "Gere, ajuste e exporte",
+    "Clique em Gerar proposta 5×2 e comparar. Confira o resumo, as abas (escala, pontos de atenção, análise e diagnóstico) e use Buscar ajustes de cobertura. Edite dias na grade (com opção de replicar o horário), simule contratações e baixe os PDFs, o quadro e os termos aditivos. Mais detalhes na Central de Soluções (ícone ? no menu).",
   ],
 ];
 
@@ -50,9 +65,10 @@ export function createTutorialUI({ document, window, etapas, state }) {
   const etapasAtivas = () => ETAPAS.filter(([id]) => state?.modeloEscala !== "fixa" || id !== "sec-feriados").map((etapa) => {
     if (state?.modeloEscala !== "fixa") return etapa;
     if (etapa[0] === "config-periodo") return [etapa[0], "Escolha o modelo de escala", "No padrão fixo, horários e folgas se repetem por dia da semana. Informe a data de referência para conferir a legislação e a vigência do ACT/CCT. Feriados e eventos por data pertencem ao modo dinâmico."];
+    if (etapa[0] === "btn-converter") return [etapa[0], "Gere, ajuste e exporte", "Gere o padrão fixo 5×2 e compare. Clique nos cards para editar status e horários; a alteração vale para o mesmo dia da semana em todo o padrão. Use Buscar ajustes de cobertura, confira os alertas e baixe os documentos. Mais detalhes na Central de Soluções (ícone ? no menu)."];
     if (etapa[0] === "config-colaboradores") return [etapa[0], "Cadastre os colaboradores", "Use planilha, Domínio ou cadastro manual. Confira as jornadas individuais e a carga contratual. Restrições semanais de dias e horários são respeitadas; férias, afastamentos e admissão por data não são aplicados ao padrão fixo. Ciclos como 12×36 precisam do modo dinâmico."];
     if (etapa[0] === "sec-jornada") return [etapa[0], "Preencha os horários recorrentes", "Informe entrada, intervalo e saída para os dias da semana. Use horários por dia para diferenças como o sábado. Em dois turnos, os grupos A/B serão fixos, sem alternância semanal. Jornadas noturnas mantêm a indicação de saída no dia seguinte e a verificação dos descansos."];
-    if (etapa[0] === "sec-gerar") return [etapa[0], "Converta o padrão e compare", "Escolha a fase legal para gerar o padrão fixo 5×2. Confira o resumo semanal, a cobertura e as incompatibilidades. A fase automática usa a data de referência; fases futuras escolhidas manualmente são simulações. Clique nos cards para editar status e horários; a alteração se repete no mesmo dia da semana em todo o padrão. Confira os alertas, a cobertura e o resumo semanal."];
+    if (etapa[0] === "sec-gerar") return [etapa[0], "Opções do padrão 5×2", "Escolha a fase legal: a automática usa a data de referência; fases futuras escolhidas manualmente são simulações. Defina como distribuir as folgas, como completar a carga diária e a prioridade da proposta."];
     return etapa;
   });
   let root,

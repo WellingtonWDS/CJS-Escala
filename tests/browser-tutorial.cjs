@@ -44,10 +44,13 @@ module.exports = async function testarTutorial({ browser, baseURL }) {
       "sec-tipo",
       "sec-feriados",
       "sec-jornada",
+      "margem-funcionamento",
+      "janelas-almoco",
       "sec-folgas",
       "sec-cobertura",
       "sec-pec",
       "sec-gerar",
+      "btn-converter",
     ];
     for (const viewport of [
       { width: 1366, height: 900 },
@@ -72,7 +75,7 @@ module.exports = async function testarTutorial({ browser, baseURL }) {
         await irParaEtapa(page, "#tutorial-contador");
         assert.equal(
           await page.locator("#tutorial-contador").innerText(),
-          `Etapa ${index + 1} de 9`,
+          `Etapa ${index + 1} de ${targets.length}`,
         );
         assert.equal(
           await page.locator("#tutorial-guiado").getAttribute("data-target"),
@@ -133,11 +136,11 @@ module.exports = async function testarTutorial({ browser, baseURL }) {
           );
           await cdp.detach();
         }
-        if (index === 6) {
+        if (target === "sec-cobertura") {
           await irParaEtapa(page, "#tutorial-texto");
           assert.match(
             await page.locator("#tutorial-texto").innerText(),
-            /Ative esta opção/,
+            /Ative e informe o mínimo/,
           );
         }
         await irParaEtapa(page, "#tutorial-proximo");
@@ -178,7 +181,7 @@ module.exports = async function testarTutorial({ browser, baseURL }) {
     await irParaEtapa(page, "#tutorial-contador");
     assert.equal(
       await page.locator("#tutorial-contador").innerText(),
-      "Etapa 1 de 9",
+      "Etapa 1 de 12",
     );
     await page.keyboard.press("Shift+Tab");
     assert.equal(
@@ -209,7 +212,7 @@ module.exports = async function testarTutorial({ browser, baseURL }) {
     await irParaEtapa(page, "#tutorial-contador");
     assert.equal(
       await page.locator("#tutorial-contador").innerText(),
-      "Etapa 1 de 9",
+      "Etapa 1 de 12",
     );
     await irParaEtapa(page, "#tutorial-fechar");
     await page.locator("#tutorial-fechar").click();
@@ -220,7 +223,7 @@ module.exports = async function testarTutorial({ browser, baseURL }) {
     assert.equal(await page.locator("#tutorial-guiado").count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      "OK: tutorial de 9 etapas, destaque responsivo, navegação, teclado, encerramento e preservação da escala e dos dados",
+      "OK: tutorial de 12 etapas, destaque responsivo, navegação, teclado, encerramento e preservação da escala e dos dados",
     );
   } finally {
     await context.close();

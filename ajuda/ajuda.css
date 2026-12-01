@@ -1,0 +1,38 @@
+/* Central de Soluções: documentação com índice lateral sobre a identidade de /sobre. */
+.topo-linha .topo-acoes { margin-left: auto; }
+.ajuda { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 32px; padding: 32px 0 56px; align-items: start; }
+.ajuda-lateral { position: sticky; top: 80px; max-height: calc(100vh - 96px); overflow-y: auto; padding-right: 4px; }
+.ajuda-busca { display: grid; gap: 6px; margin-bottom: 16px; font-size: 0.85rem; font-weight: 600; color: var(--texto-suave); }
+.ajuda-busca input { min-height: 40px; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie); color: var(--texto); font: inherit; font-weight: 400; }
+.ajuda-modulo { margin-bottom: 6px; }
+.ajuda-modulo > summary { cursor: pointer; padding: 8px 10px; border-radius: 8px; font-weight: 700; font-size: 0.92rem; color: var(--texto); list-style-position: inside; }
+.ajuda-modulo > summary:hover { background: var(--superficie-alt); }
+.ajuda-modulo ul { list-style: none; margin: 2px 0 8px; padding: 0 0 0 14px; border-left: 2px solid var(--borda); margin-left: 16px; }
+.ajuda-modulo li a { display: block; padding: 5px 10px; border-radius: 6px; font-size: 0.88rem; color: var(--texto-suave); text-decoration: none; }
+.ajuda-modulo li a:hover { color: var(--texto); background: var(--superficie-alt); }
+.ajuda-modulo li a[aria-current="page"] { color: var(--verde); font-weight: 700; background: var(--verde-claro); }
+.ajuda-conteudo { min-width: 0; outline: none; }
+.ajuda-conteudo h1 { font-size: clamp(1.7rem, 3.4vw, 2.3rem); }
+.ajuda-trilha { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; font-size: 0.85rem; color: var(--texto-suave); }
+.ajuda-trilha a { color: inherit; }
+.ajuda-intro { color: var(--texto-suave); max-width: 70ch; }
+.ajuda-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-top: 22px; }
+.ajuda-cartao { display: block; padding: 16px 18px; border: 1px solid var(--borda); border-radius: 12px; background: var(--superficie); color: var(--texto); text-decoration: none; transition: border-color 0.15s ease, transform 0.15s ease; }
+.ajuda-cartao:hover { border-color: var(--verde); transform: translateY(-1px); }
+.ajuda-cartao strong { display: block; margin-bottom: 4px; }
+.ajuda-cartao span { font-size: 0.88rem; color: var(--texto-suave); }
+.ajuda-cartao small { display: block; margin-top: 8px; font-size: 0.78rem; color: var(--texto-suave); }
+.ajuda-lista { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
+.ajuda-construcao { margin-top: 22px; padding: 22px; border: 1px dashed var(--borda); border-radius: 14px; background: var(--superficie); }
+.ajuda-selo { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #fff4d6; color: #7a5300; font-weight: 700; font-size: 0.82rem; }
+html[data-theme="dark"] .ajuda-selo { background: #3a2f12; color: #f3d58a; }
+.ajuda-construcao p { margin: 12px 0 0; color: var(--texto-suave); }
+.ajuda-vizinhos { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
+.ajuda-vizinhos a { max-width: 48%; padding: 10px 14px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie); text-decoration: none; font-size: 0.9rem; }
+.ajuda-vizinhos a:last-child { margin-left: auto; text-align: right; }
+.ajuda-vazio { color: var(--texto-suave); font-size: 0.88rem; padding: 8px 10px; }
+@media (max-width: 860px) {
+  .ajuda { grid-template-columns: 1fr; gap: 18px; padding-top: 20px; }
+  .ajuda-lateral { position: static; max-height: none; }
+  .ajuda-vizinhos a { max-width: 100%; }
+}
