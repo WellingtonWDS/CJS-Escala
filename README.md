@@ -4,6 +4,11 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Resultado da busca recolhível e campo de admissão — 01/12/2026
+
+- **Buscar ajustes de cobertura:** todas as informações do resultado (resumo, indicadores, limites, explicação da busca, prévia das alterações e conferências) ficam numa seção recolhível, com um resumo das lacunas no título. Os botões de ação (buscar, cancelar, desfazer e **Aplicar ajustes sugeridos**) ficam fora dela. A seção vem aberta e a escolha de recolher é lembrada neste navegador. O registro da última busca aplicada também fica recolhível.
+- **Admissão no cadastro do colaborador:** ao digitar a data, o navegador avisa a cada data parcial válida (ex.: ano 0002), e a lista era redesenhada, tirando o foco do campo. Agora as datas (admissão e início do ciclo) atualizam só os textos dependentes, sem redesenhar a lista.
+
 ## Atividades antes da abertura e depois do fechamento por colaborador — 01/12/2026
 
 - Na aba Jornada, “Atividades antes da abertura ou depois do fechamento” virou um interruptor: **Há colaboradores com atividades antes da abertura ou depois do fechamento**. Ligado, mostra a lista dos colaboradores com **Antes da abertura (min)** e **Depois do fechamento (min)** (0 a 240, de 5 em 5). A proposta e a busca de ajustes usam esse tempo **só para essas pessoas**; os demais ficam no horário da empresa.

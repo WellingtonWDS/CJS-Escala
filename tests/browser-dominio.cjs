@@ -224,6 +224,27 @@ module.exports = async function testarDominio({ browser, baseURL }) {
       await input.dispatchEvent("change");
       assert.equal((await details.getAttribute("open")) !== null, true);
     }
+    {
+      // Admissão digitada número a número: o campo não pode perder o foco no meio.
+      const c = s.colaboradores[0];
+      const det = page.locator(`[data-perfil-dominio="${c.id}"]`);
+      c.quadroDominio.admissaoIso = await det.locator('[data-dominio="admissaoIso"]').inputValue();
+      if ((await det.getAttribute("open")) === null) await det.locator("> summary").click();
+      const adm = det.locator('[data-dominio="admissaoIso"]');
+      await adm.click();
+      await page.keyboard.press("Home").catch(() => {});
+      for (const tecla of "01022027") {
+        await page.keyboard.type(tecla);
+        assert.equal(await adm.evaluate((el) => document.activeElement === el), true, "foco mantido durante a digitação");
+      }
+      const digitado = await adm.inputValue();
+      assert.match(digitado, /^2027-0[12]-0[12]$/);
+      await page.keyboard.press("Tab");
+      await page.waitForFunction((id) => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")).colaboradores.find((x) => x.id === id).quadroDominio.admissaoIso?.startsWith("2027-"), c.id);
+      // Restaura a admissão original para o restante do teste.
+      await adm.fill(c.quadroDominio.admissaoIso || "");
+      await adm.dispatchEvent("change");
+    }
     const joana = s.colaboradores.find((c) => c.quadroDominio.codigo === "007");
     const details = page.locator(`[data-perfil-dominio="${joana.id}"]`);
     await details.locator("> summary").click();

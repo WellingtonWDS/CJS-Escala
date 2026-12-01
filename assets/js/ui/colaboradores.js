@@ -76,7 +76,11 @@ export function createColaboradoresUI({
     list
       .querySelectorAll("[data-field], [data-dominio], [data-ec141]")
       .forEach((el) => {
-        el.onchange = (e) => {
+        el.onchange = (e) => aplicar(e);
+      });
+    function aplicar(e) {
+      {
+        {
           const id = Number(e.target.dataset.id);
           const c = state.colaboradores.find((x) => x.id === id);
           if (c && e.target.dataset.dominio) {
@@ -128,7 +132,10 @@ export function createColaboradoresUI({
             atualizarPerfilDominio(c, state);
             invalidarEscala();
             saveState();
-            if (key !== "horario") renderColaboradores();
+            // Datas (admissão, início do ciclo): o navegador dispara "change" a cada data
+            // parcial válida enquanto se digita (ex.: ano 0002). Redesenhar a lista ali
+            // tira o foco do campo; atualiza só os textos dependentes, como nos horários.
+            if (key !== "horario" && e.target.type !== "date") renderColaboradores();
             else {
               const horas = list.querySelector(
                 `[data-id="${c.id}"][data-field="horasSemana"]`,
@@ -231,8 +238,9 @@ export function createColaboradoresUI({
             onFuncoesChange();
             if (e.target.dataset.field === "cargo") renderColaboradores();
           }
-        };
-      });
+        }
+      }
+    }
     list.querySelectorAll("[data-replicar-horarios]").forEach(button=>{
       button.onclick=async()=>{
         const destino=state.colaboradores.find(c=>c.id===Number(button.dataset.replicarHorarios));

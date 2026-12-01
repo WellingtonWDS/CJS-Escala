@@ -85,6 +85,14 @@ module.exports = async ({ browser, baseURL }) => {
       await painel.locator("[data-ajuste-buscar]").click();
       await fecharResultado();
       await painel.locator("[data-ajuste-aplicar]").waitFor();
+      // Informações do resultado numa seção recolhível; o botão de aplicar fica fora.
+      const resultado = painel.locator("[data-ajustes-resultado]");
+      assert.equal(await resultado.getAttribute("open"), "");
+      assert.equal(await resultado.locator("[data-ajuste-aplicar]").count(), 0);
+      await resultado.locator("> summary").click();
+      assert.equal(await resultado.getAttribute("open"), null);
+      assert(await painel.locator("[data-ajuste-aplicar]").isVisible(), "botão visível com a seção recolhida");
+      await resultado.locator("> summary").click();
       await painel.locator("[data-busca-detalhes] > summary").click();
       assert.match(
         await painel.locator("[data-busca-detalhes]").innerText(),

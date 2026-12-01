@@ -1005,3 +1005,13 @@ html[data-theme="dark"] .act-guia ul { color: #d3deea; }
 html[data-theme="dark"] .atividades-fora-linha { background: #162130; border-color: #3b4e66; }
 html[data-theme="dark"] .atividades-fora-nome small, html[data-theme="dark"] .atividades-fora-campo { color: #b1bfd2; }
 html[data-theme="dark"] .atividades-fora-campo input { background: #101b29; color: #e8eef7; border-color: #3b4e66; }
+/* Resultado da busca de ajustes de cobertura: informações recolhíveis, botões fora. */
+.ajustes-resultado { margin-top: 12px; border: 1px solid #dbe4ef; border-radius: 10px; background: #fff; }
+.ajustes-resultado > summary { cursor: pointer; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #102b49; list-style: none; display: flex; align-items: center; gap: 8px; }
+.ajustes-resultado > summary::-webkit-details-marker { display: none; }
+.ajustes-resultado > summary::before { content: "▸"; color: #526477; transition: transform .15s; }
+.ajustes-resultado[open] > summary::before { transform: rotate(90deg); }
+.ajustes-resultado-corpo { padding: 0 14px 12px; border-top: 1px solid #e2e8f0; }
+html[data-theme="dark"] .ajustes-resultado { background: #162130; border-color: #3b4e66; }
+html[data-theme="dark"] .ajustes-resultado > summary { color: #e8eef7; }
+html[data-theme="dark"] .ajustes-resultado-corpo { border-color: #3b4e66; }
