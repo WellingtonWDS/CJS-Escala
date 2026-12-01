@@ -2,7 +2,7 @@
  * - toda geração, busca de ajustes, gravação e exportação exige empresa do servidor
  *   e passa pela conferência do plano (limite de empresas, colaboradores e troca de quadro);
  * - empresa arquivada fica somente para visualização;
- * - o gerente vê o uso do plano e pode arquivar/reativar a empresa atual. */
+ * - o gerente vê o uso do plano no painel de salvamento (arquivar/reativar fica na tela Empresas). */
 import { createPlanService } from "../services/plans.js";
 import { createRemotePersistence } from "../services/persistence.js";
 import { getDialogs } from "./dialogs.js";
@@ -41,10 +41,10 @@ export function initPlanControl({
   const linha = document.createElement("div");
   linha.className = "workspace-plan";
   linha.hidden = true;
-  linha.innerHTML = `<span data-plan-usage></span><button type="button" data-plan-archive data-leitura-ok hidden></button>`;
+  // Arquivar/reativar fica na tela Empresas, não no painel de salvamento.
+  linha.innerHTML = `<span data-plan-usage></span>`;
   (bar?.querySelector(".workspace-context") || bar)?.append(linha);
-  const uso = linha.querySelector("[data-plan-usage]"),
-    arquivar = linha.querySelector("[data-plan-archive]");
+  const uso = linha.querySelector("[data-plan-usage]");
   const main = document.querySelector("main");
   const banner = document.createElement("div");
   banner.id = "aviso-somente-leitura";
@@ -59,13 +59,11 @@ export function initPlanControl({
     root.dataset.somenteLeitura = String(arquivada);
     banner.hidden = !arquivada;
     banner.innerHTML = arquivada
-      ? `<strong>Empresa arquivada — somente visualização.</strong> <span>Os preenchimentos podem ser consultados, mas não alterados, gerados, salvos ou exportados.${plan?.canManage ? " Reative a empresa para voltar a editá-la." : " Peça ao gerente para reativá-la."}</span>`
+      ? `<strong>Empresa arquivada — somente visualização.</strong> <span>Os preenchimentos podem ser consultados, mas não alterados, gerados, salvos ou exportados.${plan?.canManage ? " Para voltar a editá-la, reative-a na tela Empresas." : " Peça ao gerente para reativá-la."}</span>`
       : "";
     const gerente = !!(c && company && plan?.canManage);
     uso.textContent = gerente ? textoUso(plan) : "";
     linha.dataset.alerta = String(!!(plan?.limited && plan.used >= 0.8 * plan.capacity));
-    arquivar.hidden = !gerente;
-    arquivar.textContent = company?.archived ? "Reativar empresa" : "Arquivar empresa";
     linha.hidden = !gerente;
     // Importação SCI: o CNPJ é o da empresa aberta no servidor.
     const cnpj = document.getElementById("sci-cnpj");
@@ -154,31 +152,6 @@ export function initPlanControl({
     }
     return true;
   }
-
-  arquivar.addEventListener("click", async () => {
-    const c = workspace.context();
-    if (!c || !company) return;
-    const reativar = company.archived;
-    if (!reativar && workspace.pending?.()) {
-      await dialogs.alert("Conclua o salvamento pendente antes de arquivar a empresa.");
-      return;
-    }
-    const ok = await dialogs.confirm(
-      reativar
-        ? `Reativar ${company.name}? Ela volta a ocupar uma vaga do plano${plan?.limited ? ` (${plan.used} de ${plan.capacity} em uso)` : ""}.`
-        : `Arquivar ${company.name}?\n\nA empresa fica somente para visualização: ninguém poderá alterar, gerar, salvar ou exportar preenchimentos dela.${plan?.limited ? ` A vaga continua contando até o fim do ciclo atual e fica livre a partir de ${dataCurta(plan.renewsAt)}.` : ""}`,
-      { title: reativar ? "Reativar empresa" : "Arquivar empresa", confirmText: reativar ? "Reativar" : "Arquivar empresa", cancelText: "Cancelar" },
-    );
-    if (!ok) return;
-    try {
-      const r = await service.archive(c.officeId, c.companyId, !reativar);
-      company = { ...company, ...r.company };
-      plan = { ...r.plan, canManage: true };
-      render();
-    } catch (error) {
-      await dialogs.alert(error.message, { title: "Não foi possível concluir" });
-    }
-  });
 
   // Somente visualização: bloqueia edição sem impedir navegação e leitura.
   const bloquear = (event) => {

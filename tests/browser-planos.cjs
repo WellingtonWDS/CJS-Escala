@@ -154,13 +154,14 @@ module.exports = async ({ browser, baseURL }) => {
     await page.evaluate(async () => { window.__ctx = { officeId: "20000000-0000-0000-0000-000000000001", companyId: "30000000-0000-0000-0000-000000000001" }; window.__arquivada = true; await window.__plano.refresh(); });
     await page.locator("#aviso-somente-leitura").waitFor({ state: "visible" });
     assert.match(await page.locator("#aviso-somente-leitura").textContent(), /somente visualização/);
-    assert.equal(await page.locator("[data-plan-archive]").textContent(), "Reativar empresa");
+    assert.equal(await page.locator("#current-workspace [data-plan-archive]").count(), 0, "arquivar fica na tela Empresas, não no painel de salvamento");
+    assert.match(await page.locator("#aviso-somente-leitura").textContent(), /reative-a na tela Empresas|Peça ao gerente/);
     const campo = page.locator("main input[type=text], main input:not([type])").first();
     const antes = await campo.inputValue();
     await campo.click({ force: true });
     await page.keyboard.type("XYZ");
     assert.equal(await campo.inputValue(), antes);
-    await page.locator("[data-plan-archive]").click();
+    await page.evaluate(async () => { window.__arquivada = false; await window.__plano.refresh(); });
     await page.locator("#aviso-somente-leitura").waitFor({ state: "hidden" });
     assert.equal(await page.evaluate(() => document.documentElement.dataset.somenteLeitura), "false");
     assert.deepEqual(errors, []);
