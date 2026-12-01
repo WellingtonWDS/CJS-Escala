@@ -172,3 +172,18 @@ html[data-theme="dark"] .login-link a, html[data-theme="dark"] .login-info[data-
 html[data-theme="dark"] .login-info { color: #e8eef7; }
 html[data-theme="dark"] .login-info[data-tipo="erro"] { color: #ffb4ab; }
 html[data-theme="dark"] .senha-regras { color: #b1bfd2; }
+
+/* Chamada para a página pública /sobre. */
+.login-conheca { display: flex; align-items: center; gap: 12px; margin-top: 24px; padding: 14px 16px; border: 1px solid #9fd8c0; border-radius: 14px; background: linear-gradient(135deg, #eaf7f1, #f2f8fc); color: #0e2746; text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+.login-conheca:hover { border-color: #167455; box-shadow: 0 6px 18px #16745522; transform: translateY(-1px); }
+.login-conheca:focus-visible { outline: 3px solid #38bdf8; outline-offset: 3px; }
+.login-conheca-icone { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: #167455; color: #fff; font-size: 16px; }
+.login-conheca-texto { display: grid; gap: 2px; font-size: 13px; line-height: 1.45; color: #3e5668; }
+.login-conheca-texto b { font-size: 15px; color: #0e2746; }
+.login-conheca-seta { margin-left: auto; font-size: 20px; font-weight: 700; color: #167455; }
+html[data-theme="dark"] .login-conheca { background: linear-gradient(135deg, #17332a, #1a2a3c); border-color: #2f6f57; color: #e8eef7; }
+html[data-theme="dark"] .login-conheca:hover { border-color: #86e2bd; }
+html[data-theme="dark"] .login-conheca-texto { color: #b1bfd2; }
+html[data-theme="dark"] .login-conheca-texto b { color: #e8eef7; }
+html[data-theme="dark"] .login-conheca-seta { color: #86e2bd; }
+@media (prefers-reduced-motion: reduce) { .login-conheca { transition: none; } .login-conheca:hover { transform: none; } }

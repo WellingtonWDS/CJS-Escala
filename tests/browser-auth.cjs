@@ -46,6 +46,12 @@ const { chromium } = require("playwright");
     await page.goto(base);
     await page.waitForURL("**/login.html?**");
     assert.equal(await page.locator("#password").count(), 1);
+    // Chamada em destaque para a página pública do sistema.
+    const conheca = page.locator("[data-login-sobre]");
+    assert(await conheca.isVisible());
+    assert.equal(await conheca.getAttribute("href"), "/sobre");
+    assert.match(await conheca.innerText(), /Ainda não conhece o Reescala\?/);
+    if (process.env.SHOT_LOGIN) await page.screenshot({ path: process.env.SHOT_LOGIN });
     assert.equal(await page.locator(".brand img").evaluate(async (el) => { await el.decode(); return el.naturalWidth > 0; }), true);
     for (const file of ["Reescala_original_transparente.png", "Reescala_branco_transparente.png", "Reescala_preto_fundo_branco.png"]) {
       const response = await context.request.get(base + "/logos/" + file, { maxRedirects: 0 });
