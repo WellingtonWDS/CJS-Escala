@@ -137,6 +137,23 @@ module.exports = async function testarCobertura({ browser, baseURL }) {
       ["6"],
     );
     assert.equal(await page.locator("[data-cobertura-editar]").count(), 2);
+    // Lista em ordem alfabética da função, não na ordem de inclusão.
+    await page.evaluate(() => {
+      const st = JSON.parse(localStorage.getItem("fintria-escala-dp-v2"));
+      st.demandasCobertura = [...st.demandasCobertura].reverse();
+      st.demandasCobertura.unshift({ ...st.demandasCobertura[0], id: 99, funcao: "Zelador" });
+      localStorage.setItem("fintria-escala-dp-v2", JSON.stringify(st));
+    });
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
+    assert.deepEqual(await page.locator("#cobertura-lista b").allTextContents(), ["Atendente", "Supervisor", "Zelador"]);
+    await page.evaluate(() => {
+      const st = JSON.parse(localStorage.getItem("fintria-escala-dp-v2"));
+      st.demandasCobertura = st.demandasCobertura.filter((d) => d.id !== 99);
+      localStorage.setItem("fintria-escala-dp-v2", JSON.stringify(st));
+    });
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     await irParaEtapa(page, "#btn-gerar");
     await clicarCalculo(page, "#btn-gerar");
     await waitForDialogs(page);

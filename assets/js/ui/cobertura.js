@@ -104,8 +104,13 @@ export function createCoberturaUI({
     }
     renderFuncoesCobertura();
     renderCoberturaAtiva();
-    campo("lista").innerHTML = state.demandasCobertura.length
-      ? state.demandasCobertura
+    // Exibição em ordem alfabética da função; na mesma função, pelos dias e pelo início.
+    const ordemDia = (d) => Math.min(...(d.diasSemana || []).map((n) => (n + 6) % 7), 7);
+    const ordenadas = [...state.demandasCobertura].sort((a, b) =>
+      String(a.funcao || "").localeCompare(String(b.funcao || ""), "pt-BR", { sensitivity: "base" }) ||
+      ordemDia(a) - ordemDia(b) || String(a.inicio).localeCompare(String(b.inicio)));
+    campo("lista").innerHTML = ordenadas.length
+      ? ordenadas
           .map(
             (
               d,
