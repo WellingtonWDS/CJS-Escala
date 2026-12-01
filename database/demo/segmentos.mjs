@@ -160,8 +160,9 @@ function lanchonete({ comercio = false } = {}) {
   s.folgaDiasPermitidos = [...TODOS];
   // Horário interno: organização a partir das 16h; atendimento ao público das 18h à 1h.
   s.jornada = horario("16:00", "19:00", "20:00", "01:00");
-  // Fechamento do caixa até 1h30 (margem da aba Jornada): cabe a fase de 42h (8h24 por dia).
-  s.margemDepoisFechamento = 30;
+  // Fechamento do caixa até 1h30 (atividades depois do fechamento, por colaborador, na
+  // aba Jornada): cabe a fase de 42h (8h24 por dia).
+  s.atividadesForaHorario = true;
   // Janta escalonada à noite: a janela de início pode passar da meia-noite.
   s.janelasAlmoco = [{ inicio: "19:00", fim: "23:00" }];
   // [sexo, entrada, início e fim do intervalo, carga semanal]; todos saem à 1h.
@@ -183,6 +184,7 @@ function lanchonete({ comercio = false } = {}) {
     for (const [sexo, entrada, ini, fim, horas] of pessoas) {
       const c = pessoa(s, cargo, horas);
       c.sexo = sexo;
+      c.margemDepois = 30; // fecha o caixa até 1h30
       const titulo = cargo === "Atendente" ? "Atendente" : sexo === "feminino" ? "Cozinheira" : "Cozinheiro";
       c.nome = `${titulo} Demo ${String(c.id).padStart(2, "0")} (${sexo === "feminino" ? "F" : "M"})${entrada !== "18:00" ? ` — entra ${entrada.slice(0, 2)}h` : ""}`;
       const j = horario(entrada, ini, fim, "01:00");

@@ -47,3 +47,21 @@ test("manter o horário de hoje: só as folgas mudam, sem estender nem antecipar
     assert.equal(semana.filter((d) => d.status !== "T").length, 2, r.colaborador.nome);
   }
 });
+
+test("atividades fora do horário por colaborador: só quem tem margem trabalha depois do fechamento", async () => {
+  const { funcionamentoDoDia, margensForaHorario } = await import("../assets/js/domain/janelas-planejamento.js");
+  const s = lanchonete([J("18:00", "21:00", "21:15", "00:00"), J("18:00", "21:00", "21:15", "00:00")], 30);
+  s.atividadesForaHorario = true;
+  s.colaboradores[1].margemDepois = 60;
+  assert.equal(funcionamentoDoDia(s, 2, s.colaboradores[0]).saida, 1440);
+  assert.equal(funcionamentoDoDia(s, 2, s.colaboradores[1]).saida, 1500);
+  // Conferência geral (sem pessoa): a maior margem informada.
+  assert.deepEqual(margensForaHorario(s), { antes: 0, depois: 60 });
+  // Preenchimento antigo: margem geral para todos; desligado: nenhuma.
+  assert.deepEqual(margensForaHorario({ margemAntesAbertura: 15, margemDepoisFechamento: 30 }, s.colaboradores[0]), { antes: 15, depois: 30 });
+  assert.deepEqual(margensForaHorario({ atividadesForaHorario: false, margemDepoisFechamento: 30 }, s.colaboradores[0]), { antes: 0, depois: 0 });
+  // Na proposta (contrato de 30h em 5 dias = 6h por dia), só P2 passa das 00h.
+  const c = converter(s, { periodo: "2027-01", fase: "automatico", folgas: "distribuir" });
+  assert(dias(c, "P1").every((d) => d.saidaMin <= 1440));
+  assert(dias(c, "P2").some((d) => d.saidaMin > 1440));
+});

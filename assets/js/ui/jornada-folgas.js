@@ -81,19 +81,54 @@ export function createJornadaFolgasUI({
     saveState();
   }
 
+  /* Atividades antes da abertura / depois do fechamento, por colaborador. A margem
+   * geral de preenchimentos antigos vira a margem de cada colaborador. */
+  let observandoMargens = false;
   function renderMargemFuncionamento() {
-    for (const [id, campo] of [["margem-antes", "margemAntesAbertura"], ["margem-depois", "margemDepoisFechamento"]]) {
-      const input = document.getElementById(id);
-      if (!input) continue;
-      input.value = String(Number(state[campo]) || 0);
+    // A lista acompanha o cadastro: atualiza sempre que a seção volta a aparecer.
+    const caixa = document.getElementById("margem-funcionamento");
+    const Observer = document.defaultView?.IntersectionObserver;
+    if (caixa && Observer && !observandoMargens) {
+      observandoMargens = true;
+      new Observer((itens) => { if (itens.some((i) => i.isIntersecting)) renderMargemFuncionamento(); }).observe(caixa);
+    }
+    const toggle = document.getElementById("tg-atividades-fora");
+    const lista = document.getElementById("atividades-fora-lista");
+    if (!toggle || !lista) return;
+    const geralAntes = Number(state.margemAntesAbertura) || 0, geralDepois = Number(state.margemDepoisFechamento) || 0;
+    if (state.atividadesForaHorario == null && (geralAntes || geralDepois)) {
+      state.atividadesForaHorario = true;
+      for (const c of state.colaboradores || []) {
+        c.margemAntes ??= geralAntes;
+        c.margemDepois ??= geralDepois;
+      }
+      state.margemAntesAbertura = 0;
+      state.margemDepoisFechamento = 0;
+    }
+    const ligado = state.atividadesForaHorario === true;
+    toggle.checked = ligado;
+    lista.hidden = !ligado;
+    toggle.onchange = () => {
+      state.atividadesForaHorario = toggle.checked;
+      invalidarEscala();
+      saveState();
+      renderMargemFuncionamento();
+    };
+    if (!ligado) { lista.innerHTML = ""; return; }
+    const pessoas = (state.colaboradores || []).filter((c) => !c.aContratar);
+    const campo = (c, k, rotulo) => `<label class="atividades-fora-campo"><span>${rotulo}</span><input type="number" min="0" max="240" step="5" inputmode="numeric" data-margem-colab="${c.id}" data-margem-campo="${k}" value="${Number(c[k]) || 0}" aria-label="${escapeHtml(`${c.nome || "Colaborador"}: ${rotulo}`)}"></label>`;
+    lista.innerHTML = pessoas.length
+      ? `<p class="text-xs text-slate-500 mb-2">Minutos (0 a 240) que cada pessoa pode trabalhar antes da abertura e depois do fechamento. Deixe 0 para quem segue o horário da empresa.</p><div class="atividades-fora-tabela">${pessoas.map((c) => `<div class="atividades-fora-linha" data-margem-linha="${c.id}"><div class="atividades-fora-nome"><b>${escapeHtml(c.nome || "(sem nome)")}</b><small>${escapeHtml(c.cargo || "")}</small></div>${campo(c, "margemAntes", "Antes da abertura (min)")}${campo(c, "margemDepois", "Depois do fechamento (min)")}</div>`).join("")}</div>`
+      : '<p class="text-xs text-slate-500">Cadastre os colaboradores para informar quem faz atividades fora do horário.</p>';
+    for (const input of lista.querySelectorAll("[data-margem-colab]"))
       input.onchange = () => {
         const v = Math.round(Math.min(240, Math.max(0, Number(input.value) || 0)) / 5) * 5;
         input.value = String(v);
-        state[campo] = v;
+        const c = state.colaboradores.find((x) => String(x.id) === input.dataset.margemColab);
+        if (c) c[input.dataset.margemCampo] = v;
         invalidarEscala();
         saveState();
       };
-    }
   }
   function renderJanelasAlmoco() {
     const lista = document.getElementById("janelas-almoco-lista");

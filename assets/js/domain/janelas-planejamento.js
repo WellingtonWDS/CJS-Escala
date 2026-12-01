@@ -34,9 +34,23 @@ export function funcionamentoDoDia(config, weekday, colaborador = null) {
   if (entrada == null && colaborador) ({ entrada, saida } = unir(config.colaboradores || [], geral));
   if (entrada == null) return null;
   // Margem para atividades antes da abertura / depois do fechamento (aba Jornada).
-  const antes = Math.max(0, Math.min(240, Number(config.margemAntesAbertura) || 0));
-  const depois = Math.max(0, Math.min(240, Number(config.margemDepoisFechamento) || 0));
+  const { antes, depois } = margensForaHorario(config, colaborador);
   return { ...(geral || {}), entrada: entrada - antes, saida: saida + depois };
+}
+const minutosMargem = (v) => Math.max(0, Math.min(240, Number(v) || 0));
+/** Minutos antes da abertura e depois do fechamento. Por colaborador quando a aba
+ * Jornada marca atividades fora do horário; sem pessoa (conferência geral), a maior
+ * margem informada. Preenchimentos antigos usam a margem geral da empresa. */
+export function margensForaHorario(config, colaborador = null) {
+  const lista = config.atividadesForaHorario;
+  if (lista === true) {
+    if (colaborador) return { antes: minutosMargem(colaborador.margemAntes), depois: minutosMargem(colaborador.margemDepois) };
+    const todos = config.colaboradores || [];
+    return { antes: Math.max(0, ...todos.map((c) => minutosMargem(c.margemAntes))),
+      depois: Math.max(0, ...todos.map((c) => minutosMargem(c.margemDepois))) };
+  }
+  if (lista === false) return { antes: 0, depois: 0 };
+  return { antes: minutosMargem(config.margemAntesAbertura), depois: minutosMargem(config.margemDepoisFechamento) };
 }
 /** Menor pausa usada para caber a jornada no funcionamento: a pausa preenchida
  * pode ser reduzida até 1h (art. 71 da CLT), nunca abaixo disso. */

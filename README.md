@@ -4,6 +4,12 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Atividades antes da abertura e depois do fechamento por colaborador — 01/12/2026
+
+- Na aba Jornada, “Atividades antes da abertura ou depois do fechamento” virou um interruptor: **Há colaboradores com atividades antes da abertura ou depois do fechamento**. Ligado, mostra a lista dos colaboradores com **Antes da abertura (min)** e **Depois do fechamento (min)** (0 a 240, de 5 em 5). A proposta e a busca de ajustes usam esse tempo **só para essas pessoas**; os demais ficam no horário da empresa.
+- Preenchimentos antigos com a margem geral passam automaticamente para o novo formato (a margem geral vira a de cada colaborador, que pode ser ajustada). Campos no colaborador: `margemAntes`, `margemDepois`; no estado: `atividadesForaHorario`. Função `margensForaHorario` em `domain/janelas-planejamento.js` (sem pessoa, por exemplo na conferência geral, vale a maior margem informada).
+- DEMO da lanchonete: cada colaborador com 30 min depois do fechamento.
+
 ## Horário da empresa como limite e opção “manter o horário de hoje” — 01/12/2026
 
 - **Turno de um colega não estende o dia dos demais:** o funcionamento usado para planejar cada pessoa é o horário da aba Jornada unido apenas ao turno importado **dela**. Antes, a união de todos os turnos importados valia para todos: se alguém trabalhava até 01h, os demais podiam ser estendidos até 01h mesmo com a empresa fechando às 00h. Atividades fora do horário continuam pela margem antes/depois (aba Jornada). O DEMO da padaria passou a declarar o funcionamento completo (06h às 20h30).

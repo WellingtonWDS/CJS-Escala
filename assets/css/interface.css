@@ -994,3 +994,14 @@ html[data-theme="dark"] .act-guia > div:first-child { border-left-color: #2fbf8f
 html[data-theme="dark"] .act-guia > div:last-child { border-left-color: #d89a3a; background: #2a2418; }
 html[data-theme="dark"] .act-guia-titulo { color: #e8eef7; }
 html[data-theme="dark"] .act-guia ul { color: #d3deea; }
+/* Atividades fora do horário, por colaborador (aba Jornada). */
+.atividades-fora-tabela { display: grid; gap: 6px; }
+.atividades-fora-linha { display: grid; grid-template-columns: minmax(160px, 1fr) auto auto; gap: 8px 14px; align-items: end; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+.atividades-fora-nome { display: grid; font-size: 13px; }
+.atividades-fora-nome small { color: #64748b; font-size: 11.5px; }
+.atividades-fora-campo { display: grid; gap: 3px; font-size: 11.5px; font-weight: 600; color: #33465b; }
+.atividades-fora-campo input { width: 110px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font-size: 13px; }
+@media (max-width: 640px) { .atividades-fora-linha { grid-template-columns: 1fr 1fr; } .atividades-fora-nome { grid-column: 1 / -1; } .atividades-fora-campo input { width: 100%; } }
+html[data-theme="dark"] .atividades-fora-linha { background: #162130; border-color: #3b4e66; }
+html[data-theme="dark"] .atividades-fora-nome small, html[data-theme="dark"] .atividades-fora-campo { color: #b1bfd2; }
+html[data-theme="dark"] .atividades-fora-campo input { background: #101b29; color: #e8eef7; border-color: #3b4e66; }

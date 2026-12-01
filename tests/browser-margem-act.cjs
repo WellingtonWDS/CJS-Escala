@@ -7,14 +7,23 @@ module.exports = async ({ browser, baseURL }) => {
     await page.goto(baseURL);
     await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     await page.locator('[data-etapa-link="sec-jornada"]').click();
-    for (const [id, valor, esperado] of [["#margem-antes", "33", 35], ["#margem-depois", "999", 240]]) {
-      await page.locator(id).fill(valor);
-      await page.locator(id).dispatchEvent("change");
-      assert.equal(await page.locator(id).inputValue(), String(esperado));
+    // Atividades fora do horário: desligado não mostra a lista; ligado, por colaborador.
+    assert.equal(await page.locator("#atividades-fora-lista").isVisible(), false);
+    await page.locator("#tg-atividades-fora").check();
+    const linhas = page.locator("[data-margem-linha]");
+    assert(await linhas.count() >= 2);
+    const primeiro = linhas.first();
+    for (const [campo, valor, esperado] of [["margemAntes", "33", 35], ["margemDepois", "999", 240]]) {
+      const input = primeiro.locator(`[data-margem-campo="${campo}"]`);
+      await input.fill(valor);
+      await input.dispatchEvent("change");
+      assert.equal(await input.inputValue(), String(esperado));
     }
     const salvo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")));
-    assert.equal(salvo.margemAntesAbertura, 35);
-    assert.equal(salvo.margemDepoisFechamento, 240);
+    assert.equal(salvo.atividadesForaHorario, true);
+    assert.equal(salvo.colaboradores[0].margemAntes, 35);
+    assert.equal(salvo.colaboradores[0].margemDepois, 240);
+    assert.equal(Number(salvo.colaboradores[1].margemDepois) || 0, 0);
     // Janelas de início do almoço: aviso enquanto vazio, várias janelas, remoção.
     assert.match(await page.locator("#janelas-almoco-aviso").innerText(), /Preencha ao menos uma janela/);
     await page.locator("#janelas-almoco-adicionar").click();
@@ -52,8 +61,24 @@ module.exports = async ({ browser, baseURL }) => {
     await page.locator("#instrumento-detalhes > summary").click();
     const guia = page.locator("[data-act-guia]");
     assert.match(await guia.innerText(), /Facultativo[\s\S]*Necessário[\s\S]*Mais de 8h24 por dia/);
+    // Preenchimento antigo com margem geral: vira a margem de cada colaborador.
+    await page.evaluate(() => {
+      const st = JSON.parse(localStorage.getItem("fintria-escala-dp-v2"));
+      delete st.atividadesForaHorario;
+      st.margemAntesAbertura = 0; st.margemDepoisFechamento = 30;
+      for (const c of st.colaboradores) { delete c.margemAntes; delete c.margemDepois; }
+      localStorage.setItem("fintria-escala-dp-v2", JSON.stringify(st));
+    });
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
+    await page.locator('[data-etapa-link="sec-jornada"]').click();
+    await page.locator("[data-margem-linha]").first().waitFor();
+    assert.equal(await page.locator("#tg-atividades-fora").isChecked(), true);
+    const valores = await page.locator('[data-margem-campo="margemDepois"]').evaluateAll((els) => els.map((e) => e.value));
+    assert(valores.length && valores.every((v) => v === "30"));
+    await page.locator("#margem-funcionamento").screenshot({ path: process.env.SHOT_MARGEM || "/dev/null" }).catch(() => {});
     assert.deepEqual(errors, []);
-    console.log("OK: margem antes/depois do funcionamento, janelas do almoço na Jornada, acordo individual de compensação e guia de quando preencher o ACT/CCT");
+    console.log("OK: atividades antes/depois do funcionamento por colaborador (com migração da margem geral), janelas do almoço na Jornada, acordo individual de compensação e guia de quando preencher o ACT/CCT");
   } finally {
     await ctx.close();
   }
