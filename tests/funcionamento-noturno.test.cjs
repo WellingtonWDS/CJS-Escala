@@ -65,3 +65,20 @@ test("atividades fora do horário por colaborador: só quem tem margem trabalha 
   assert(dias(c, "P1").every((d) => d.saidaMin <= 1440));
   assert(dias(c, "P2").some((d) => d.saidaMin > 1440));
 });
+
+test("laboratório 06:30–17:00 sem intervalo declarado e contrato de 44h: 1h de almoço e 42h na semana, não 6h por dia", async () => {
+  const { converterEscala } = await import("../assets/js/domain/conversao.js");
+  const { createDefaultState } = await import("../assets/js/state/store.js");
+  const s = createDefaultState(new Date(2026, 10, 1));
+  s.colaboradores = Array.from({ length: 3 }, (_, i) => ({ id: i + 1, nome: `Pessoa ${i + 1}`, sexo: "feminino", cargo: "Recepção", horasSemana: 44 }));
+  s.jornada = { entrada: "06:30", intInicio: "", intFim: "", saida: "17:00" };
+  s.horarioPorDia = true;
+  s.jornadaPorDia = Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) => [d, d === 6 ? { entrada: "07:00", intInicio: "", intFim: "", saida: "11:00" } : { ...s.jornada }]));
+  const c = converterEscala(s, { periodo: "2027-02", fase: "automatico", folgas: "distribuir" });
+  for (const r of c.proposta.config.escalaGerada.resultado) {
+    const uteis = r.dias.filter((d) => d.status === "T" && d.weekday >= 1 && d.weekday <= 5);
+    assert.ok(uteis.length && uteis.every((d) => d.intervaloMin === 60 && d.horas > 8 && d.entradaMin >= 390 && d.saidaMin <= 1020), r.colaborador.nome);
+    const semana = r.dias.filter((d) => d.data >= "2027-02-08" && d.data <= "2027-02-14").reduce((t, d) => t + (d.horas || 0), 0);
+    assert.equal(Math.round(semana * 60), 42 * 60);
+  }
+});
