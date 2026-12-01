@@ -4,6 +4,12 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Dias da rotação absolutos; domingo legal como única exceção — 01/12/2026
+
+- **Lista absoluta:** na folga rotativa, as folgas só vão para os dias marcados em “Dias permitidos para rotação”, na geração, na proposta 5×2 e na busca de ajustes. Se não bastarem para cobrir a operação, o horário fica descoberto. A busca também não troca de dia uma folga que está fora da lista (ex.: o domingo de repouso legal). O revezamento quinzenal do sábado fica indisponível se o sábado não estiver na lista.
+- **Única exceção — domingo previsto em lei:** quando a empresa funciona aos domingos, o rodízio dominical prevalece sobre a lista para todos: comércio a cada 3 semanas (Lei 10.101/2000), empregadas a cada 2 (art. 386 da CLT) e os demais a cada 4 (Portaria MTE 2.041/2026, art. 5º, § 5º). Antes, fora do comércio, o domingo só entrava se estivesse na lista. Outra proteção legal mantida: nunca sete dias seguidos de trabalho (folga de segurança, com alerta).
+- **Folga fixa de todos (ex.: segunda):** marque a segunda como dia em que a empresa não funciona (aba Jornada); a outra folga roda nos dias marcados (ex.: terça a quinta). Para folga fixa de uma pessoa só, use a restrição individual do colaborador.
+
 ## Dias permitidos de folga respeitados na proposta e na busca — 01/12/2026
 
 - **Problema:** para quem tem **horário importado** (perfil individual), a proposta 5×2 usava as folgas do perfil (ex.: só o domingo) em vez dos **Dias permitidos para rotação** da aba Folgas, e colocava a nova folga em qualquer dia (geralmente o sábado). Na **folga fixa**, os dias marcados também eram ignorados na proposta.

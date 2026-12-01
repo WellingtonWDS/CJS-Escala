@@ -50,3 +50,27 @@ test("folga fixa: dias marcados suficientes restringem a nova folga; só o domin
   const livre = converter(estado("fixa", [0]), { periodo: "2027-01", fase: "automatico", folgas: "distribuir" }).proposta.config;
   assert.equal(livre.diasFolgaProposta, null);
 });
+
+test("lanchonete: segunda fechada, rotação só terça a quinta; domingo só pela regra legal", async () => {
+  const { criarCenariosSegmentos } = await import("../database/demo/segmentos.mjs");
+  const cen = criarCenariosSegmentos().find((c) => /lanchonete/i.test(c.drafts[0].title));
+  for (const [i, comercio] of [[0, false], [1, true]]) {
+    const s = structuredClone(cen.drafts[i].state);
+    Object.assign(s, { folgaTipo: "rotativa", folgaDiasPermitidos: [2, 3, 4] });
+    const cfg = converter(s, { periodo: "2027-01", fase: "automatico", folgas: "distribuir" }).proposta.config;
+    const conferir = (resultado) => {
+      for (const r of resultado) {
+        const dias = r.dias.filter((d) => d.data.startsWith("2027-01") && !d.feriado);
+        // Folgas só na segunda (fechada), terça a quinta e, pela lei, no domingo.
+        assert(dias.filter((d) => d.status === "F").every((d) => [0, 1, 2, 3, 4].includes(d.weekday)), r.colaborador.nome);
+        const domingos = dias.filter((d) => d.weekday === 0 && d.status === "F").length;
+        // Janeiro/2027 tem 5 domingos: empregadas a cada 2 semanas; no comércio, todos a cada 3.
+        if (r.colaborador.sexo === "feminino") assert(domingos >= 2, `${r.colaborador.nome}: ${domingos}`);
+        else assert(domingos >= (comercio ? 1 : 1) && domingos <= 2, `${r.colaborador.nome}: ${domingos}`);
+      }
+    };
+    conferir(cfg.escalaGerada.resultado);
+    const plano = buscar(cfg, { agora: () => 0, limiteTentativas: 200 });
+    if (plano.alteracoes.length) conferir(aplicar(cfg, JSON.parse(JSON.stringify(plano))).resultado);
+  }
+});

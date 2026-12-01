@@ -33,6 +33,10 @@ export function motivoSemQuinzenal(config) {
   if (!dias.includes(6)) return "O revezamento quinzenal do sábado exige que a empresa funcione aos sábados.";
   if (dias.includes(0)) return "O revezamento quinzenal do sábado está disponível para empresas que não funcionam aos domingos.";
   if (![1, 2, 3, 4, 5].every((d) => dias.includes(d))) return "O revezamento quinzenal do sábado exige funcionamento de segunda a sábado.";
+  // Os dias permitidos para rotação são absolutos: a folga no sábado precisa estar entre eles.
+  const permitidos = config.folgaDiasPermitidos || [];
+  if (config.folgaTipo !== "fixa" && permitidos.some((d) => dias.includes(d)) && !permitidos.includes(6))
+    return "O revezamento quinzenal coloca folga no sábado, que não está entre os dias permitidos para rotação (aba Folgas).";
   return "";
 }
 export const semanaDe = (data) => getMonday(dateFromKey(data));

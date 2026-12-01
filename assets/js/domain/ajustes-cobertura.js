@@ -277,6 +277,10 @@ function transformarEmFolga(de) {
 /** Folga que pode virar trabalho numa troca dentro da semana. */
 function podeTrabalhar(config, r, d) {
   const c = r.colaborador, proprio = configDoPerfil(config, c) || config;
+  // Folga fora dos dias da rotação (ex.: domingo de repouso previsto em lei) não é
+  // trocada pela busca: a troca levaria a folga para outro dia e quebraria a regra.
+  const rotacao = config.aplicarProposta5x2 && Object.hasOwn(config, "diasFolgaProposta") ? config.diasFolgaProposta : null;
+  if (rotacao?.length && !rotacao.includes(d.weekday)) return false;
   return d.status === "F" && !d.repousoSeguranca && !(d.feriado && !d.feriado.trabalhado) &&
     !proprio.folgasFimSemana && podeMudar(config, c, d) &&
     !(config.aplicarProposta5x2 && (config.folgasFixasOrigemCobertura || []).includes(d.weekday)) &&

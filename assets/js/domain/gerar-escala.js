@@ -147,9 +147,10 @@ export function createGerador(state, jornada, feriados, validacao) {
       || !(quantidade === 2 || (quantidade === 1 && fechada)))
       return folgas;
     const colab = state.colaboradores[idx] || {};
-    const permitido = (state.folgaDiasPermitidos || []).length === 0 || state.folgaDiasPermitidos.includes(0);
-    // No comércio a coincidência é obrigatória e prevalece sobre a lista de dias permitidos.
-    if (!permitido && !state.atividadeComercio) return folgas;
+    // O repouso dominical previsto em lei prevalece sobre a lista de dias permitidos:
+    // comércio a cada 3 semanas (Lei 10.101/2000), empregadas a cada 2 (art. 386 da CLT)
+    // e os demais a cada 4 (Portaria MTE 2.041/2026, art. 5º, § 5º). É a única exceção
+    // à lista de dias da rotação.
     if (!domingoDevido(state, colab, getMonday(date), idx)) return folgas;
     if (quantidade === 1) return [0];
     const ordem = (dia) => (dia + 6) % 7;

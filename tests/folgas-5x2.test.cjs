@@ -66,10 +66,11 @@ test("5x2 mantém dois repousos e no máximo seis dias consecutivos em todas as 
     for (let idx = 0; idx < 2; idx++) {
       const dias = e.gerar(new Date(2026, 0, 5), new Date(2027, 0, 3), idx);
       conferir(dias);
+      // Única exceção à lista: o domingo de repouso previsto em lei (rodízio dominical).
       assert.ok(
         dias
           .filter((d) => !d.previsto)
-          .every((d) => permitidos.includes(d.weekday)),
+          .every((d) => permitidos.includes(d.weekday) || d.weekday === 0),
       );
     }
   }
