@@ -1,5 +1,6 @@
 // Gera os prints da Central de Soluções (ajuda/img/...) com dados 100% fictícios.
-// Uso: npm run build && node scripts/capturas-ajuda.mjs
+// Uso: npm run build && node scripts/capturas-ajuda.mjs [modulo ...]
+// Sem argumentos gera todos os módulos; com argumentos, só os indicados (ex.: empresas).
 // O servidor é simulado no navegador (rotas /api/*): nenhuma conta ou dado real é usado.
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
@@ -11,15 +12,40 @@ import { criarCenariosSegmentos } from "../database/demo/segmentos.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
-const saida = join(raiz, "ajuda/img/primeiros-passos");
-await mkdir(saida, { recursive: true });
+const pedidos = process.argv.slice(2);
+const rodar = (modulo) => !pedidos.length || pedidos.includes(modulo);
+let saida = "";
+async function pasta(modulo) {
+  saida = join(raiz, "ajuda/img", modulo);
+  await mkdir(saida, { recursive: true });
+}
 
 const USUARIO = { id: "10000000-0000-4000-8000-000000000001", name: "Ana Exemplo", role: "manager", email: "ana@escritorio-exemplo.com.br" };
 const ESCRITORIO = { id: "20000000-0000-4000-8000-000000000001", name: "Escritório Contábil Exemplo" };
 const empresas = criarCenariosSegmentos().map((e) => ({ ...e, name: e.name.replace(" — DEMO FICTÍCIA", " Exemplo Ltda") }));
 const atualizado = "2026-11-28T14:30:00-03:00";
 
-function rotas(context, { termosAceitos = true } = {}) {
+// Módulo "Empresas e usuários": plano limitado, uma empresa arquivada, CNPJ travado,
+// equipe fictícia e diagnósticos salvos.
+const EMPRESAS_EXTRAS = { arquivada: 4, travada: 3, comResultado: 3 };
+const PLANO = { name: "Escritório", limited: true, used: 4, capacity: 10, free: 6, renewsAt: "2027-01-01", canManage: true };
+const EQUIPE = [
+  ["Ana Exemplo", "ana", "manager", [], {}],
+  ["Bruno Exemplo", "bruno", "operator", [0, 3], {}],
+  ["Carla Exemplo", "carla", "operator", [1], { convite: true }],
+  ["Diego Exemplo", "diego", "manager", [], {}],
+  ["Elisa Exemplo", "elisa", "operator", [2], { inativo: true }],
+].map(([name, login, role, idx, extra], i) => ({
+  id: `10000000-0000-4000-8000-00000000000${i + 1}`, name, email: `${login}@escritorio-exemplo.com.br`, role,
+  officeId: "20000000-0000-4000-8000-000000000001", active: !extra.inativo, membershipActive: !extra.inativo, accountActive: true,
+  canEdit: true, canEditIdentity: true, revision: 1, companyIds: idx.map((n) => n), convite: !!extra.convite,
+}));
+const DIAGNOSTICOS = [
+  { id: "60000000-0000-4000-8000-000000000001", unit: "Loja Centro", status: "concluido", revision: 3, updatedAt: "2026-11-20T10:00:00-03:00", updatedBy: "Ana Exemplo" },
+  { id: "60000000-0000-4000-8000-000000000002", unit: "Unidade Bairro Novo", status: "rascunho", revision: 1, updatedAt: "2026-11-27T16:20:00-03:00", updatedBy: "Diego Exemplo" },
+];
+
+function rotas(context, { termosAceitos = true, extras = false } = {}) {
   return context.route("**/api/**", async (route) => {
     const req = route.request(), url = new URL(req.url()), body = req.postDataJSON?.() || {};
     const json = (data, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
@@ -36,10 +62,11 @@ function rotas(context, { termosAceitos = true } = {}) {
         if (body.action === "check") return json({ valid: true, kind: url.searchParams.get("k") || "invite", officeName: ESCRITORIO.name });
         return json({ ok: true, message: "Se o e-mail estiver cadastrado e com acesso ativo, enviaremos em instantes um link para criar uma nova senha. O link vale por 30 minutos." });
       case "/api/companies": {
-        const offices = [{ ...ESCRITORIO, canCreate: true }];
-        const companies = empresas.map((e) => ({
+        const offices = [{ ...ESCRITORIO, canCreate: true, ...(extras ? { plan: PLANO } : {}) }];
+        const companies = empresas.map((e, i) => ({
           id: e.id, officeId: ESCRITORIO.id, name: e.name, cnpj: e.cnpj, drafts: e.drafts.length,
-          latest: { employees: e.drafts[0].state.colaboradores.length, updatedAt: atualizado, updatedBy: USUARIO.name, hasResult: false },
+          ...(extras ? { archived: i === EMPRESAS_EXTRAS.arquivada, cnpjLocked: i !== EMPRESAS_EXTRAS.arquivada } : {}),
+          latest: { employees: e.drafts[0].state.colaboradores.length, updatedAt: atualizado, updatedBy: USUARIO.name, hasResult: extras && i === EMPRESAS_EXTRAS.comResultado },
         }));
         return json({ offices, companies });
       }
@@ -57,9 +84,26 @@ function rotas(context, { termosAceitos = true } = {}) {
         return json({});
       }
       case "/api/plans":
-        return json({ plan: { name: "Escritório", limited: true, used: 4, capacity: 10, free: 6, renewsAt: "2027-01-01" } });
-      case "/api/diagnostics":
-        return json([]);
+        return json({ plan: { name: "Escritório", limited: true, used: 4, capacity: 10, free: 6, renewsAt: "2027-01-01", ...(extras ? { canManage: true } : {}) } });
+      case "/api/diagnostics": {
+        const acao = url.searchParams.get("action") || body.action;
+        if (!extras) return json([]);
+        if (acao === "list") return json(DIAGNOSTICOS);
+        if (acao === "save") {
+          const rev = (body.revision || 0) + 1, agora = new Date().toISOString();
+          return json({ id: body.id, revision: rev, latestRevision: rev, status: body.status, data: body.data, updatedBy: USUARIO.name, updatedAt: agora,
+            history: [{ revision: rev, status: body.status, savedAt: agora, savedBy: USUARIO.name }] });
+        }
+        return json({});
+      }
+      case "/api/admin":
+        return json({
+          offices: [{ ...ESCRITORIO, active: true }],
+          companies: empresas.map((e) => ({ id: e.id, officeId: ESCRITORIO.id, name: e.name, cnpj: e.cnpj })),
+          users: EQUIPE.map(({ convite, ...u }) => ({ ...u, companyIds: u.companyIds.map((n) => empresas[n].id) })),
+          pendingInvites: EQUIPE.filter((u) => u.convite).map((u) => ({ userId: u.id, expired: false })),
+          platformAdmin: false, currentUserId: USUARIO.id, invitesEnabled: true,
+        });
       case "/api/branding":
         return json({});
       default:
@@ -136,6 +180,8 @@ async function abrirEmpresa(page, indice = 3, draft = 0) {
 }
 
 try {
+ if (rodar("primeiros-passos")) {
+  await pasta("primeiros-passos");
   // ── Acesso ────────────────────────────────────────────────────────────────
   {
     const ctx = await novoContexto();
@@ -327,7 +373,316 @@ try {
     await foto(page, "celular");
     await ctx.close();
   }
+ }
+
+ if (rodar("empresas")) await capturasEmpresas();
 } finally {
   await browser.close();
   servidor.close();
+}
+
+// CNPJ fictício com dígitos verificadores válidos.
+function cnpjFicticio(base12) {
+  const dv = (nums, pesos) => { const r = nums.reduce((s, n, i) => s + n * pesos[i], 0) % 11; return r < 2 ? 0 : 11 - r; };
+  const n = [...base12].map(Number);
+  const d1 = dv(n, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const d2 = dv([...n, d1], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const c = base12 + d1 + d2;
+  return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
+}
+
+// ── Módulo "Empresas e usuários" ───────────────────────────────────────────
+async function capturasEmpresas() {
+  await pasta("empresas");
+  const ctx = await novoContexto({}, { extras: true });
+  const page = await ctx.newPage();
+  const fechar = async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(400); };
+  const cancelarDialogo = async () => {
+    await page.locator("dialog[open] [data-dialog-cancel]").last().click();
+    await page.waitForTimeout(400);
+  };
+  const paraEmpresas = async () => {
+    await page.locator('#app-sidebar nav [data-app-view="home"]').click();
+    await page.locator("[data-company-card]").first().waitFor();
+    await page.waitForTimeout(400);
+  };
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+
+  // Lista de empresas.
+  await marcar(page, [
+    { sel: "[data-home-plans]", n: 1 },
+    { sel: "[data-home-brand]", n: 2 },
+    { sel: "[data-home-new]", n: 3, lado: "dir" },
+    { sel: "[data-home-search]", n: 4 },
+    { sel: ".home-visao", n: 5, lado: "dir" },
+    { sel: "[data-company-card]", n: 6, nth: 3 },
+    { sel: "[data-company-card]", n: 7, nth: 4 },
+  ]);
+  await foto(page, "lista");
+
+  // Nova empresa.
+  await page.locator("[data-home-new]").click();
+  await page.fill("#company-create [name=name]", "Mercearia Exemplo Ltda");
+  await page.fill("#company-create [name=cnpj]", cnpjFicticio("123456780001"));
+  await marcar(page, [
+    { sel: "#company-create [name=officeId]", n: 1 },
+    { sel: "#company-create [name=name]", n: 2 },
+    { sel: "#company-create [name=cnpj]", n: 3 },
+    { sel: "[data-home-create-plan]", n: 4 },
+    { sel: "#company-create button[type=submit]", n: 5 },
+  ]);
+  await foto(page, "nova-empresa", { clip: { x: 224, y: 0, width: 1216, height: 560 } });
+  await page.locator("[data-home-create-cancel]").click();
+
+  // Visualização em lista.
+  await page.locator('[data-home-view="lista"]').click();
+  await page.waitForTimeout(300);
+  await marcar(page, [{ sel: '[data-home-view="lista"]', n: null }]);
+  await foto(page, "visao-lista");
+  await page.locator('[data-home-view="cartoes"]').click();
+
+  // Detalhe da empresa.
+  await page.locator("[data-company-card]").nth(3).click();
+  await page.locator("[data-open-draft]").first().waitFor();
+  await page.locator("[data-home-diagnostics] [data-open-diagnostic]").first().waitFor();
+  await marcar(page, [
+    { sel: "[data-home-back]", n: 1 },
+    { sel: ".home-detalhe-topo", n: 2 },
+    { sel: "[data-home-drafts]", n: 3 },
+    { sel: "[data-home-new-draft]", n: 4, lado: "dir" },
+    { sel: "[data-company-view]", n: 5 },
+    { sel: "[data-company-edit-open]", n: 6, lado: "dir" },
+    { sel: "[data-detail-manage]", n: 7 },
+    { sel: "[data-detail-diagnostics]", n: 8 },
+  ]);
+  await foto(page, "empresa-detalhe");
+
+  // Editar dados.
+  await page.locator("[data-company-edit-open]").click();
+  await marcar(page, [
+    { sel: "#company-edit [name=name]", n: 1 },
+    { sel: "#company-edit [name=cnpj]", n: 2 },
+    { sel: "[data-cnpj-note]", n: 3 },
+    { sel: "#company-edit button[type=submit]", n: 4 },
+  ]);
+  await foto(page, "editar-empresa", { clip: { x: 224, y: 0, width: 1216, height: 640 } });
+  await page.locator("[data-company-edit-cancel]").click();
+
+  // Arquivar: confirmação.
+  await page.locator("[data-home-archive]").click();
+  await page.locator("dialog[open]").waitFor();
+  await page.waitForTimeout(400);
+  await foto(page, "arquivar");
+  await cancelarDialogo();
+
+  // Empresa arquivada.
+  await page.locator("[data-home-back]").click();
+  await page.locator("[data-company-card]").nth(4).click();
+  await page.locator("[data-open-draft]").first().waitFor();
+  await marcar(page, [
+    { sel: "[data-detail-badges]", n: 1, lado: "dir" },
+    { sel: "[data-open-draft]", n: 2, lado: "dir" },
+    { sel: "[data-detail-manage]", n: 3 },
+  ]);
+  await foto(page, "empresa-arquivada");
+  await page.locator("[data-home-back]").click();
+
+  // Marca do escritório.
+  await page.locator("[data-home-brand]").click();
+  await page.locator("dialog.marca-dialog[open]").waitFor();
+  await page.waitForTimeout(500);
+  await foto(page, "marca-escritorio");
+  await page.locator(".marca-fechar").click();
+  await page.waitForTimeout(400);
+
+  // Abrir um preenchimento e o painel de salvamento.
+  await page.locator("[data-company-card]").nth(3).click();
+  await page.locator("[data-open-draft]").first().click();
+  await page.waitForFunction(() => location.hash.startsWith("#sec-") && !document.querySelector("[aria-busy=true]"), null, { timeout: 30000 });
+  await page.waitForTimeout(800);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.locator("#btn-workspace-fab").click();
+  await page.waitForTimeout(500);
+  await marcar(page, [
+    { sel: "#current-workspace [data-current-company]", n: 1 },
+    { sel: "#current-workspace [data-current-open]", n: 2 },
+    { sel: "#current-workspace [data-remote-title]", n: 3 },
+    { sel: "#current-workspace [data-remote-save]", n: 4 },
+    { sel: "#current-workspace [data-remote-new]", n: 5 },
+  ]);
+  await foto(page, "painel-salvar");
+  await page.locator("#current-workspace [data-remote-new]").click();
+  await page.locator("dialog[open] input").waitFor();
+  await page.waitForTimeout(400);
+  await foto(page, "salvar-copia");
+  await cancelarDialogo();
+  await page.locator("#current-workspace .workspace-minimize").click();
+
+  // Trocar de empresa pelo cabeçalho.
+  await page.locator("#btn-remote-workspace").click();
+  await page.locator("#remote-workspace[open]").waitFor();
+  await page.waitForTimeout(600);
+  await page.locator("#remote-workspace [data-company-trigger]").click();
+  await page.waitForTimeout(400);
+  await marcar(page, [
+    { sel: "#remote-workspace [data-remote-company-search]", n: 1 },
+    { sel: "#workspace-company-options", n: 2 },
+  ]);
+  await foto(page, "trocar-empresa");
+  await fechar();
+  // Excluir preenchimento: confirmação.
+  if (!(await page.locator("#remote-workspace[open]").count())) {
+    await page.locator("#btn-remote-workspace").click();
+    await page.locator("#remote-workspace[open]").waitFor();
+    await page.waitForTimeout(600);
+  }
+  await marcar(page, [
+    { sel: "#remote-workspace [data-remote-draft]", n: 1 },
+    { sel: "#remote-workspace [data-remote-delete]", n: 2 },
+  ]);
+  await foto(page, "escolher-preenchimento");
+  await page.locator("#remote-workspace [data-remote-delete]").click();
+  await page.waitForTimeout(500);
+  await foto(page, "excluir-preenchimento");
+  await cancelarDialogo();
+  await fechar();
+
+  // Lista de preenchimentos com o aberto agora.
+  await paraEmpresas();
+  await page.locator("[data-company-card]").nth(3).click();
+  await page.locator("[data-open-draft]").first().waitFor();
+  await marcar(page, [
+    { sel: "[data-home-drafts] li", n: 1 },
+    { sel: "[data-open-draft]", n: 2, lado: "dir" },
+    { sel: "[data-home-drafts] li", n: 3, nth: 1 },
+    { sel: "[data-home-new-draft]", n: 4, lado: "dir" },
+  ]);
+  await foto(page, "preenchimentos", { clip: { x: 224, y: 0, width: 1216, height: 560 } });
+
+  // Diagnóstico.
+  await marcar(page, [
+    { sel: "[data-home-diagnostics] li", n: 1 },
+    { sel: "[data-open-diagnostic]", n: 2, lado: "dir" },
+    { sel: "[data-diag-new-open]", n: 3, lado: "dir" },
+  ]);
+  await page.locator("[data-detail-diagnostics]").scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, 120));
+  await marcar(page, [
+    { sel: "[data-home-diagnostics] li", n: 1 },
+    { sel: "[data-open-diagnostic]", n: 2, lado: "dir" },
+    { sel: "[data-diag-new-open]", n: 3, lado: "dir" },
+  ]);
+  await foto(page, "diagnostico-cartao");
+  await page.locator("[data-diag-new-open]").click();
+  await page.locator("[data-diag-editor]:not([hidden])").waitFor();
+  await page.waitForTimeout(500);
+  await page.locator('[data-question="q01"] label', { hasText: "Adequar a jornada" }).click();
+  await page.locator('[data-question="q01"] label', { hasText: "Organizar folgas" }).click();
+  await page.fill("#diag-q02", "Loja Centro");
+  await page.locator("#diag-q02").dispatchEvent("input");
+  await page.locator('[data-question="q03"] [data-tipo="pendente"]').click();
+  await page.locator('[data-question="q03"] summary').click();
+  await page.fill("#diag-q03-note", "Confirmar a data com o sócio-gerente.");
+  await page.locator("#diag-q03-note").dispatchEvent("input");
+  await page.evaluate(() => scrollTo(0, 0));
+  await marcar(page, [
+    { sel: "[data-diag-backto]", n: 1 },
+    { sel: ".diag-topo-acoes", n: 2, lado: "dir" },
+    { sel: ".diag-etapas", n: 3 },
+    { sel: ".diag-progresso", n: 4 },
+    { sel: '[data-question="q01"] .diag-essencial', n: 5, lado: "dir" },
+    { sel: '[data-question="q01"] [data-answer-state]', n: 6, lado: "dir" },
+    { sel: '[data-question="q01"] .diag-certeza', n: 7 },
+    { sel: '[data-question="q01"] .diag-obs summary', n: 8, lado: "dir" },
+  ]);
+  await foto(page, "diagnostico-editor");
+  await page.locator(".diag-salvar").scrollIntoViewIfNeeded();
+  await marcar(page, [
+    { sel: '[data-question="q03"] .diag-certeza', n: 1 },
+    { sel: '[data-question="q03"] .diag-obs', n: 2 },
+    { sel: ".diag-salvar", n: 3 },
+  ]);
+  await foto(page, "diagnostico-pendente");
+  await page.locator("[data-diag-summary]").click();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => scrollTo(0, 0));
+  await marcar(page, [
+    { sel: "[data-diag-summary]", n: 1 },
+    { sel: ".diag-alerta", n: 2 },
+  ]);
+  await foto(page, "diagnostico-conferencia");
+  await page.locator("[data-diag-save]").click();
+  await page.waitForFunction(() => /revisão 1/.test(document.querySelector("[data-diag-status]")?.textContent || ""));
+  await page.evaluate(() => scrollTo(0, 0));
+  await marcar(page, [
+    { sel: "[data-diag-meta]", n: 1 },
+    { sel: ".diag-versoes", n: 2, lado: "dir" },
+    { sel: "[data-diag-status]", n: 3 },
+  ]);
+  await foto(page, "diagnostico-salvo", { clip: { x: 224, y: 0, width: 1216, height: 420 } });
+  await page.locator("[data-diag-backto]").click();
+  await page.waitForTimeout(600);
+
+  // Usuários.
+  await page.locator('#app-sidebar nav [data-app-view="users"]').click();
+  await page.locator(".user-row").first().waitFor();
+  await page.waitForTimeout(400);
+  await marcar(page, [
+    { sel: "[data-user-new]", n: 1, lado: "dir" },
+    { sel: "[data-users-search]", n: 2 },
+    { sel: "[data-users-refresh]", n: 3, lado: "dir" },
+    { sel: ".user-row .user-invite-badge", n: 4 },
+    { sel: ".user-row .user-toggle", n: 5, nth: 1 },
+    { sel: "[data-user-edit]", n: 6, nth: 1, lado: "dir" },
+    { sel: ".user-row", n: 7, nth: 4 },
+  ]);
+  await foto(page, "usuarios");
+  await page.setViewportSize({ width: 1440, height: 1320 });
+  await page.locator("[data-user-new]").click();
+  await page.locator("#manage-create:not([hidden])").waitFor();
+  await page.fill("#manage-create [name=name]", "Fernanda Exemplo");
+  await page.fill("#manage-create [name=email]", "fernanda@escritorio-exemplo.com.br");
+  const empresasNovo = page.locator("[data-create-companies] input");
+  await empresasNovo.nth(1).check();
+  await empresasNovo.nth(3).check();
+  await page.waitForTimeout(300);
+  await marcar(page, [
+    { sel: "#manage-create [name=name]", n: 1 },
+    { sel: "#manage-create [name=email]", n: 2 },
+    { sel: "[data-invite-help]", n: 3 },
+    { sel: "#manage-create [name=role]", n: 4 },
+    { sel: "[data-create-role-help]", n: 5 },
+    { sel: "[data-create-companies-box]", n: 6 },
+    { sel: "#manage-create button[type=submit]", n: 7 },
+  ]);
+  await foto(page, "usuario-novo");
+  await page.locator("#manage-create [data-user-cancel]").click();
+  await page.waitForTimeout(300);
+  await page.locator("[data-user-edit]").nth(1).click();
+  await page.locator("#manage-edit:not([hidden])").waitFor();
+  await page.waitForTimeout(400);
+  await marcar(page, [
+    { sel: "#manage-edit [name=name]", n: 1 },
+    { sel: "#manage-edit [name=email]", n: 2 },
+    { sel: "#manage-edit [name=role]", n: 3 },
+    { sel: "#manage-edit [name=active]", n: 4, pad: 8 },
+    { sel: "#manage-edit fieldset", n: 5 },
+    { sel: "#manage-edit button[type=submit]", n: 6 },
+  ]);
+  await foto(page, "usuario-editar");
+  await page.evaluate(() => document.querySelector("[data-access-box]").scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(300);
+  await marcar(page, [{ sel: "[data-access-box]", n: null }]);
+  await foto(page, "usuario-acesso");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator("#manage-edit [data-user-cancel]").last().click();
+  await page.waitForTimeout(300);
+  await page.locator(".user-row .user-toggle input").nth(1).click();
+  await page.locator("dialog[open]", { hasText: "Inativar" }).waitFor();
+  await page.waitForTimeout(400);
+  await foto(page, "usuario-inativar");
+  await cancelarDialogo();
+  await ctx.close();
 }

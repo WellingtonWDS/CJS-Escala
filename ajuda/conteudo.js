@@ -22,11 +22,11 @@ export const MODULOS = [
     titulo: "Empresas e usuários",
     descricao: "Organização do escritório: empresas atendidas, preenchimentos e permissões.",
     assuntos: [
-      ["cadastrar", "Cadastrar e abrir uma empresa", "Criar a empresa, abrir o contexto de trabalho e trocar de empresa."],
-      ["preenchimentos", "Preenchimentos e versões", "Salvar, abrir e organizar os preenchimentos de cada empresa."],
+      ["cadastrar", "Cadastrar e abrir uma empresa", "Criar a empresa, abrir o contexto de trabalho e trocar de empresa.", true],
+      ["preenchimentos", "Preenchimentos e versões", "Salvar, abrir e organizar os preenchimentos de cada empresa.", true],
       ["preenchimento-cliente", "Preenchimento pelo cliente", "Enviar o preenchimento para o cliente completar e acompanhar a devolução."],
-      ["diagnostico-empresa", "Diagnóstico da empresa", "Leitura geral da situação da empresa antes da conversão."],
-      ["usuarios", "Usuários e permissões", "Gestor e operador, convidar, desativar e redefinir acessos."],
+      ["diagnostico-empresa", "Diagnóstico da empresa", "Leitura geral da situação da empresa antes da conversão.", true],
+      ["usuarios", "Usuários e permissões", "Gerente e operador, convidar, desativar e redefinir acessos.", true],
     ],
   },
   {
