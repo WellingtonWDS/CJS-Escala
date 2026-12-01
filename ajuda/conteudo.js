@@ -1,19 +1,20 @@
 // Plano da Central de Soluções: módulos e assuntos. Cada assunto já tem
 // endereço próprio (#/modulo/assunto); o conteúdo detalhado, com prints e
 // passo a passo, será escrito aos poucos. Enquanto `pronto` não for true, a
-// página mostra "Em construção" com o resumo do que será abordado.
+// página mostra "Em construção" com o resumo do que será abordado. Os assuntos
+// prontos têm o texto em ajuda/paginas/<modulo>.js (objeto PAGINAS por assunto).
 export const MODULOS = [
   {
     id: "primeiros-passos",
     titulo: "Primeiros passos",
     descricao: "Acesso, navegação e os conceitos básicos do Reescala.",
     assuntos: [
-      ["o-que-e", "O que é o Reescala", "Para que serve, quem usa e o fluxo geral: da escala 6×1 atual à proposta 5×2."],
-      ["acesso", "Acesso, login e senha", "Entrar no sistema, recuperar a senha, confirmar o e-mail e editar os dados da conta."],
-      ["termos", "Termos de Uso e privacidade", "O aceite no primeiro acesso, novas versões e onde consultar os termos."],
-      ["navegacao", "Menu lateral, etapas e tema", "Recolher o menu, navegar entre as etapas, tema claro/escuro e atalhos."],
-      ["tutorial", "Tutorial guiado", "Como abrir, avançar, mover o cartão e encerrar o tutorial."],
-      ["dados-salvos", "Onde os dados ficam salvos", "Navegador × servidor, rascunho automático e o que acontece ao atualizar a página (F5)."],
+      ["o-que-e", "O que é o Reescala", "Para que serve, quem usa e o fluxo geral: da escala 6×1 atual à proposta 5×2.", true],
+      ["acesso", "Acesso, login e senha", "Entrar no sistema, recuperar a senha, confirmar o e-mail e editar os dados da conta.", true],
+      ["termos", "Termos de Uso e privacidade", "O aceite no primeiro acesso, novas versões e onde consultar os termos.", true],
+      ["navegacao", "Menu lateral, etapas e tema", "Recolher o menu, navegar entre as etapas, tema claro/escuro e atalhos.", true],
+      ["tutorial", "Tutorial guiado", "Como abrir, avançar, mover o cartão e encerrar o tutorial.", true],
+      ["dados-salvos", "Onde os dados ficam salvos", "Navegador × servidor, rascunho automático e o que acontece ao atualizar a página (F5).", true],
     ],
   },
   {

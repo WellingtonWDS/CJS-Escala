@@ -7,6 +7,7 @@ Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a esc
 ## Central de Soluções e tutorial atualizado — 01/12/2026
 
 - **Central de Soluções (`/ajuda`)**: página pública de documentação, aberta pelo ícone **?** no menu lateral (nova aba). Índice lateral por módulo, busca sem acento, trilha, anterior/próximo e endereço próprio para cada assunto (`/ajuda#/modulo/assunto`). São 13 módulos e 67 assuntos planejados em `ajuda/conteudo.js`; todos já existem com o aviso **Em construção** até receberem o passo a passo com prints (marque o 4º item do assunto como `true` quando o conteúdo estiver pronto).
+- **Módulo Primeiros passos completo** (6 assuntos): o que é o Reescala, acesso/login/senha, termos de uso, menu lateral/etapas/tema, tutorial guiado e onde os dados ficam salvos, com 22 prints anotados (destaques numerados). Os textos ficam em `ajuda/paginas/primeiros-passos.js` e os prints em `ajuda/img/primeiros-passos/`. Para refazer os prints depois de mudar a interface: `npm run capturas:ajuda` (servidor simulado no navegador, dados 100% fictícios).
 - **Tutorial guiado com 12 etapas**: inclui as condições de ACT/CCT e o acordo individual, as atividades fora do horário por colaborador, as janelas de almoço, os dias de rotação absolutos com a exceção do domingo legal, as opções da proposta (folga consecutiva, completar a carga, prioridade) e uma etapa final com resultado, busca de ajustes, simulação de contratação e documentos. No padrão fixo são 11 etapas (sem Feriados).
 
 ## Termos de Uso e Privacidade (LGPD) — 01/12/2026

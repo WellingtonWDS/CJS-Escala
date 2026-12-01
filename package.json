@@ -11,7 +11,8 @@
     "test:auth:browser": "npm run build && node tests/browser-auth.cjs",
     "test:persistence": "node scripts/test-persistence.mjs",
     "start": "node scripts/start.js",
-    "test:identity:browser": "npm run build && node scripts/test-persistence.mjs --browser"
+    "test:identity:browser": "npm run build && node scripts/test-persistence.mjs --browser",
+    "capturas:ajuda": "npm run build && node scripts/capturas-ajuda.mjs"
   },
   "engines": {
     "node": ">=22"

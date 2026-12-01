@@ -146,6 +146,7 @@ option, optgroup { color:var(--dark-text); background:var(--dark-input); }
 .app-sidebar button:hover:not(:disabled) { background:var(--dark-raised) !important; color:var(--dark-text) !important; }
 .app-sidebar button[aria-current="page"] { background:var(--dark-positive-bg) !important; color:var(--dark-accent) !important; border-color:#52b994 !important; }
 .app-sidebar .theme-toggle { border-color:var(--dark-control) !important; }
+.app-sidebar .sidebar-ajuda { border-color:var(--dark-control); color:var(--dark-text); }
 .etapas-nav, .etapas-nav.is-sticky { background:var(--dark-canvas); }
 .etapas-linha { background:var(--dark-surface); border-color:var(--dark-line); box-shadow:0 6px 20px #00000020; }
 .etapas-linha a { color:var(--dark-muted); background:transparent; }
