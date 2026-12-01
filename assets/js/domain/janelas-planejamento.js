@@ -1,4 +1,4 @@
-import { limiteDiarioPlanejado, referenciaDia } from "./ec141.js";
+import { limiteDiarioPlanejado, referenciaDia, intervaloMinimo } from "./ec141.js";
 import { normalizarJornada, timeToMin } from "./datas-horas.js";
 import { janelaPermitida } from "./restricoes.js";
 import { habilitadoPara } from "./funcoes.js";
@@ -54,7 +54,7 @@ export function margensForaHorario(config, colaborador = null) {
 }
 /** Menor pausa usada para caber a jornada no funcionamento: a pausa preenchida
  * pode ser reduzida até 1h (art. 71 da CLT), nunca abaixo disso. */
-export const pausaMinimaPlanejada = (intervalo) => (intervalo > 60 ? 60 : Math.max(0, intervalo || 0));
+export const pausaMinimaPlanejada = (intervalo, minimo = 60) => (intervalo > minimo ? minimo : Math.max(0, intervalo || 0));
 
 /** O quadro atual é referência; o funcionamento da empresa é limite rígido.
  * Para completar a carga diária autorizada, a pausa pode ser reduzida até 1h
@@ -89,7 +89,7 @@ export function janelaPlanejada(config, colaborador, dia, fonte, explorar = fals
       // Completar a carga no almoço: mantém entrada e saída atuais e reduz o intervalo
       // (mínimo de 1h); só estende a saída se nem assim couber.
       const semanalA = Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas);
-      const precisa = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), semanalA / 5) * 60) + pausaMinimaPlanejada(j.intervalo);
+      const precisa = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), semanalA / 5) * 60) + pausaMinimaPlanejada(j.intervalo, intervaloMinimo(config, dia.data));
       fim = Math.max(fim, inicio + precisa);
     } else
       fim = Math.max(fim, inicio + Math.round(limiteDiarioPlanejado(config, dia.data, colaborador) * 60) + j.intervalo);
@@ -97,7 +97,7 @@ export function janelaPlanejada(config, colaborador, dia, fonte, explorar = fals
     if (funcionamento) {
       // Jornada diária realmente necessária: carga da semana em cinco dias, até o limite diário.
       const semanal = Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas);
-      const necessario = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), semanal / 5) * 60) + pausaMinimaPlanejada(j.intervalo);
+      const necessario = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), semanal / 5) * 60) + pausaMinimaPlanejada(j.intervalo, intervaloMinimo(config, dia.data));
       inicio = Math.max(inicio, funcionamento.entrada);
       fim = Math.min(fim, funcionamento.saida);
       // Saída no fechamento: antecipa a entrada dentro do funcionamento (exceto ao

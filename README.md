@@ -4,6 +4,13 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## ACT/CCT: domingo igual para homens e mulheres e intervalo reduzido; seleção em massa — 01/12/2026
+
+- **Condições do ACT/CCT (aba Tipo de escala):**
+  - **Repouso no domingo com a mesma regra para homens e mulheres** + **Domingo de repouso ao menos a cada (semanas)** (2 a 5; ex.: 4 = um por mês). Com o instrumento vigente, substitui o revezamento quinzenal das empregadas (art. 386) e o preferencial de 4 semanas; no **comércio**, o limite legal de 3 semanas (Lei 10.101/2000) continua prevalecendo.
+  - **Intervalo intrajornada reduzido (art. 611-A, III, da CLT)** + **Intervalo mínimo previsto na convenção (min)** (30 a 59). Com o instrumento vigente, jornadas acima de 6h aceitam o intervalo da convenção (pendência `INTRAJORNADA_REDUZIDO` para conferir a cláusula); a proposta e a busca podem reduzir o almoço até esse mínimo. Função `intervaloMinimo` em `domain/ec141.js`.
+- **Selecionar todos / Remover seleção** (`ui/selecao-em-massa.js`): dias operacionais, dias permitidos para folga, dias de uma faixa de cobertura, feriados trabalhados, funções habilitadas do colaborador, dias no diálogo de replicar horário, dias e opções múltiplas do diagnóstico e cláusulas do termo aditivo. Cada item passa pelo mesmo tratamento do clique individual (regras e salvamento iguais).
+
 ## Domingos de repouso diluídos em cada função — 01/12/2026
 
 - **Problema:** o rodízio dominical legal (comércio a cada 3 semanas, empregadas a cada 2, demais a cada 4) usava a posição do colaborador na lista geral. Conforme a ordem do cadastro, as pessoas de uma mesma função caíam no mesmo domingo (ex.: 6 motoboys: um domingo com 1 trabalhando, outro com 6).

@@ -15,7 +15,7 @@ import { calcularPausaEfetiva } from "./cobertura.js";
 import { createFeriados } from "./feriados.js";
 import { contextoModelo, periodoModelo } from "./modelo-escala.js";
 import { configDoPerfil } from "./perfil-dominio.js";
-import { limiteDiario } from "./ec141.js";
+import { limiteDiario, intervaloMinimo } from "./ec141.js";
 import { iniciosIntervalo, janelasAlmoco } from "./politica-intervalo.js";
 import { pausaMinimaPlanejada, funcionamentoDoDia } from "./janelas-planejamento.js";
 import { trabalhoDentroDoFuncionamento } from "./funcionamento-empresa.js";
@@ -309,7 +309,7 @@ export function otimizarCobertura(config, escala, ctx) {
     const pausaOriginal = modeloDia.intervaloReduzido?.de ?? modeloDia.intervaloMin ?? 0;
     const funcoes = [...new Set([funcaoDoDia(p.c, modeloDia), ...funcoesDemanda].filter((f) => habilitadoPara(p.c, f)))];
     for (const j of ctx.janelas(config, p.c, base)) {
-      const pMin = pausaMinimaPlanejada(pausaOriginal);
+      const pMin = pausaMinimaPlanejada(pausaOriginal, intervaloMinimo(config, base.data));
       const starts = new Set();
       for (let s = j.inicio; s + trabalhoMin + pMin <= j.fim; s += 15) starts.add(s);
       if (modeloDia.entradaMin >= j.inicio) starts.add(modeloDia.entradaMin);

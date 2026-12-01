@@ -1015,3 +1015,8 @@ html[data-theme="dark"] .atividades-fora-campo input { background: #101b29; colo
 html[data-theme="dark"] .ajustes-resultado { background: #162130; border-color: #3b4e66; }
 html[data-theme="dark"] .ajustes-resultado > summary { color: #e8eef7; }
 html[data-theme="dark"] .ajustes-resultado-corpo { border-color: #3b4e66; }
+/* Seleção em massa (Selecionar todos / Remover seleção). */
+.sel-massa { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.sel-massa button { padding: 3px 10px !important; min-height: 28px; border: 1px solid #cbd5e1 !important; border-radius: 999px !important; background: #fff !important; color: #1e3a5f !important; font-size: 12px !important; font-weight: 600; cursor: pointer; width: auto !important; margin: 0 !important; box-shadow: none !important; }
+.sel-massa button:hover { border-color: #167455 !important; color: #167455 !important; }
+html[data-theme="dark"] .sel-massa button { background: #101b29 !important; color: #d3deea !important; border-color: #3b4e66 !important; }

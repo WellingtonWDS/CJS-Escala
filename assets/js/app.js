@@ -1,3 +1,4 @@
+import { instalarSelecaoEmMassa } from "./ui/selecao-em-massa.js";
 import { createEtapasUI } from "./ui/etapas.js";
 import { createCoberturaUI } from "./ui/cobertura.js";
 import { createDefaultState } from "./state/store.js";
@@ -144,6 +145,7 @@ export function createApplication({ env, now = () => new Date() }) {
     ])
       ui.bindEvents();
     bindExportEvents(state, env);
+    instalarSelecaoEmMassa(document);
     document.getElementById("btn-limpar-dados").onclick = async () => {
       if ((await env.beforeClearState?.()) === false) return;
       if (

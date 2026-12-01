@@ -1,5 +1,5 @@
 import { planejamento5x2, pausaMinimaPlanejada } from "./janelas-planejamento.js";
-import { limiteDiarioPlanejado, referenciaDia } from "./ec141.js";
+import { limiteDiarioPlanejado, referenciaDia, intervaloMinimo } from "./ec141.js";
 import { normalizarJornada } from "./datas-horas.js";
 
 /** O horário por dia limita a capacidade individual. O turno único, inclusive
@@ -30,9 +30,9 @@ export function distribuirCargaPrevista(colaborador, dias, config) {
     const j = normalizarJornada(d.jornadaAplicada || (config.horarioPorDia ? config.jornadaPorDia[d.weekday] || config.jornada : config.jornada));
     // Capacidade por data: não invalidar o ACT de todo o mês porque vence no meio dele.
     const pausa = j?.intervalo || 0;
-    const tetoPausa = pausa < 15 ? 4 : pausa < 60 ? 6 : Infinity;
+    const tetoPausa = pausa < 15 ? 4 : pausa < intervaloMinimo(config, d.data) ? 6 : Infinity;
     // A pausa pode ser reduzida até 1h para caber no funcionamento.
-    const janela = j ? (j.saida - j.entrada - pausaMinimaPlanejada(j.intervalo)) / 60 : 0;
+    const janela = j ? (j.saida - j.entrada - pausaMinimaPlanejada(j.intervalo, intervaloMinimo(config, d.data))) / 60 : 0;
     return Math.min(janela, limiteDiarioPlanejado(config, d.data, colaborador), tetoPausa);
   });
   const capacidades = limites.map((l) => Math.max(0, Math.floor(l * 60 + 1e-7)));

@@ -1,6 +1,7 @@
 /* Regras de descanso da Portaria MTE nº 2.041/2026 e do Decreto nº 13.173/2026.
  * Centralizadas para que validação, geração e busca de ajustes usem o mesmo critério. */
 import { dateFromKey, isoDate } from "./datas-horas.js";
+import { instrumentoValido } from "./ec141.js";
 
 export const PORTARIA = "Portaria MTE nº 2.041/2026";
 export const DECRETO = "Decreto nº 13.173/2026";
@@ -52,12 +53,27 @@ export function conferirDescansos(config, seq) {
 /** Regras de coincidência do repouso com o domingo aplicáveis ao colaborador. */
 export function regrasDomingo(config, colab = {}) {
   const regras = [];
+  // ACT/CCT vigente com a mesma regra dominical para homens e mulheres (ex.: um domingo
+  // por mês): substitui o revezamento quinzenal das empregadas e o preferencial de 4
+  // semanas. A regra do comércio (Lei 10.101/2000) continua valendo: a lei prevalece.
+  const referencia = config?.modeloEscala === "fixa" ? config.dataReferenciaFixa
+    : Number.isInteger(config?.ano) && Number.isInteger(config?.mes) ? isoDate(config.ano, config.mes, 15) : null;
+  const coletivo = referencia && config?.instrumentoColetivo && instrumentoValido(config, referencia, "domingoIgual");
+  const semanasColetivo = Math.min(5, Math.max(2, Math.round(Number(config?.instrumentoColetivo?.domingoSemanas) || 4)));
   if (config?.atividadeComercio)
     regras.push({
       tipo: "DOMINGO_COMERCIO", semanas: 3, severidade: "erro",
       fundamento: `Lei nº 10.101/2000, art. 6º, parágrafo único, e ${PORTARIA}, art. 5º, § 4º`,
       texto: "no comércio, o repouso deve coincidir com o domingo ao menos uma vez a cada 3 semanas",
     });
+  if (coletivo) {
+    regras.push({
+      tipo: "DOMINGO_COLETIVO", semanas: semanasColetivo, severidade: "alerta",
+      fundamento: "ACT/CCT informado (mesma regra para homens e mulheres)",
+      texto: `pelo ACT/CCT, o repouso deve coincidir com o domingo ao menos uma vez a cada ${semanasColetivo} semanas, igual para homens e mulheres`,
+    });
+    return regras;
+  }
   if (colab.sexo === "feminino")
     regras.push({
       tipo: "DOMINGO_MULHER", semanas: 2, severidade: "alerta",
@@ -108,7 +124,7 @@ function deslocamentosDomingo(config) {
   const pessoas = config.colaboradores || [];
   const chave = pessoas;
   const guardado = cacheDeslocamentos.get(chave);
-  const assinatura = JSON.stringify([config.atividadeComercio, pessoas.map((c) => [c.id, c.cargo, c.sexo])]);
+  const assinatura = JSON.stringify(pessoas.map((c) => [c.id, c.cargo, periodoDomingo(config, c)]));
   if (guardado?.assinatura === assinatura) return guardado.mapa;
   const mapa = new Map(), porFuncao = new Map();
   for (const c of pessoas) {

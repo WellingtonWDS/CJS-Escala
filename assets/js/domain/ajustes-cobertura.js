@@ -18,7 +18,7 @@ import {
   validarRestricoes,
 } from "./restricoes.js";
 import { apurarSemana } from "./resumo-semanal.js";
-import { VERSAO_REGRAS, limiteDiario } from "./ec141.js";
+import { VERSAO_REGRAS, limiteDiario, intervaloMinimo } from "./ec141.js";
 import {
   timeToMin,
   minToTime,
@@ -136,8 +136,9 @@ function horario(config, c, base, modelo, inicio, funcao, conferirJanela=true, p
   const trabalho = Math.round(modelo.horas * 60);
   if (conferirJanela && inicio >= 0 && inicio < 1440) {
     // Funcionamento rígido: se não couber, a pausa pode ser reduzida até 1h.
-    const janela = janelas(config, c, base).find((j) => inicio >= j.inicio && inicio + trabalho + pausaMinimaPlanejada(pausa) <= j.fim);
-    if (janela) pausa = Math.min(pausa, Math.max(pausaMinimaPlanejada(pausa), janela.fim - inicio - trabalho));
+    const minimo = intervaloMinimo(config, base.data);
+    const janela = janelas(config, c, base).find((j) => inicio >= j.inicio && inicio + trabalho + pausaMinimaPlanejada(pausa, minimo) <= j.fim);
+    if (janela) pausa = Math.min(pausa, Math.max(pausaMinimaPlanejada(pausa, minimo), janela.fim - inicio - trabalho));
   }
   const duracao = trabalho + pausa;
   if (

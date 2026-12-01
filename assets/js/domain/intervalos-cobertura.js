@@ -5,6 +5,7 @@ import { violacoesDia } from "./restricoes.js";
 
 export { faixaInicioIntervalo } from "./politica-intervalo.js";
 import { iniciosIntervalo } from "./politica-intervalo.js";
+import { intervaloMinimo } from "./ec141.js";
 
 export function* alternativasIntervalo(c, d, config) {
   if (
@@ -16,7 +17,7 @@ export function* alternativasIntervalo(c, d, config) {
     !Number.isFinite(d.intervaloMin) ||
     d.intervaloMin <= 0 ||
     d.intervaloMin > 120 ||
-    (d.horas > 6 && d.intervaloMin < 60) ||
+    (d.horas > 6 && d.intervaloMin < (config ? intervaloMinimo(config, d.data) : 60)) ||
     (d.horas > 4 && d.intervaloMin < 15) ||
     violacoesDia(c, d).length
   )

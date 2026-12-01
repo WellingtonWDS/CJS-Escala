@@ -20,6 +20,7 @@ import {
   referenciaSemana,
   instrumentoValido,
   VERSAO_REGRAS,
+  intervaloMinimo,
 } from "./ec141.js";
 import { createPlanejadorFolgas } from "./folgas-semana.js";
 import { ehPlanoQuinzenal, folgasDoPlanoQuinzenal } from "./revezamento-quinzenal.js";
@@ -490,13 +491,13 @@ export function createGerador(state, jornada, feriados, validacao) {
     let pausa = Math.max(0, intervaloMin(j) || 0);
     d.entradaMin = timeToMin(d.turno === "B" && !state.aplicarProposta5x2 ? state.entradaTurnoB : j.entrada) + (d.ajusteDescansoMin || 0);
     delete d.intervaloReduzido;
-    if (state.aplicarProposta5x2 && d.jornadaAplicada && pausa > 60 && d.horas > 0) {
+    if (state.aplicarProposta5x2 && d.jornadaAplicada && pausa > intervaloMinimo(state, d.data) && d.horas > 0) {
       // Funcionamento rígido: reduz a pausa (mínimo 1h) em vez de estender a saída.
       let limite = timeToMin(d.jornadaAplicada.saida);
       if (limite <= d.entradaMin) limite += 1440;
       const cabe = limite - d.entradaMin - Math.round(d.horas * 60);
       if (cabe < pausa) {
-        const reduzida = Math.max(pausaMinimaPlanejada(pausa), cabe);
+        const reduzida = Math.max(pausaMinimaPlanejada(pausa, intervaloMinimo(state, d.data)), cabe);
         if (reduzida < pausa) { d.intervaloReduzido = { de: pausa, para: reduzida }; pausa = reduzida; }
       }
     }

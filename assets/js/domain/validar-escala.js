@@ -14,6 +14,7 @@ import {
   limiteDiario,
   distribuicaoTransitoria42,
   unirDias,
+  intervaloMinimo,
 } from "./ec141.js";
 import {
   validarEnquadramento,
@@ -184,15 +185,21 @@ export function createValidacao(state, jornada, feriados) {
       if (Number.isFinite(d.intervaloInicioMin) && Number.isFinite(d.intervaloFimMin) &&
           (d.intervaloInicioMin - d.entradaMin > 360 || d.saidaMin - d.intervaloFimMin > 360))
         out.push(issue("TRABALHO_CONTINUO", "alerta", `${d.data}: há mais de 6h contínuas antes ou depois do intervalo. Reveja o posicionamento da pausa e as condições do regime/categoria; a conferência preventiva não substitui a análise do instrumento aplicável.`, d.data));
-      if (h > 6 && int < 60) {
+      const minimo = intervaloMinimo(state, d.data);
+      if (h > 6 && int < minimo) {
         out.push(
           issue(
             "INTRAJORNADA",
             "erro",
-            `${d.data}: jornada superior a 6h com intervalo configurado de ${fmtHoras(int / 60)}. A regra geral do art. 71 da CLT exige mínimo de 1h, ressalvadas hipóteses legais/coletivas específicas.`,
+            minimo < 60
+              ? `${d.data}: jornada superior a 6h com intervalo de ${fmtHoras(int / 60)}, abaixo do mínimo de ${minimo} min previsto no ACT/CCT informado.`
+              : `${d.data}: jornada superior a 6h com intervalo configurado de ${fmtHoras(int / 60)}. A regra geral do art. 71 da CLT exige mínimo de 1h, ressalvadas hipóteses legais/coletivas específicas.`,
             d.data,
           ),
         );
+      } else if (h > 6 && int < 60) {
+        out.push(issue("INTRAJORNADA_REDUZIDO", "pendencia",
+          `${d.data}: intervalo de ${fmtHoras(int / 60)} pela redução prevista no ACT/CCT (art. 611-A, III, da CLT; mínimo de 30 min). Confira a cláusula.`, d.data));
       } else if (h > 4 && h <= 6 && int < 15) {
         out.push(
           issue(

@@ -160,6 +160,12 @@ export function acordoIndividualValido(state) {
   return state.instrumentoCompensacao === "acordo_individual" && a.compensacao === true &&
     Number.isFinite(limite) && limite >= LIMITE_ACORDO_INDIVIDUAL.minimo && limite <= LIMITE_ACORDO_INDIVIDUAL.maximo;
 }
+/** Intervalo intrajornada mínimo para jornadas acima de 6h: 1h (art. 71 da CLT) ou o
+ * mínimo do ACT/CCT vigente que reduz o intervalo (art. 611-A, III: ao menos 30 min). */
+export function intervaloMinimo(state, data) {
+  const m = Number(state.instrumentoColetivo?.intervaloReduzidoMin);
+  return instrumentoValido(state, data, "intervaloReduzido") && m >= 30 && m < 60 ? Math.round(m) : 60;
+}
 /** Compensação de horas entre os dias autorizada (ACT/CCT ou acordo individual). */
 export function compensacaoDiariaAutorizada(state, data) {
   return instrumentoValido(state, data, "compensacaoDiaria") || acordoIndividualValido(state);

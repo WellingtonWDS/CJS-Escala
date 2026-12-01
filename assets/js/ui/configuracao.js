@@ -135,18 +135,31 @@ export function createConfiguracaoUI({
       "act-apuracao-inicio": "apuracaoInicio",
       "act-apuracao-fim": "apuracaoFim",
       "act-pico": "limiteSemanalCompensado",
+      "act-domingo-igual": "domingoIgual",
+      "act-domingo-semanas": "domingoSemanas",
+      "act-intervalo-reduzido": "intervaloReduzido",
+      "act-intervalo-min": "intervaloReduzidoMin",
     };
     for (const [id, campo] of Object.entries(campos)) {
       const input = document.getElementById(id);
+      if (!input) continue;
+      // Preenchimentos antigos: valores padrão das condições novas.
+      if (state.instrumentoColetivo[campo] === undefined)
+        state.instrumentoColetivo[campo] = { domingoSemanas: 4, intervaloReduzidoMin: 30, domingoIgual: false, intervaloReduzido: false }[campo];
       input.value = state.instrumentoColetivo[campo];
       input.checked = state.instrumentoColetivo[campo] === true;
       input.onchange = (e) => {
         state.instrumentoColetivo[campo] =
           e.target.type === "checkbox"
             ? e.target.checked
-            : ["limiteDiario", "limiteSemanalCompensado"].includes(campo)
+            : campo === "domingoSemanas"
+              ? Math.min(5, Math.max(2, Math.round(Number(e.target.value) || 4)))
+              : campo === "intervaloReduzidoMin"
+              ? Math.min(59, Math.max(30, Math.round(Number(e.target.value) || 30)))
+              : ["limiteDiario", "limiteSemanalCompensado"].includes(campo)
               ? Number(e.target.value)
               : e.target.value;
+        if (["domingoSemanas", "intervaloReduzidoMin"].includes(campo)) e.target.value = String(state.instrumentoColetivo[campo]);
         onInstrumentoChange();
         invalidarEscala();
         saveState();

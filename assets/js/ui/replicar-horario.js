@@ -1,6 +1,7 @@
 /* Depois de editar o horário de um dia na grade: pergunta se o mesmo horário deve ser
  * replicado para outros dias da semana (só dias de trabalho; folgas não mudam). */
 import { closeDialog } from "./motion.js";
+import { botoesSelecao } from "./selecao-em-massa.js";
 import { aplicarHorarioManual } from "../domain/horario-manual.js";
 import { encaixarNoFuncionamento } from "../domain/troca-dias.js";
 import { dateFromKey, getMonday, formatDateBR } from "../domain/datas-horas.js";
@@ -112,7 +113,7 @@ export function perguntarReplicacao(env, state, colaboradorId, diaEditado, antes
         ${radio("mes", fixa ? "Só os dias da semana marcados abaixo" : "Dias da semana marcados abaixo, em todas as semanas do mês")}
         ${fixa ? "" : radio("semana", "Dias da semana marcados abaixo, só nesta semana")}
       </fieldset>
-      <fieldset class="replicar-dias" data-replicar-dias><legend>Dias da semana</legend>${disponiveis.map((w) => `<label><input type="checkbox" data-replicar-dia="${w}"${mesmoHorario.has(w) ? " checked" : ""}> ${NOMES[w]}</label>`).join("")}</fieldset>
+      <fieldset class="replicar-dias" data-replicar-dias><legend>Dias da semana</legend>${disponiveis.length > 1 ? botoesSelecao("[data-replicar-horario] [data-replicar-dia]", "dias da semana") : ""}${disponiveis.map((w) => `<label><input type="checkbox" data-replicar-dia="${w}"${mesmoHorario.has(w) ? " checked" : ""}> ${NOMES[w]}</label>`).join("")}</fieldset>
       ${reduzidos.length ? `<fieldset class="replicar-escopo"><legend>Dias com funcionamento reduzido</legend><label><input type="checkbox" data-replicar-ajustar checked> Encaixar o horário no funcionamento desses dias, com a pausa pela duração</label><p class="replicar-nota" data-replicar-reduzidos>${reduzidos.map((x) => x.replace(/[<>&]/g, "")).join("<br>")}</p></fieldset>` : ""}
       <p class="replicar-nota">Já marcados: dias que tinham o mesmo horário (ou a versão reduzida dele) antes da alteração.</p>
       <div class="app-dialog-actions"><button type="button" data-replicar-nao>Não replicar</button><button type="submit" data-dialog-accept data-replicar-sim>Replicar</button></div></form>`;

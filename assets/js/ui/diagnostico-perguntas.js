@@ -1,3 +1,4 @@
+import { botoesSelecao } from "./selecao-em-massa.js";
 import { escapeHtml as h } from "../shared/formatacao.js";
 import { DIAS_SEMANA } from "../config/regras-jornada.js";
 import { CERTEZAS, respondida } from "../diagnostico/questionario.js";
@@ -6,7 +7,7 @@ const checked = (v) => (v ? " checked" : "");
 const input = (id, value, type = "text", extra = "") =>
   `<input id="${id}" type="${type}" value="${h(value ?? "")}" ${extra}>`;
 function dias(qid, row, value) {
-  return `<fieldset class="diag-dias"><legend>Dias da semana</legend>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" data-row="${row}" data-key="diasSemana" value="${d}"${checked(value?.includes(d))}>${DIAS_SEMANA[d]}</label>`).join("")}</fieldset>`;
+  return `<fieldset class="diag-dias" data-dias-grupo="${h(qid)}-${row}"><legend>Dias da semana</legend>${botoesSelecao(`[data-dias-grupo="${h(qid)}-${row}"] input[data-key="diasSemana"]`, "dias da semana")}${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" data-row="${row}" data-key="diasSemana" value="${d}"${checked(value?.includes(d))}>${DIAS_SEMANA[d]}</label>`).join("")}</fieldset>`;
 }
 export function renderPergunta(q, a = {}) {
   const v = a.value,
@@ -25,7 +26,7 @@ export function renderPergunta(q, a = {}) {
     // Poucas opções: escolha direta em botões, sem abrir lista.
     field = `<div class="diag-pilulas" role="radiogroup" aria-labelledby="${id}-titulo">${q.opcoes.map((o, i) => `<label class="diag-pilula"><input id="${id}-${i}" type="radio" name="${id}" data-value value="${h(o)}"${checked(o === v)}><span>${h(o)}</span></label>`).join("")}</div>`;
   else if (q.tipo === "multi")
-    field = `<div class="diag-pilulas diag-multi" role="group" aria-labelledby="${id}-titulo">${q.opcoes.map((o, i) => `<label class="diag-pilula"><input id="${id}-${i}" type="checkbox" data-choice value="${h(o)}"${checked(v?.includes(o))}><span>${h(o)}</span></label>`).join("")}</div>`;
+    field = `${q.opcoes.length > 2 ? botoesSelecao(`[aria-labelledby="${id}-titulo"].diag-multi input[data-choice]`, "opções") : ""}<div class="diag-pilulas diag-multi" role="group" aria-labelledby="${id}-titulo">${q.opcoes.map((o, i) => `<label class="diag-pilula"><input id="${id}-${i}" type="checkbox" data-choice value="${h(o)}"${checked(v?.includes(o))}><span>${h(o)}</span></label>`).join("")}</div>`;
   else if (q.tipo === "ordem")
     field = `<p class="diag-ajuda">Use as setas para ordenar. A legislação e as condições obrigatórias sempre têm precedência.</p><ol class="diag-ordem">${(v?.length ? v : q.opcoes).map((o, i) => `<li><span>${i + 1}. ${h(o)}</span><button type="button" data-order="${i}" data-direction="-1" aria-label="Subir ${h(o)}"${i === 0 ? " disabled" : ""}>↑</button><button type="button" data-order="${i}" data-direction="1" aria-label="Descer ${h(o)}"${i === q.opcoes.length - 1 ? " disabled" : ""}>↓</button></li>`).join("")}</ol>${!v?.length ? '<button type="button" data-confirm-order>Confirmar esta ordem</button>' : ""}`;
   else if (q.tipo === "instrumento")
@@ -43,7 +44,7 @@ export function renderPergunta(q, a = {}) {
         "",
       )}</div><p class="diag-ajuda">Se ainda não souber, marque como pendente e indique nas observações o que o escritório precisa conferir.</p>`;
   else if (q.tipo === "horarios")
-    field = `<p class="diag-ajuda">Marque apenas os dias de funcionamento. Saída anterior à entrada indica término no dia seguinte; horários iguais indicam funcionamento de 24h.</p><div class="diag-horarios">${[
+    field = `<p class="diag-ajuda">Marque apenas os dias de funcionamento. Saída anterior à entrada indica término no dia seguinte; horários iguais indicam funcionamento de 24h.</p>${botoesSelecao(`input[id^="${id}-"][data-open-day]`, "dias de funcionamento")}<div class="diag-horarios">${[
       1, 2, 3, 4, 5, 6, 0,
     ]
       .map((d) => {

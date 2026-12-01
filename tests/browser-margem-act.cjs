@@ -59,8 +59,32 @@ module.exports = async ({ browser, baseURL }) => {
     await page.locator("#instrumento-compensacao").selectOption("nenhuma");
     assert.equal(await page.locator("#acordo-individual").isVisible(), false);
     await page.locator("#instrumento-detalhes > summary").click();
+    // Condições do ACT/CCT: domingo igual para homens e mulheres e intervalo reduzido.
+    await page.locator("#act-domingo-igual").check();
+    await page.locator("#act-domingo-semanas").fill("9");
+    await page.locator("#act-domingo-semanas").dispatchEvent("change");
+    assert.equal(await page.locator("#act-domingo-semanas").inputValue(), "5");
+    await page.locator("#act-intervalo-reduzido").check();
+    await page.locator("#act-intervalo-min").fill("10");
+    await page.locator("#act-intervalo-min").dispatchEvent("change");
+    assert.equal(await page.locator("#act-intervalo-min").inputValue(), "30");
+    const actSalvo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")).instrumentoColetivo);
+    assert.equal(actSalvo.domingoIgual, true);
+    assert.equal(actSalvo.domingoSemanas, 5);
+    assert.equal(actSalvo.intervaloReduzido, true);
+    assert.equal(actSalvo.intervaloReduzidoMin, 30);
     const guia = page.locator("[data-act-guia]");
     assert.match(await guia.innerText(), /Facultativo[\s\S]*Necessário[\s\S]*Mais de 8h24 por dia/);
+    // Seleção em massa: dias permitidos para folga.
+    await page.locator('[data-etapa-link="sec-folgas"]').click();
+    const grupo = page.locator('[data-sel-alvo="#folga-dias-permitidos [aria-pressed]"]');
+    await grupo.filter({ hasText: "Remover seleção" }).click();
+    let folgas = (await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")))).folgaDiasPermitidos;
+    assert(folgas.length <= 1, `remover seleção: ${folgas}`);
+    await grupo.filter({ hasText: "Selecionar todos" }).click();
+    folgas = (await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")))).folgaDiasPermitidos;
+    assert.equal(await page.locator('#folga-dias-permitidos [aria-pressed="false"]').count(), 0);
+    assert(folgas.length >= 6, `selecionar todos: ${folgas}`);
     // Preenchimento antigo com margem geral: vira a margem de cada colaborador.
     await page.evaluate(() => {
       const st = JSON.parse(localStorage.getItem("fintria-escala-dp-v2"));

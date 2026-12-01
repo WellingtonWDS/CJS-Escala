@@ -1,4 +1,5 @@
 import { minToTime, timeToMin } from "./datas-horas.js";
+import { intervaloMinimo } from "./ec141.js";
 
 /** Janelas de início do almoço cadastradas na aba Jornada (minutos do dia).
  * Uma janela pode cruzar a meia-noite (ex.: 23:00–02:00, turno noturno). */
@@ -75,7 +76,7 @@ export function inicioIntervaloMaisProximo(d, config, desejado) {
 export function ajustarIntervaloDaProposta(d, config) {
   const limite = janelasAlmoco(config).length ? 10 : 9;
   if (!["T", "FE"].includes(d.status) || d.ajusteManual || d.horas <= 6 || d.horas > limite ||
-      d.intervaloMin < 60 || d.intervaloMin > 120 || d.creditoIntervaloCCT || d.creditoNoturnoCCT) return;
+      d.intervaloMin < (config ? intervaloMinimo(config, d.data) : 60) || d.intervaloMin > 120 || d.creditoIntervaloCCT || d.creditoNoturnoCCT) return;
   if (!Number.isFinite(d.intervaloInicioMin)) return;
   const pausa = inicioIntervaloMaisProximo(d, config, d.intervaloInicioMin);
   if (pausa == null || pausa === d.intervaloInicioMin) return;

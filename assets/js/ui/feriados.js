@@ -1,3 +1,4 @@
+import { botoesSelecao } from "./selecao-em-massa.js";
 import { diasNoMes, isoDate } from "../domain/datas-horas.js";
 import { MESES, DIAS_SEMANA } from "../config/regras-jornada.js";
 import { escapeHtml } from "../shared/formatacao.js";
@@ -28,7 +29,7 @@ export function createFeriadosUI({ state, storage, env, invalidarEscala }) {
     }
     const nomeSemana = (dia) =>
       DIAS_SEMANA[new Date(state.ano, state.mes, dia).getDay()];
-    wrap.innerHTML = state.feriados
+    wrap.innerHTML = (state.feriados.length > 1 ? botoesSelecao("#" + wrap.id + " [data-feriado-trabalhado]", "feriados trabalhados") : "") + state.feriados
       .map(
         (f, idx) => `
     <div class="flex flex-wrap justify-between items-center gap-2.5 px-3 py-2.5 border border-slate-200 rounded-lg mb-2 bg-slate-50">

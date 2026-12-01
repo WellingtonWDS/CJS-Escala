@@ -228,6 +228,10 @@
             <label class="text-xs">Teto semanal autorizado na cláusula (h)<input id="act-pico" type="number" min="1" max="168" step="0.5" class="block w-full border rounded p-2 mt-1"></label>
             <label class="text-xs flex items-center gap-2"><input id="act-12x36" type="checkbox" class="w-4 h-4 accent-blue-800">Instrumento para o regime 12×36</label>
             <label class="text-xs flex items-center gap-2"><input id="act-turnos-ininterruptos" type="checkbox" class="w-4 h-4 accent-blue-800">Autoriza mais de 6h diárias em turnos ininterruptos de revezamento</label>
+            <label class="text-xs flex items-center gap-2"><input id="act-domingo-igual" type="checkbox" class="w-4 h-4 accent-blue-800">Repouso no domingo com a mesma regra para homens e mulheres</label>
+            <label class="text-xs">Domingo de repouso ao menos a cada (semanas)<input id="act-domingo-semanas" type="number" min="2" max="5" step="1" title="Ex.: 4 = um domingo por mês. No comércio, continua valendo o limite legal de 3 semanas." class="block w-full border rounded p-2 mt-1"></label>
+            <label class="text-xs flex items-center gap-2"><input id="act-intervalo-reduzido" type="checkbox" class="w-4 h-4 accent-blue-800">Intervalo intrajornada reduzido (art. 611-A, III, da CLT)</label>
+            <label class="text-xs">Intervalo mínimo previsto na convenção (min)<input id="act-intervalo-min" type="number" min="30" max="59" step="5" title="Mínimo legal de 30 minutos para jornadas acima de 6h." class="block w-full border rounded p-2 mt-1"></label>
           </div>
           <fieldset class="mt-4 border-t border-slate-200 pt-3"><legend class="text-sm font-semibold">Cômputo especial dos plantões 12×36 — conforme cláusula da CCT</legend>
             <p class="text-xs text-slate-500 my-2">Selecione ACT/CCT e preencha identificação, vigência e a opção de regime 12×36 acima. Estas condições se aplicam apenas aos plantões 12×36, inclusive ciclos individuais importados. A cláusula deve prever expressamente os créditos selecionados.</p>
@@ -292,7 +296,7 @@
       <div id="dias-trabalho-wrap" class="mt-4">
         <label class="block text-xs font-semibold text-fintria-navySoft mb-1.5">Dias operacionais da empresa</label>
         <div class="text-[11px] text-slate-500 mb-2">Selecione os dias em que a empresa/operação funciona. Esses dias definem a disponibilidade operacional; a escala determina quais deles cada colaborador efetivamente trabalhará.</div>
-        <div class="flex gap-1.5 flex-wrap" id="weekday-picker"></div>
+        <div class="flex gap-1.5 flex-wrap" id="weekday-picker"></div><div class="sel-massa no-print" role="group" aria-label="Seleção em massa — dias operacionais"><button type="button" data-sel-acao="todos" data-sel-alvo="#weekday-picker [aria-pressed]">Selecionar todos</button><button type="button" data-sel-acao="nenhum" data-sel-alvo="#weekday-picker [aria-pressed]">Remover seleção</button></div>
         <div id="carga-semanal-msg" class="mt-2.5"></div>
       </div>
       <div id="margem-funcionamento" class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -324,7 +328,7 @@
         </div>
         <div id="folga-dias-wrap">
           <label id="folga-dias-label" class="block text-xs font-semibold text-fintria-navySoft mb-1.5">Dias permitidos para rotação</label>
-          <div class="flex gap-1.5 flex-wrap" id="folga-dias-permitidos"></div>
+          <div class="flex gap-1.5 flex-wrap" id="folga-dias-permitidos"></div><div class="sel-massa no-print" role="group" aria-label="Seleção em massa — dias permitidos para folga"><button type="button" data-sel-acao="todos" data-sel-alvo="#folga-dias-permitidos [aria-pressed]">Selecionar todos</button><button type="button" data-sel-acao="nenhum" data-sel-alvo="#folga-dias-permitidos [aria-pressed]">Remover seleção</button></div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-fintria-navySoft mb-1.5">Distribuição entre colaboradores</label>
@@ -358,7 +362,7 @@
           <div><label for="cobertura-fim" class="block text-xs font-semibold text-fintria-navySoft mb-1.5">Fim</label><input id="cobertura-fim" type="time" required class="w-full px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white"></div>
           <div><label for="cobertura-minimo" class="block text-xs font-semibold text-fintria-navySoft mb-1.5">Mínimo de pessoas</label><input id="cobertura-minimo" type="number" min="1" max="999" step="1" required class="w-full px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white"></div>
         </div>
-        <p id="cobertura-funcoes-aviso" class="text-xs text-fintria-ambar mt-2"></p><fieldset class="mt-4"><legend class="text-xs font-semibold text-fintria-navySoft mb-2">Dias em que esta faixa é necessária</legend><div id="cobertura-dias" class="flex gap-1.5 flex-wrap"></div></fieldset>
+        <p id="cobertura-funcoes-aviso" class="text-xs text-fintria-ambar mt-2"></p><fieldset class="mt-4"><legend class="text-xs font-semibold text-fintria-navySoft mb-2">Dias em que esta faixa é necessária</legend><div id="cobertura-dias" class="flex gap-1.5 flex-wrap"></div><div class="sel-massa no-print" role="group" aria-label="Seleção em massa — dias da faixa"><button type="button" data-sel-acao="todos" data-sel-alvo="#cobertura-dias [aria-pressed]">Selecionar todos</button><button type="button" data-sel-acao="nenhum" data-sel-alvo="#cobertura-dias [aria-pressed]">Remover seleção</button></div></fieldset>
         <label class="inline-flex gap-2 items-center text-sm mt-2"><input id="cobertura-feriados" type="checkbox" class="h-4 w-4 accent-fintria-verde rounded">Também exigir em feriados cadastrados</label>
         <p id="cobertura-mensagem" role="alert" class="text-sm text-fintria-vermelho mt-2"></p>
         <div class="flex gap-2 mt-3"><button id="cobertura-salvar" type="submit" class="bg-fintria-navy text-white px-3 py-2 rounded-md text-sm font-semibold">+ Adicionar faixa</button><button id="cobertura-cancelar" type="button" hidden class="border px-3 py-2 rounded-md text-sm">Cancelar edição</button></div>

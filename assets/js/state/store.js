@@ -46,6 +46,12 @@ export function createDefaultState(now = new Date()) {
       apuracaoFim: "",
       limiteSemanalCompensado: 44,
       turnosIninterruptos: false,
+      // Repouso no domingo igual para homens e mulheres, a cada N semanas.
+      domingoIgual: false,
+      domingoSemanas: 4,
+      // Intervalo intrajornada reduzido (art. 611-A, III, da CLT), em minutos.
+      intervaloReduzido: false,
+      intervaloReduzidoMin: 30,
     },
     instrumentoCompensacao: "nenhuma",
     // Acordo individual de compensação (hipótese em debate para a EC 141): permite
