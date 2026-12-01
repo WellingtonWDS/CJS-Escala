@@ -74,3 +74,28 @@ test("lanchonete: segunda fechada, rotação só terça a quinta; domingo só pe
     if (plano.alteracoes.length) conferir(aplicar(cfg, JSON.parse(JSON.stringify(plano))).resultado);
   }
 });
+
+test("domingos de repouso diluídos dentro de cada função, sem concentrar folgas num domingo", async () => {
+  const { criarCenariosSegmentos } = await import("../database/demo/segmentos.mjs");
+  const { sequenciasDomingo } = await import("../assets/js/domain/descanso.js");
+  const cen = criarCenariosSegmentos().find((c) => /lanchonete/i.test(c.drafts[0].title));
+  const s = structuredClone(cen.drafts[1].state); // marcada como comércio: domingo a cada 3 semanas
+  Object.assign(s, { folgaTipo: "rotativa", folgaDiasPermitidos: [2, 3, 4] });
+  // Seis motoboys em posições da lista geral que antes coincidiam no mesmo domingo.
+  const outros = s.colaboradores.splice(0), modelo = structuredClone(outros[1]);
+  for (let i = 0; i < 6; i++) {
+    s.colaboradores.push({ ...structuredClone(modelo), id: 100 + i, nome: `Motoboy ${i + 1}`, cargo: "Motoboy", sexo: "masculino" });
+    s.colaboradores.push(...outros.splice(0, 2));
+  }
+  s.colaboradores.push(...outros);
+  const cfg = converter(s, { periodo: "2027-01", fase: "automatico", folgas: "distribuir" }).proposta.config;
+  const res = cfg.escalaGerada.resultado;
+  const domingos = [...new Set(res[0].dias.filter((d) => d.weekday === 0 && d.data.startsWith("2027-01")).map((d) => d.data))];
+  for (const funcao of ["Motoboy", "Atendente"]) {
+    const grupo = res.filter((r) => r.colaborador.cargo === funcao);
+    const trabalhando = domingos.map((dt) => grupo.filter((r) => ["T", "FE"].includes(r.dias.find((d) => d.data === dt).status)).length);
+    assert(Math.max(...trabalhando) - Math.min(...trabalhando) <= 1, `${funcao}: ${trabalhando}`);
+  }
+  // A regra legal continua cumprida para todos.
+  for (const r of res) assert.deepEqual(sequenciasDomingo(cfg, r.colaborador, r.dias.filter((d) => d.data.startsWith("2027-01"))).filter((x) => x.regra.severidade === "erro"), [], r.colaborador.nome);
+});

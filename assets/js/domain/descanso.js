@@ -97,12 +97,56 @@ export function sequenciasDomingo(config, colab, dias) {
   return out;
 }
 
+/* Deslocamento do rodízio dominical de cada colaborador. Os domingos de repouso são
+ * diluídos dentro de cada função: cada pessoa recebe a semana do ciclo em que menos
+ * colegas da mesma função já folgam (as de ciclo menor, como empregadas a cada 2
+ * semanas, primeiro). Assim nenhum domingo concentra as folgas de uma função, e a
+ * presença dominical fica equilibrada ao longo do mês. */
+const cacheDeslocamentos = new WeakMap();
+const mdc = (a, b) => (b ? mdc(b, a % b) : a);
+function deslocamentosDomingo(config) {
+  const pessoas = config.colaboradores || [];
+  const chave = pessoas;
+  const guardado = cacheDeslocamentos.get(chave);
+  const assinatura = JSON.stringify([config.atividadeComercio, pessoas.map((c) => [c.id, c.cargo, c.sexo])]);
+  if (guardado?.assinatura === assinatura) return guardado.mapa;
+  const mapa = new Map(), porFuncao = new Map();
+  for (const c of pessoas) {
+    const f = String(c.cargo || "").trim().toLocaleLowerCase("pt-BR");
+    if (!porFuncao.has(f)) porFuncao.set(f, []);
+    porFuncao.get(f).push(c);
+  }
+  for (const grupo of porFuncao.values()) {
+    const ciclos = grupo.map((c) => periodoDomingo(config, c));
+    const horizonte = ciclos.reduce((a, n) => (a * n) / mdc(a, n), 1);
+    const carga = new Array(horizonte).fill(0);
+    grupo.map((c, i) => ({ c, n: ciclos[i], i }))
+      .sort((a, b) => a.n - b.n || a.i - b.i)
+      .forEach(({ c, n }) => {
+        let melhor = 0, melhorPior = Infinity, melhorSoma = Infinity;
+        for (let off = 0; off < n; off++) {
+          let pior = 0, soma = 0;
+          for (let w = off; w < horizonte; w += n) { pior = Math.max(pior, carga[w] + 1); soma += carga[w]; }
+          if (pior < melhorPior || (pior === melhorPior && soma < melhorSoma)) { melhor = off; melhorPior = pior; melhorSoma = soma; }
+        }
+        for (let w = melhor; w < horizonte; w += n) carga[w]++;
+        mapa.set(c, { deslocamento: melhor, horizonte });
+      });
+  }
+  cacheDeslocamentos.set(chave, { assinatura, mapa });
+  return mapa;
+}
+
 /** Semana em que o colaborador deve ter o domingo como repouso na geração dinâmica.
- * Alterna os colaboradores para que os domingos de repouso não coincidam todos. */
+ * Distribui os domingos de repouso dentro de cada função (ver acima). */
 export function domingoDevido(config, colab, segunda, idx) {
   const n = periodoDomingo(config, colab);
   const serial = Math.floor(Date.UTC(segunda.getFullYear(), segunda.getMonth(), segunda.getDate()) / 86400000 / 7);
-  return ((serial + idx) % n + n) % n === 0;
+  const d = deslocamentosDomingo(config).get(colab);
+  if (!d) return ((serial + idx) % n + n) % n === 0;
+  // Semana do ciclo da função (o horizonte é múltiplo de todos os ciclos).
+  const semana = ((serial % d.horizonte) + d.horizonte) % d.horizonte;
+  return ((semana - d.deslocamento) % n + n) % n === 0;
 }
 
 /** Turnos ininterruptos de revezamento: alterna turnos e cobre períodos diurno e noturno. */

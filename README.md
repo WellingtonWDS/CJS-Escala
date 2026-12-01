@@ -4,6 +4,11 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Domingos de repouso diluídos em cada função — 01/12/2026
+
+- **Problema:** o rodízio dominical legal (comércio a cada 3 semanas, empregadas a cada 2, demais a cada 4) usava a posição do colaborador na lista geral. Conforme a ordem do cadastro, as pessoas de uma mesma função caíam no mesmo domingo (ex.: 6 motoboys: um domingo com 1 trabalhando, outro com 6).
+- **Correção** (`domain/descanso.js`): em qualquer empresa que funcione aos domingos, cada função tem seu rodízio equilibrado: cada pessoa recebe a semana do ciclo em que menos colegas da mesma função já folgam (primeiro as de ciclo menor). A presença dominical de cada função varia no máximo em uma pessoa de um domingo para outro, sempre cumprindo a regra legal de cada um. Quando faltam pessoas para cobrir o domingo, a lacuna continua aparecendo.
+
 ## Quebras de página por função nos relatórios PDF — 01/12/2026
 
 - **Quadro da escala (agrupado por função):** uma função (título e colaboradores) não fica dividida entre páginas; se não couber no resto da página, vai inteira para a próxima, com o título da semana repetido como “(continuação)” e o cabeçalho da tabela. O título da semana fica sempre junto do primeiro grupo. Em ordem alfabética, cada colaborador fica inteiro na página.
