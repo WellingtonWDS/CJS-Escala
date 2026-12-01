@@ -123,7 +123,8 @@ function entidade({ poucos = false, concentrado = false } = {}) {
 }
 function padaria({ poucos = false, simultaneo = false } = {}) {
   const s = base(); s.atividadeComercio = true;
-  s.jornada = horario("06:00", "10:00", "11:00", "14:20");
+  // Funcionamento da padaria (aba Jornada): das 06h às 20h30, em três turnos.
+  s.jornada = horario("06:00", "12:00", "13:00", "20:30");
   const turnos = [
     horario("06:00", "10:00", "11:00", "14:20"),
     horario("09:00", "13:00", "14:00", "17:20"),

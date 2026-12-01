@@ -18,15 +18,20 @@ export function janelaDaProposta(config, colaborador, dia, fonte) {
   }
   let j = normalizarJornada(fonte);
   if (!j) return fonte;
-  // Carga abaixo de 44h mantida em cinco dias: quem hoje trabalha sem intervalo (até 4h
-  // por dia) precisa de mais horas por dia. Acima de 4h, a lei exige 15 min de pausa
-  // (art. 71, § 1º, da CLT) e, acima de 6h, 1h. A pausa é prevista para não reduzir a carga.
-  if (!j.intervalo && planejamento5x2(config) && Number(colaborador?.horasSemana) < 44) {
+  // Quem hoje trabalha sem intervalo declarado: acima de 4h por dia, a lei exige 15 min
+  // de pausa (art. 71, § 1º, da CLT) e, acima de 6h, 1h. Sem a pausa, o dia ficaria
+  // limitado a 4h e a carga seria reduzida. Para todos, prevê-se 15 min (dia de até
+  // 6h); 1h só para contratos abaixo de 44h, como antes.
+  const parcial = Number(colaborador?.horasSemana) < 44;
+  // Contrato de 44h: só quando o dia atual já passa de 4h sem intervalo (ex.: 19h–00h);
+  // um dia de 4h sem pausa (ex.: sábado 08h–12h) continua como está.
+  if (!j.intervalo && planejamento5x2(config) && Number(colaborador?.horasSemana) > 0 && (parcial || j.saida - j.entrada > 240)) {
     const semanal = Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas);
     const porDia = (semanal / 5) * 60;
     const aberto = janelaPlanejada(config, colaborador, dia, fonte);
     if (porDia > 240.5 && aberto && aberto.fim - aberto.inicio > 255) {
-      const duracao = porDia > 360 ? 60 : 15;
+      // 1h só se a janela comporta mais de 6h de trabalho; senão, 15 min (até 6h).
+      const duracao = porDia > 360 && aberto.fim - aberto.inicio > 375 && parcial ? 60 : 15;
       const inicio = Math.round((j.entrada + Math.min(porDia, j.saida - j.entrada) / 2) / 5) * 5;
       fonte = { ...fonte, intInicio: minToTime(inicio), intFim: minToTime(inicio + duracao) };
       j = normalizarJornada(fonte);

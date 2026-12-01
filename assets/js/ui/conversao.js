@@ -92,7 +92,9 @@ export function createConversaoUI({
   }
   function atualizarAjudas() {
     const carga = el("conversao-ajuste-carga"), ajudaCarga = el("conversao-ajuste-carga-ajuda");
-    if (carga && ajudaCarga) ajudaCarga.textContent = carga.value === "intervalo"
+    if (carga && ajudaCarga) ajudaCarga.textContent = carga.value === "manter"
+      ? "Mantém a entrada e a saída de hoje e só ajusta as folgas (dois repousos). A carga semanal pode ficar abaixo do contrato, sem redução salarial — útil quando a equipe já trabalha menos que a carga contratada (ex.: lanchonete das 18h às 00h)."
+      : carga.value === "intervalo"
       ? "Para chegar à carga diária (ex.: 8h24), mantém entrada e saída do horário atual e reduz o almoço até o mínimo de 1h; só estende a saída se nem assim couber."
       : "Para chegar à carga diária (ex.: 8h24), mantém o almoço e estende a saída (ou antecipa a entrada), dentro do funcionamento.";
     const prioridade = el("conversao-prioridade"), ajudaP = el("conversao-prioridade-ajuda");
@@ -131,7 +133,7 @@ export function createConversaoUI({
     el("conversao-folgas").value =
       state.destinoConversao?.folgas || "distribuir";
     if (el("conversao-consecutiva")) el("conversao-consecutiva").value = String(state.destinoConversao?.consecutiva || 0);
-    if (el("conversao-ajuste-carga")) el("conversao-ajuste-carga").value = state.destinoConversao?.ajusteCarga === "intervalo" ? "intervalo" : "jornada";
+    if (el("conversao-ajuste-carga")) el("conversao-ajuste-carga").value = ["intervalo", "manter"].includes(state.destinoConversao?.ajusteCarga) ? state.destinoConversao.ajusteCarga : "jornada";
     if (el("conversao-prioridade")) el("conversao-prioridade").value = state.destinoConversao?.prioridade === "cobertura" ? "cobertura" : "carga";
     atualizarOpcao42();
     const c = state.conversao;

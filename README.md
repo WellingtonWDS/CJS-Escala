@@ -4,6 +4,12 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Horário da empresa como limite e opção “manter o horário de hoje” — 01/12/2026
+
+- **Turno de um colega não estende o dia dos demais:** o funcionamento usado para planejar cada pessoa é o horário da aba Jornada unido apenas ao turno importado **dela**. Antes, a união de todos os turnos importados valia para todos: se alguém trabalhava até 01h, os demais podiam ser estendidos até 01h mesmo com a empresa fechando às 00h. Atividades fora do horário continuam pela margem antes/depois (aba Jornada). O DEMO da padaria passou a declarar o funcionamento completo (06h às 20h30).
+- **Dia acima de 4h sem intervalo declarado** (ex.: 19h–00h): a proposta prevê 15 min de pausa (dia de até 6h), inclusive para contratos de 44h, em vez de cortar o dia para 4h. A pausa de 1h inventada continua só para contratos abaixo de 44h; dias de até 4h sem pausa (ex.: sábado 08h–12h) não mudam.
+- **Completar a carga diária › “Manter o horário de hoje (só ajustar as folgas)”:** mantém entrada e saída atuais e só cria o segundo repouso; não estende nem antecipa o dia para chegar a 42h. A carga semanal pode ficar abaixo do contrato, sem redução salarial — útil quando a equipe já trabalha menos que a carga contratada.
+
 ## Dias da rotação absolutos; domingo legal como única exceção — 01/12/2026
 
 - **Lista absoluta:** na folga rotativa, as folgas só vão para os dias marcados em “Dias permitidos para rotação”, na geração, na proposta 5×2 e na busca de ajustes. Se não bastarem para cobrir a operação, o horário fica descoberto. A busca também não troca de dia uma folga que está fora da lista (ex.: o domingo de repouso legal). O revezamento quinzenal do sábado fica indisponível se o sábado não estiver na lista.

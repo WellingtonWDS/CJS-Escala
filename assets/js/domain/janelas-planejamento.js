@@ -7,22 +7,31 @@ export const planejamento5x2 = c => !!c.aplicarProposta5x2;
 
 /** Horário de funcionamento da empresa no dia (aba Jornada), limite rígido
  * de entrada e saída, unido aos turnos individuais cadastrados. */
-export function funcionamentoDoDia(config, weekday) {
+export function funcionamentoDoDia(config, weekday, colaborador = null) {
   // A configuração individual (perfil) guarda a Jornada da empresa à parte.
   const origem = config.funcionamentoEmpresa || config;
   const geral = normalizarJornada(origem.horarioPorDia ? origem.jornadaPorDia?.[weekday] || origem.jornada : origem.jornada);
   // Turnos individuais cadastrados (ex.: quadro da Domínio) mostram que a empresa
-  // também está aberta nesses horários: o funcionamento é a união dos dois.
-  let entrada = geral?.entrada, saida = geral?.saida;
-  for (const c of config.colaboradores || []) {
-    const q = c.quadroDominio;
-    if (!q || q.ativo === false || q.tipo === "ciclo") continue;
-    const dia = q.semana?.[weekday];
-    const j = dia?.status === "trabalho" ? normalizarJornada(dia.jornada) : null;
-    if (!j) continue;
-    entrada = entrada == null ? j.entrada : Math.min(entrada, j.entrada);
-    saida = saida == null ? j.saida : Math.max(saida, j.saida);
-  }
+  // também está aberta nesses horários. Para planejar uma pessoa, vale o horário da
+  // aba Jornada unido apenas ao turno dela: o turno de um colega (ex.: até 01h) não
+  // estende o dia dos demais além do fechamento. Sem pessoa (conferência geral), a
+  // união de todos os turnos.
+  const unir = (turnos, base) => {
+    let entrada = base?.entrada, saida = base?.saida;
+    for (const c of turnos) {
+      const q = c.quadroDominio;
+      if (!q || q.ativo === false || q.tipo === "ciclo") continue;
+      const dia = q.semana?.[weekday];
+      const j = dia?.status === "trabalho" ? normalizarJornada(dia.jornada) : null;
+      if (!j) continue;
+      entrada = entrada == null ? j.entrada : Math.min(entrada, j.entrada);
+      saida = saida == null ? j.saida : Math.max(saida, j.saida);
+    }
+    return { entrada, saida };
+  };
+  let { entrada, saida } = unir(colaborador ? [colaborador] : config.colaboradores || [], geral);
+  // Sem horário da empresa nem turno próprio no dia: a união dos turnos de todos.
+  if (entrada == null && colaborador) ({ entrada, saida } = unir(config.colaboradores || [], geral));
   if (entrada == null) return null;
   // Margem para atividades antes da abertura / depois do fechamento (aba Jornada).
   const antes = Math.max(0, Math.min(240, Number(config.margemAntesAbertura) || 0));
@@ -59,7 +68,10 @@ export function janelaPlanejada(config, colaborador, dia, fonte, explorar = fals
     // O horário atual orienta, mas não limita a duração: a saída pode avançar até
     // a carga diária autorizada, sem ultrapassar o funcionamento da empresa.
     // No Turno B, o funcionamento é definido pelo próprio revezamento declarado.
-    if (config.ajusteCargaDiaria === "intervalo") {
+    if (config.ajusteCargaDiaria === "manter") {
+      // Manter o horário de hoje: só as folgas mudam; o dia não é estendido para
+      // completar a carga (fica abaixo do alvo, sem redução salarial).
+    } else if (config.ajusteCargaDiaria === "intervalo") {
       // Completar a carga no almoço: mantém entrada e saída atuais e reduz o intervalo
       // (mínimo de 1h); só estende a saída se nem assim couber.
       const semanalA = Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas);
@@ -67,15 +79,16 @@ export function janelaPlanejada(config, colaborador, dia, fonte, explorar = fals
       fim = Math.max(fim, inicio + precisa);
     } else
       fim = Math.max(fim, inicio + Math.round(limiteDiarioPlanejado(config, dia.data, colaborador) * 60) + j.intervalo);
-    const funcionamento = deslocamento ? null : funcionamentoDoDia(config, dia.weekday);
+    const funcionamento = deslocamento ? null : funcionamentoDoDia(config, dia.weekday, colaborador);
     if (funcionamento) {
       // Jornada diária realmente necessária: carga da semana em cinco dias, até o limite diário.
       const semanal = Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas);
       const necessario = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), semanal / 5) * 60) + pausaMinimaPlanejada(j.intervalo);
       inicio = Math.max(inicio, funcionamento.entrada);
       fim = Math.min(fim, funcionamento.saida);
-      // Saída no fechamento: antecipa a entrada dentro do funcionamento.
-      if (fim - inicio < necessario) inicio = Math.max(funcionamento.entrada, fim - necessario);
+      // Saída no fechamento: antecipa a entrada dentro do funcionamento (exceto ao
+      // manter o horário de hoje).
+      if (fim - inicio < necessario && config.ajusteCargaDiaria !== "manter") inicio = Math.max(funcionamento.entrada, fim - necessario);
     }
   }
   const permitida = janelaPermitida(colaborador, dia);

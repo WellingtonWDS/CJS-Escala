@@ -478,7 +478,7 @@ export function converterEscala(state, opcoes = {}) {
   config.folgasFimSemana = opcoes.folgas === "fim_semana";
   config.folgasQuinzenal = opcoes.folgas === "quinzenal";
   // Como completar a carga diária: estender a jornada (padrão) ou reduzir o almoço.
-  config.ajusteCargaDiaria = opcoes.ajusteCarga === "intervalo" ? "intervalo" : "jornada";
+  config.ajusteCargaDiaria = ["intervalo", "manter"].includes(opcoes.ajusteCarga) ? opcoes.ajusteCarga : "jornada";
   config.prioridadeProposta = opcoes.prioridade === "cobertura" ? "cobertura" : "carga";
   config.folgaTipo = "fixa";
   config.planoFolgasConversao = {};
