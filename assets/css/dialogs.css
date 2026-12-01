@@ -146,3 +146,12 @@ html[data-theme="dark"] .replicar-dialog fieldset { border-color: #3b4e66; }
 html[data-theme="dark"] .ordem-quadro-dialog fieldset { border-color: #3b4e66; }
 html[data-theme="dark"] .ordem-quadro-dialog fieldset small { color: #b1bfd2; }
 .replicar-dias[data-desativado] { opacity: .55; }
+/* Aceite dos Termos de Uso e Privacidade. */
+.termos-dialog { max-width: 620px; }
+.termos-dialog .termos-resumo { margin: 8px 0 12px; padding-left: 1.1em; display: grid; gap: 6px; font-size: 0.9rem; line-height: 1.5; }
+.termos-dialog .termos-confirma { display: flex !important; align-items: flex-start; gap: 10px; margin-top: 10px; font-weight: 600 !important; font-size: 0.92rem !important; cursor: pointer; }
+.termos-dialog .termos-confirma input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: #167455; flex: none; }
+.termos-dialog .termos-erro { color: #b42318; font-size: 0.85rem; }
+html[data-theme="dark"] .termos-dialog .termos-erro { color: #ffb4ab; }
+.termos-dialog a { color: #167455; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+html[data-theme="dark"] .termos-dialog a { color: #86e2bd; }

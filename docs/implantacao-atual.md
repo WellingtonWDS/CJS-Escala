@@ -7,6 +7,10 @@ Consultar este registro antes de orientar o operador. Distinguir código dispon�
 
 
 
+## Termos de Uso e Privacidade (LGPD) — 01/12/2026
+
+Migração **023_termos_uso.sql** (após 022): registra o aceite dos termos por usuário (versão, data e hora, navegador). Página pública `/termos`, aceite obrigatório no primeiro acesso do login individual (`api/account`, ações `?termos=` e `acceptTerms`). Antes da migração, o sistema funciona sem pedir o aceite. Sem variável nova nem mudança no n8n. Teste: `database/tests/terms.sql`.
+
 ## Retenção do histórico e front-end — 24/11/2026
 
 Migração **022_retencao_versoes.sql** (após 021): mantém 15 versões por preenchimento e apaga a idempotência com mais de 30 dias. Front-end: base de nomes sob demanda e fontes servidas pelo próprio site. Sem variável nova nem mudança no n8n. [Detalhes](desempenho.md).

@@ -369,6 +369,7 @@ const { chromium } = require("playwright");
     await require("./browser-redistribuicao-combinada.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
     await require("./browser-previa-recolhida.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
     await require("./browser-sobre.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
+    await require("./browser-termos.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
     await require("./browser-termo-aditivo.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
     await require("./browser-conferencia-diagnostico.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
     await require("./browser-conversao-layout.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });

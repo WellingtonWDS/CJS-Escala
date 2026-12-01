@@ -93,7 +93,7 @@ module.exports=async({browser,baseURL})=>{
    await page.locator(`[data-app-view="${view}"]`).click();
    await page.waitForFunction(()=>!document.querySelector('.app-sidebar nav button:disabled'));
    if(view==='users'){await page.locator('[data-user-new]').click();}
-   assert(await page.locator('footer a').isVisible());
+   assert(await page.locator('footer a[href="https://fintria.com.br"]').isVisible());
    failures.push(...await contrast(page)); lightSurfaces.push(...await contrast.lightSurfaces(page));
    // O cadastro abre em modal; fechar antes de voltar ao menu.
    if(view==='users'){await page.keyboard.press('Escape');await page.locator('dialog[data-user-editor]').waitFor({state:'hidden'});}
@@ -135,7 +135,7 @@ module.exports=async({browser,baseURL})=>{
   await page.goto(baseURL+'/login.html');await page.locator('#login-form').waitFor();
   assert.equal(await page.locator('#login-description').count(),0);
   assert.match(await page.locator('.brand').innerText(),/Jornadas em equilíbrio/);
-  const fintria=page.locator('footer a');assert.equal(await fintria.getAttribute('href'),'https://fintria.com.br');assert.equal(await fintria.getAttribute('target'),'_blank');
+  const fintria=page.locator('footer a[href="https://fintria.com.br"]');assert.equal(await fintria.getAttribute('href'),'https://fintria.com.br');assert.equal(await fintria.getAttribute('target'),'_blank');
   failures.push(...await contrast(page)); lightSurfaces.push(...await contrast.lightSurfaces(page));
   await capture('07-login');
   assert.deepEqual([...new Map(failures.map(f=>[f.cls+f.text,f])).values()],[],'Contraste AA dos textos visíveis');

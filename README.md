@@ -4,6 +4,11 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Termos de Uso e Privacidade (LGPD) — 01/12/2026
+
+- **Página pública `/termos`** (consulta a qualquer momento, antes e depois do login): Termos de Uso (ferramenta de apoio, responsabilidade do usuário, termos aditivos como modelos de referência, limitação de responsabilidade ao valor pago nos últimos 12 meses, disponibilidade, propriedade intelectual, alterações e aceite registrado, foro) e Privacidade/LGPD (papéis de controlador e operador, dados tratados, finalidades e bases legais, minimização e dados sensíveis, segurança, fornecedores e transferência internacional, retenção, direitos dos titulares, incidentes e contato). Links no login, no rodapé do sistema e na página Sobre.
+- **Aceite no primeiro acesso** (login individual): modal com o resumo, link para os termos completos e “Li e aceito”; sem aceitar, só é possível sair. O aceite fica registrado no banco com a versão, a data e a hora e o navegador (migração **023_termos_uso.sql**); uma nova versão (`TERMOS_VERSAO` em `ui/aceite-termos.js`) pede novo aceite. Antes da migração no banco, o sistema não bloqueia.
+
 ## ACT/CCT: domingo igual para homens e mulheres e intervalo reduzido; seleção em massa — 01/12/2026
 
 - **Condições do ACT/CCT (aba Tipo de escala):**

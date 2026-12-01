@@ -99,6 +99,8 @@ export function createDevServer({
         !pathname.startsWith("/logos/") &&
         pathname !== "/sobre" &&
         !pathname.startsWith("/sobre/") &&
+        pathname !== "/termos" &&
+        !pathname.startsWith("/termos/") &&
         pathname !== "/admin" &&
         !pathname.startsWith("/admin/")
       ) {

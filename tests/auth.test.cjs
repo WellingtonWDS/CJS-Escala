@@ -184,6 +184,14 @@ test("página de apresentação /sobre é pública e não abre o sistema nem a A
   assert.equal((await guard(new Request("https://example.com/api/persistence"), env)).status, 401);
 });
 
+test("Termos de Uso e Privacidade (/termos) são públicos, antes e depois do login", async () => {
+  const { guard } = await load();
+  const env = { AUTH_SESSION_SECRET: "x".repeat(40) };
+  for (const path of ["/termos", "/termos/", "/termos/index.html", "/termos/termos.css"])
+    assert.equal(await guard(new Request("https://example.com" + path), env), null, path);
+  assert.equal((await guard(new Request("https://example.com/termosx"), env)).status, 303);
+});
+
 test("painel /admin exige sessão e só abre para conta individual", async () => {
   const { guard, issueSession } = await load();
   const env = { AUTH_SESSION_SECRET: "x".repeat(40), AUTH_MODE: "n8n" };

@@ -1,0 +1,13 @@
+/* Termos de Uso e Privacidade: leitura confortável sobre a identidade da página /sobre. */
+.termos { max-width: 860px; padding: 40px 0 56px; }
+.termos h1 { font-size: clamp(1.8rem, 3.6vw, 2.5rem); }
+.termos h2 { margin-top: 1.6em; padding-top: 0.6em; border-top: 1px solid var(--borda); }
+.termos h3 { margin-top: 1.4em; }
+.termos p, .termos li { color: var(--texto); font-size: 0.98rem; }
+.termos ul { padding-left: 1.2em; margin: 0 0 1em; }
+.termos li { margin-bottom: 0.4em; }
+.termos-versao { color: var(--texto-suave) !important; }
+.termos-indice { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 18px 0 8px; padding: 12px 16px; border: 1px solid var(--borda); border-radius: 12px; background: var(--superficie); }
+.termos-indice a { font-weight: 600; text-decoration: none; }
+.termos section { scroll-margin-top: 80px; }
+@media (max-width: 640px) { .termos { padding-top: 24px; } .menu { display: none; } }

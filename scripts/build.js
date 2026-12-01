@@ -16,6 +16,7 @@ await cp(join(root, "confirmar-email.html"), join(dist, "confirmar-email.html"))
 await cp(join(root, "assets"), join(dist, "assets"), { recursive: true });
 await cp(join(root, "logos"), join(dist, "logos"), { recursive: true });
 await cp(join(root, "sobre"), join(dist, "sobre"), { recursive: true });
+await cp(join(root, "termos"), join(dist, "termos"), { recursive: true });
 await cp(join(root, "admin"), join(dist, "admin"), { recursive: true });
 await mkdir(join(dist, "assets/vendor"), { recursive: true });
 // Fontes Inter e Space Grotesk servidas pelo próprio site (assets/css/fontes.css).

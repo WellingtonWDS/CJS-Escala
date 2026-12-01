@@ -30,7 +30,8 @@ async function setup(respostas = {}, extraEnv = {}) {
   const post = (body, headers = { cookie }) =>
     h(new Request("https://reescala.fintria.com.br/api/account", { method: "POST", headers: { origin: "https://reescala.fintria.com.br", "content-type": "application/json", ...headers }, body: JSON.stringify(body) }));
   const get = (headers = { cookie }) => h(new Request("https://reescala.fintria.com.br/api/account", { headers }));
-  return { post, get, chamadas };
+  const getUrl = (path, headers = { cookie }) => h(new Request("https://reescala.fintria.com.br" + path, { headers }));
+  return { post, get, getUrl, chamadas, cookie };
 }
 
 test("minha conta: consulta e edita o próprio nome com a sessão", async () => {
@@ -116,4 +117,22 @@ test("n8n monta os e-mails de troca de e-mail com links do domínio público", a
     const [r] = await rodar({ ...base, ...ruim });
     assert.equal(r.json.valid, false);
   }
+});
+
+test("termos de uso: consulta e registra o aceite da versão com a sessão; sem migração não bloqueia", async () => {
+  const t = await setup({ terms_status: { version: "2026-12-01", accepted: false, acceptedAt: null }, accept_terms: { version: "2026-12-01", accepted: true, acceptedAt: "2026-12-01T12:00:00Z" } });
+  assert.equal((await t.getUrl("/api/account?termos=2026-12-01", {})).status, 401);
+  assert.equal((await t.getUrl("/api/account?termos=qualquer")).status, 400);
+  let res = await t.getUrl("/api/account?termos=2026-12-01");
+  assert.deepEqual(await res.json(), { version: "2026-12-01", accepted: false, acceptedAt: null });
+  assert.deepEqual(t.chamadas.at(-1).body, { p_version: "2026-12-01" });
+  assert.equal((await t.post({ action: "acceptTerms", version: "1.0" })).status, 400);
+  assert.equal((await t.post({ action: "acceptTerms", version: "2026-12-01" }, {})).status, 401);
+  res = await t.post({ action: "acceptTerms", version: "2026-12-01" }, { cookie: t.cookie, "user-agent": "Navegador de teste" });
+  assert.deepEqual(await res.json(), { ok: true, version: "2026-12-01", acceptedAt: "2026-12-01T12:00:00Z" });
+  assert.deepEqual(t.chamadas.at(-1).body, { p_version: "2026-12-01", p_user_agent: "Navegador de teste" });
+  // Banco sem a migração 023: responde 501 e o sistema segue sem bloquear.
+  const sem = await setup({ terms_status: () => new Response(JSON.stringify({ code: "PGRST202" }), { status: 404, headers: { "Content-Type": "application/json" } }) });
+  res = await sem.getUrl("/api/account?termos=2026-12-01");
+  assert.equal(res.status, 501);
 });

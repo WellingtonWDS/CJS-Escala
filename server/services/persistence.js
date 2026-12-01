@@ -77,7 +77,7 @@ export function createPersistenceService({
         if (error?.code === 'PGRST202') throw new PersistenceError('Diagnóstico ainda não configurado no banco.');
       }
       // Antes da migração 010 as funções de plano não existem: sem plano, sem limite.
-      if (/^(plan_|admin_plan|admin_office|company_set_archived|company_cards|office_branding|change_own_password|manage_move_user|my_account|update_own_name|request_email_change|manage_invite_user|manage_send_access_link|manage_pending_invites)/.test(name) && res.status === 404) {
+      if (/^(plan_|admin_plan|admin_office|company_set_archived|company_cards|office_branding|change_own_password|manage_move_user|my_account|terms_status|accept_terms|update_own_name|request_email_change|manage_invite_user|manage_send_access_link|manage_pending_invites)/.test(name) && res.status === 404) {
         let error; try { error = await res.clone().json(); } catch {}
         if (error?.code === 'PGRST202') throw new PersistenceError('Planos ainda não configurados no banco (migração 010).', 501);
       }
@@ -176,6 +176,8 @@ export function createPersistenceService({
       call("manage_move_user", { p_user_id: userId, p_revision: revision, p_to_office_id: role === "admin" ? null : toOfficeId, p_role: role, p_company_ids: role === "admin" ? [] : companyIds }, identity),
     changeOwnPassword: (identity, { current, password }) => call("change_own_password", { p_current: current, p_new: password }, identity),
     myAccount: (identity) => call("my_account", {}, identity),
+    termsStatus: (identity, version) => call("terms_status", { p_version: version }, identity),
+    acceptTerms: (identity, { version, userAgent }) => call("accept_terms", { p_version: version, p_user_agent: userAgent || null }, identity),
     updateOwnName: (identity, name) => call("update_own_name", { p_name: name }, identity),
     requestEmailChange: (identity, { email, current }) => call("request_email_change", { p_new_email: email, p_password: current }, identity),
     createUser: (

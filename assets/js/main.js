@@ -10,6 +10,11 @@ document.body.dataset.loadingLabel = "Abrindo sua sessão";
 document.body.setAttribute("aria-busy", "true");
 const session = await requireSession();
 document.body.removeAttribute("aria-busy");
+// Termos de Uso e Privacidade: aceite no primeiro acesso de cada usuário (login individual).
+if (session?.user?.id) {
+  const { exigirAceiteTermos } = await import("./ui/aceite-termos.js");
+  await exigirAceiteTermos({ document, window });
+}
 if (session) {
   const { createApplication } = await import("./app.js");
   const env = {

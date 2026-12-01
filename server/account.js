@@ -11,6 +11,7 @@ import { readSession } from "./auth.js";
 import { createPersistenceService } from "./services/persistence.js";
 
 const TOKEN = /^[a-f0-9]{64}$/;
+const VERSAO_TERMOS = /^\d{4}-\d{2}-\d{2}$/;
 const emailValido = (v) => typeof v === "string" && v.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const INDISPONIVEL = "Serviço indisponível. Tente novamente em instantes.";
 const SEM_MIGRACAO = "Minha conta ainda não configurada no banco (migração 019).";
@@ -63,6 +64,18 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
       if (request.method === "GET") {
         const identity = await sessao();
         if (!identity) return json({ error: "Entre com sua conta." }, 401);
+        // Termos de Uso: situação do aceite da versão vigente.
+        const versao = url.searchParams.get("termos");
+        if (versao !== null) {
+          if (!VERSAO_TERMOS.test(versao)) return json({ error: "Versão dos termos inválida." }, 400);
+          try {
+            const r = await service.termsStatus(identity, versao);
+            return json({ version: versao, accepted: !!r?.accepted, acceptedAt: r?.acceptedAt || null });
+          } catch (error) {
+            if (error.status === 501) return json({ version: versao, accepted: null, error: "Aceite dos termos ainda não configurado no banco (migração 023)." }, 501);
+            return erro(error);
+          }
+        }
         try {
           const r = await service.myAccount(identity);
           return json({ name: r?.name || "", email: r?.email || "", pendingEmail: r?.pendingEmail || null, emailChangeEnabled: mailer.configured() });
@@ -91,6 +104,16 @@ export function createAccountHandler({ env, fetchImpl = fetch, now = Date.now })
 
       const identity = await sessao();
       if (!identity) return json({ error: "Entre com sua conta." }, 401);
+      if (body?.action === "acceptTerms") {
+        if (!VERSAO_TERMOS.test(body.version || "")) return json({ error: "Versão dos termos inválida." }, 400);
+        try {
+          const r = await service.acceptTerms(identity, { version: body.version, userAgent: String(request.headers.get("user-agent") || "").slice(0, 300) });
+          return json({ ok: true, version: body.version, acceptedAt: r?.acceptedAt || null });
+        } catch (error) {
+          if (error.status === 501) return json({ error: "Aceite dos termos ainda não configurado no banco (migração 023)." }, 501);
+          return erro(error);
+        }
+      }
       if (body?.action === "name") {
         if (typeof body.name !== "string" || body.name.trim().length < 2 || body.name.trim().length > 160) return json({ error: "Informe o nome completo (2 a 160 caracteres)." }, 400);
         try {
