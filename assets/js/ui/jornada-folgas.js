@@ -230,12 +230,12 @@ export function createJornadaFolgasUI({
         ? "Dias para folgas fixas adicionais"
         : "Dias permitidos para rotação";
     document.getElementById("folga-modelo-explicacao").textContent = fixa
-      ? "No padrão fixo, as folgas se repetem toda semana. Dias não operacionais e restrições semanais já contam como repouso; os primeiros dias permitidos completam as folgas adicionais. Na conversão, as folgas são fixadas por colaborador para buscar cobertura. Feriados não alteram esse padrão."
+      ? "No padrão fixo, as folgas se repetem toda semana. Dias não operacionais e restrições semanais já contam como repouso; os primeiros dias permitidos completam as folgas adicionais. Na conversão, as folgas são fixadas por colaborador para buscar cobertura, só nos dias marcados quando eles bastam para as folgas da 5×2. Feriados não alteram esse padrão."
       : fimSemana
       ? "Todos os colaboradores folgam aos sábados e domingos, em todas as semanas. Os dias operacionais da empresa permanecem como cadastrados. Um feriado não trabalhado durante a semana não desloca essas folgas fixas e pode resultar em um dia adicional sem expediente."
       : state.folgaTipo === "fixa"
-        ? "Dias não operacionais já contam como folga. As folgas adicionais são escolhidas sempre nos primeiros dias permitidos selecionados, até completar a quantidade da escala. Para garantir sábado e domingo, use o modelo pronto do 5×2."
-        : "Dias não operacionais e feriados não trabalhados já contam como folga. As folgas restantes alternam entre os dias selecionados. O modelo de sábado e domingo está disponível na escala 5×2.";
+        ? "Dias não operacionais já contam como folga. As folgas adicionais são escolhidas sempre nos primeiros dias permitidos selecionados, até completar a quantidade da escala. Na proposta 5×2, a nova folga fica nos dias marcados quando eles bastam para as duas folgas; se não bastam (ex.: só o domingo), pode ir para qualquer dia de funcionamento. Para garantir sábado e domingo, use o modelo pronto do 5×2."
+        : "Dias não operacionais e feriados não trabalhados já contam como folga. As folgas restantes alternam entre os dias selecionados — inclusive na proposta 5×2 e na busca de ajustes, também para quem tem horário importado. No comércio, o domingo de repouso a cada 3 semanas prevalece sobre a lista. O modelo de sábado e domingo está disponível na escala 5×2.";
     tipo.onchange = (e) => {
       state.folgasFimSemana = e.target.value === "fim_semana";
       if (!state.folgasFimSemana) state.folgaTipo = e.target.value;

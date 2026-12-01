@@ -240,13 +240,15 @@ function podeMudar(config, c, d) {
 function podeVirarFolga(config, c, d) {
   const proprio = configDoPerfil(config, c) || config;
   if (proprio.folgasFimSemana) return false;
-  if (config.aplicarProposta5x2)
+  if (config.aplicarProposta5x2) {
+    // Mesma regra da geração da proposta (diasFolgaProposta); propostas antigas
+    // continuam com a lista de dias permitidos.
+    const dias = Object.hasOwn(config, "diasFolgaProposta") ? config.diasFolgaProposta : config.folgaDiasPermitidos;
     return (
       !(config.folgasFixasOrigemCobertura || []).includes(d.weekday) &&
-      (config.folgaDiasPermitidos?.length
-        ? config.folgaDiasPermitidos.includes(d.weekday)
-        : true)
+      (dias?.length ? dias.includes(d.weekday) : true)
     );
+  }
   return (
     proprio.folgaTipo !== "fixa" &&
     (!proprio.folgaDiasPermitidos?.length ||

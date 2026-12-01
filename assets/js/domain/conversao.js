@@ -162,24 +162,28 @@ export function gerarReferenciaAtual(state) {
   return { config, escala: recalcular(config, escala) };
 }
 
-function planosPossiveis(config, origem, colaborador) {
+function planosPossiveis(config, empresa, colaborador) {
   config = configDoPerfil(config, colaborador) || config;
-  origem = configDoPerfil(origem, colaborador) || origem;
+  const origem = configDoPerfil(empresa, colaborador) || empresa;
   if (config.folgasFimSemana) return [[0, 6]];
   const operacionais = [...new Set(config.diasTrabalho)];
   const quantidade = Math.max(0, operacionais.length - 5);
   if (!quantidade) return [[]];
-  const permitidos = origem.folgaDiasPermitidos?.filter((d) =>
+  // Dias marcados em "Dias permitidos" (aba Folgas) valem para todos, inclusive para
+  // quem tem horário importado: o perfil individual só descreve as folgas atuais.
+  const permitidos = (empresa.folgaDiasPermitidos || []).filter((d) =>
     operacionais.includes(d),
   );
-  const atuais = permitidos?.length ? permitidos : operacionais;
-  // Dias fixos descrevem o repouso atual, não restringem o novo segundo repouso.
+  const atuaisPerfil = (origem.folgaDiasPermitidos || []).filter((d) => operacionais.includes(d));
+  const atuais = atuaisPerfil.length ? atuaisPerfil : operacionais;
+  // Na folga fixa, os dias marcados descrevem o repouso atual. Se não bastam para as
+  // folgas da 5×2 (ex.: só o domingo), o novo repouso pode ir para qualquer dia de
+  // funcionamento; se bastam (ex.: domingo, quarta e sábado marcados), a proposta usa
+  // apenas os dias marcados, como na folga rotativa.
   const candidatos =
-    origem.folgaTipo === "fixa"
+    !permitidos.length || (empresa.folgaTipo === "fixa" && permitidos.length < quantidade)
       ? operacionais
-      : origem.folgaDiasPermitidos?.length
-        ? permitidos
-        : operacionais;
+      : permitidos;
   const obrigatorias =
     origem.folgaTipo === "fixa"
       ? atuais.slice(0, Math.max(0, operacionais.length - 6))
@@ -455,6 +459,15 @@ export function converterEscala(state, opcoes = {}) {
           .filter((d) => state.diasTrabalho.includes(d))
           .slice(0, Math.max(0, state.diasTrabalho.length - 6))
       : [];
+  // Dias em que a proposta e a busca de ajustes podem colocar folga (aba Folgas). Na
+  // folga fixa com dias insuficientes para a 5×2, qualquer dia de funcionamento.
+  {
+    const operacionais = [...new Set(state.diasTrabalho || [])];
+    const marcados = (state.folgaDiasPermitidos || []).filter((d) => operacionais.includes(d));
+    const quantidade = Math.max(0, operacionais.length - 5);
+    config.diasFolgaProposta = !marcados.length || (state.folgaTipo === "fixa" && marcados.length < quantidade)
+      ? null : marcados;
+  }
   config.tipoEscala = "5x2";
   config.aplicarProposta5x2 = true;
   config.modoRegime = opcoes.fase === "automatico" ? "automatico" : "simulacao";
