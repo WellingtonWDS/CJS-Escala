@@ -40,7 +40,9 @@ module.exports=async({browser,baseURL})=>{
    const data=await abrir(2,'T');
    // Horários reais, inclusive o intervalo da jornada gerada, preenchem o formulário.
    assert.equal(await form.locator('[data-dialog-time="entrada"]').inputValue(),'08:00');
-   assert.equal(await form.locator('[data-dialog-time="intInicio"]').inputValue(),'11:00');
+   const diaGerado=(await saved()).conversao.proposta.config.escalaGerada.resultado[0].dias.find(d=>d.data===data);
+   const hhmm=m=>`${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+   assert.equal(await form.locator('[data-dialog-time="intInicio"]').inputValue(),hhmm(diaGerado.intervaloInicioMin));
    const snapshot=await saved();
    await preencher({intFim:''});await form.locator('[data-dialog-accept]').click();
    assert.match(await form.locator('[data-dialog-error]').textContent(),/dois vazios/);

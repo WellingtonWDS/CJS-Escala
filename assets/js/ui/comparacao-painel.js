@@ -139,7 +139,7 @@ export function renderDetalhesConversao(c) {
     fixa && atual && explicacaoSemanaFixa(config) ? `<aside class="diagnostico-nota" data-semana-calculo><p><b>Semana de cálculo.</b> ${e(explicacaoSemanaFixa(config))}</p></aside>` : "",
     almoco,
     g.realocacoesHabilitados?.length ? `<p data-realocacoes-habilitados>${g.realocacoesHabilitados.length} dia(s) com colaborador habilitado cobrindo outra função: ${e([...new Set(g.realocacoesHabilitados.map((x) => `${x.nome} → ${x.para}`))].join("; "))}. A função do dia aparece na grade.</p>` : "",
-    g.sugestoesIntervalos?.length ? `<p>${g.sugestoesIntervalos.length} intervalo(s) redistribuído(s) na proposta para melhorar a cobertura. Confira os horários na grade.</p>` : "",
+    g.sugestoesIntervalos?.length ? `<p>${g.sugestoesIntervalos.length} intervalo(s) redistribuído(s) na proposta para equilibrar as pausas de cada função e manter a cobertura durante o almoço, sempre dentro das janelas e regras de intervalo. Confira os horários na grade.</p>` : "",
     atual && m.jornadaCurta?.length ? `<aside class="diagnostico-nota" data-jornada-curta>${m.jornadaCurta.map((t) => `<p>${e(t)}</p>`).join("")}</aside>` : "",
     c.buscaParcial || g.limiteBuscaIntervalos ? '<aside class="diagnostico-nota">A busca atingiu seu limite de processamento. As sugestões não comprovam que esta seja a melhor escala possível nem que toda lacuna exija contratação.</aside>' : "",
     (m.avisos || []).length ? `<aside class="diagnostico-nota">${m.avisos.map(a=>`<p>${e(a)}</p>`).join("")}</aside>` : "",
