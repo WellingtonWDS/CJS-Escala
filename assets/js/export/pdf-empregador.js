@@ -5,6 +5,7 @@ import {
   referenciasConferencia,
   agruparLacunas,
 } from "./resumo-empregador.js";
+import { ordenarQuadro } from "./pdf-quadro.js";
 const NAVY_PADRAO = [15, 40, 68];
 const corSituacao = (s) =>
   s === "Horas OK"
@@ -20,7 +21,10 @@ const niveis = {
   pendencia: "Conferir",
   info: "Informação",
 };
-export function renderPdfEmpregador({ doc, rel, pessoas, tabela, cor: navy = NAVY_PADRAO, folga = [234, 242, 249] }) {
+export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAgrupada = null, cor: navy = NAVY_PADRAO, folga = [234, 242, 249] }) {
+  // Colaboradores agrupados pela função (e, em cada função, pelo nome): facilita a
+  // leitura e permite manter cada função na mesma página.
+  const pessoas = ordenarQuadro(lista, "funcao");
   let y = 49;
   const nova = () => {
     doc.addPage();
@@ -48,9 +52,9 @@ export function renderPdfEmpregador({ doc, rel, pessoas, tabela, cor: navy = NAV
     espaco(minimo);
     texto(titulo, 12, { titulo: true });
   }
-  function quadro(head, body, extra = {}) {
+  function quadro(head, body, { grupos = null, ...extra } = {}) {
     if (!body.length) return;
-    tabela(head, body, y, {
+    const opcoes = {
       tableWidth: 270,
       styles: {
         font: "helvetica",
@@ -59,7 +63,27 @@ export function renderPdfEmpregador({ doc, rel, pessoas, tabela, cor: navy = NAV
         overflow: "linebreak",
       },
       ...extra,
-    });
+    };
+    if (grupos && tabelaAgrupada) {
+      // Cada função com um título; a função inteira vai para a próxima página se não
+      // couber no resto desta, e cada colaborador nunca fica dividido.
+      const limite = tabelaAgrupada.limite - 49 - 12;
+      const blocos = grupos.flatMap(({ funcao, pessoas: linhas }) => {
+        const titulo = [{ content: `${funcao} (${linhas.length})`, colSpan: head.length, grupo: true }];
+        const inteiro = [titulo, ...linhas.flat()];
+        return tabelaAgrupada.medir(head, inteiro, opcoes) <= limite ? [inteiro] : [[titulo, ...linhas[0]], ...linhas.slice(1)];
+      });
+      const parse = opcoes.didParseCell;
+      y = tabelaAgrupada(head, blocos, y, { ...opcoes, didParseCell(d) {
+        if (d.section === "body" && d.row.raw[0]?.grupo) {
+          Object.assign(d.cell.styles, { fontStyle: "bold", fillColor: [232, 239, 247], textColor: navy });
+          return;
+        }
+        parse?.(d);
+      } }) + 7;
+      return;
+    }
+    tabela(head, body, y, opcoes);
     y = doc.lastAutoTable.finalY + 7;
   }
   const horarios = agruparHorarios(rel, pessoas),
@@ -100,6 +124,19 @@ export function renderPdfEmpregador({ doc, rel, pessoas, tabela, cor: navy = NAV
     ],
     horarios.map((g) => [`${g.indice + 1}. ${g.nome}`, g.dias, ...g.detalhes]),
     {
+      // Quebra de página por função (ou, se a função não couber numa página, por
+      // colaborador): as linhas de uma mesma pessoa nunca ficam divididas.
+      grupos: (() => {
+        const porFuncao = new Map();
+        for (const g of horarios) {
+          const funcao = pessoas[g.indice].cargo || "Sem função";
+          if (!porFuncao.has(funcao)) porFuncao.set(funcao, new Map());
+          const porPessoa = porFuncao.get(funcao);
+          if (!porPessoa.has(g.indice)) porPessoa.set(g.indice, []);
+          porPessoa.get(g.indice).push([`${g.indice + 1}. ${g.nome}`, g.dias, ...g.detalhes]);
+        }
+        return [...porFuncao].map(([funcao, porPessoa]) => ({ funcao, pessoas: [...porPessoa.values()] }));
+      })(),
       columnStyles: {
         0: { cellWidth: 46 },
         1: { cellWidth: 48 },

@@ -14,7 +14,7 @@ export function ordenarQuadro(pessoas, ordem = "alfabetica") {
     (ordem === "funcao" ? comparar(a.cargo || "Sem função", b.cargo || "Sem função") : 0) || comparar(a.nome, b.nome));
 }
 
-export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, cor, folga, textoFolga, ordem = "alfabetica" }) {
+export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupada, cor, folga, textoFolga, ordem = "alfabetica" }) {
   const pessoas = ordenarQuadro(lista, ordem);
   const porFuncao = ordem === "funcao";
   let y = 49;
@@ -41,30 +41,26 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, cor, folga, 
   for (const semana of semanas) {
     const dias = semana ? DIAS.map((_, i) => chave(addDays(semana, i))) : null;
     const cabecalho = ["Colaborador", ...DIAS.map((d, i) => (dias ? `${d} ${curta(dias[i])}` : d))];
-    const corpo = [];
+    // Grupos que não se dividem entre páginas: cada função (título e colaboradores) ou,
+    // em ordem alfabética, cada colaborador.
+    const grupos = [];
     let funcaoAtual = null;
     pessoas.forEach((p, n) => {
       const funcao = p.cargo || "Sem função";
+      if (!porFuncao || funcao !== funcaoAtual) grupos.push([]);
+      const grupo = grupos.at(-1);
       if (porFuncao && funcao !== funcaoAtual) {
         funcaoAtual = funcao;
-        corpo.push([{ content: `${funcao} (${pessoas.filter((x) => (x.cargo || "Sem função") === funcao).length})`, colSpan: 8, grupo: true }]);
+        grupo.push([{ content: `${funcao} (${pessoas.filter((x) => (x.cargo || "Sem função") === funcao).length})`, colSpan: 8, grupo: true }]);
       }
       const celulas = DIAS.map((_, i) => {
         const dia = dias ? p.quadro.find((d) => d.data === dias[i]) : p.quadro.find((d) => (d.weekday + 6) % 7 === i);
         return dia ? { content: dia.texto, folga: !dia.trabalho } : { content: "", fora: true };
       });
       // Agrupado por função, a função já está no título do grupo.
-      corpo.push([{ content: `${n + 1}. ${p.nome}${p.cargo && !porFuncao ? `\n${p.cargo}` : ""}` }, ...celulas]);
+      grupo.push([{ content: `${n + 1}. ${p.nome}${p.cargo && !porFuncao ? `\n${p.cargo}` : ""}` }, ...celulas]);
     });
-    if (y > 160) { doc.addPage(); y = 49; }
-    if (semana) {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.setTextColor(...cor);
-      doc.text(`Semana de ${curta(dias[0])} a ${formatDateBR(dateFromKey(dias[6]))}`, 13, y);
-      y += 3;
-    }
-    tabela(cabecalho, corpo, y, {
+    const opcoes = {
       styles: { font: "helvetica", fontSize: 7.6, cellPadding: 1.6, overflow: "linebreak", valign: "middle", halign: "center", lineColor: [214, 223, 232], lineWidth: 0.15 },
       // 271 mm úteis: colaborador com 47 mm e sete dias com a mesma largura.
       columnStyles: { 0: { cellWidth: 47, halign: "left", fontStyle: "bold" }, ...Object.fromEntries(DIAS.map((_, i) => [i + 1, { cellWidth: 32 }])) },
@@ -80,7 +76,26 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, cor, folga, 
         if (raw?.folga) { d.cell.styles.fillColor = folga; d.cell.styles.textColor = textoFolga; }
         if (raw?.fora) d.cell.styles.fillColor = [244, 246, 249];
       },
-    });
-    y = doc.lastAutoTable.finalY + 8;
+    };
+    const titulo = (continua) => (ty) => {
+      if (!semana) return ty;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(...cor);
+      doc.text(`Semana de ${curta(dias[0])} a ${formatDateBR(dateFromKey(dias[6]))}${continua ? " (continuação)" : ""}`, 13, ty);
+      return ty + 3;
+    };
+    if (!tabelaAgrupada) {
+      if (y > 160) { doc.addPage(); y = 49; }
+      y = titulo(false)(y);
+      tabela(cabecalho, grupos.flat(), y, opcoes);
+      y = doc.lastAutoTable.finalY + 8;
+      continue;
+    }
+    // O título da semana fica junto do cabeçalho e do primeiro grupo.
+    const inicio = 7 + tabelaAgrupada.medir(cabecalho, [], opcoes, true) + tabelaAgrupada.medir(cabecalho, grupos[0] || [], opcoes);
+    if (y + inicio > tabelaAgrupada.limite && y > 60) { doc.addPage(); y = 49; }
+    y = titulo(false)(y);
+    y = tabelaAgrupada(cabecalho, grupos, y, opcoes, { continuacao: titulo(true) }) + 8;
   }
 }

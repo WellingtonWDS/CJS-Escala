@@ -54,3 +54,26 @@ test("quadro: ordem alfabética ou agrupado pela função principal", async () =
   assert.match(t, /Cozinheiro\\\(a\\\) \\\(4\\\) \| 5\. Cozinheira Demo 05/);
   assert.match(textos(await criarPdf(rel, rel.pessoas, { libs, quadro: true })), /em ordem alfab/);
 });
+
+test("quebras de página: uma função não fica dividida entre páginas (quadro e empregador)", async () => {
+  const s = cenarios().find((e) => e.name.startsWith("Padaria")).drafts[0].state;
+  s.conversao = converter(s, s.destinoConversao);
+  const rel = preparar(s, { proposta: true });
+  // Conteúdo de cada página (fluxos de conteúdo do PDF, na ordem das páginas).
+  const paginas = (bytes) => Buffer.from(bytes).toString("latin1").split("endstream").filter((p) => / Tj|\] TJ/.test(p));
+  const quadro = paginas(await criarPdf(rel, rel.pessoas, { libs, quadro: true, ordem: "funcao" }));
+  for (const funcao of ["Atendente", "Padeiro"]) {
+    const nomes = rel.pessoas.filter((p) => p.cargo === funcao).map((p) => p.nome);
+    const comTitulo = quadro.filter((p) => p.includes(`${funcao} \\(${nomes.length}\\)`));
+    assert(comTitulo.length >= 4, funcao);
+    // Onde a função começa, todos os colaboradores dela estão na mesma página.
+    for (const pagina of comTitulo) for (const nome of nomes) assert(pagina.includes(nome), `${funcao}: ${nome}`);
+  }
+  // Empregador: cada colaborador com todas as suas linhas na mesma página.
+  const empregador = paginas(await criarPdf(rel, rel.pessoas, { libs, empregador: true }));
+  const resumo = empregador.filter((p) => /Atendente \\\(6\\\)|Padeiro \\\(6\\\)/.test(p) || /Demo \d+/.test(p));
+  for (const p of rel.pessoas) {
+    const comNome = resumo.slice(0, 3).filter((pg) => pg.includes(p.nome));
+    assert(comNome.length <= 1, `${p.nome} dividido entre páginas`);
+  }
+});

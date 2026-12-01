@@ -220,7 +220,8 @@ test("PDF do empregador sintetiza os cenários DEMO mensal/fixo e agrupa um avis
       before = structuredClone(r);
     const bytes = await criarPdf(r, r.pessoas, { libs, empregador: true });
     assert(
-      count(bytes) <= (fixa ? 2 : 4),
+    // Funções inteiras não são divididas entre páginas: pode haver uma página a mais.
+      count(bytes) <= (fixa ? 3 : 5),
       `PDF compacto ${fixa ? "fixo" : "mensal"}: ${count(bytes)} páginas`,
     );
     assert.deepEqual(r, before);

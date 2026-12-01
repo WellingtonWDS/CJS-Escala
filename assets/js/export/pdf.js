@@ -13,8 +13,7 @@ export async function criarPdf(
   const tema = temaPdf(marca),
     navy = tema.titulo,
     azul = tema.folga;
-  const tabela = (head, body, y, extra = {}) =>
-    autoTable(doc, {
+  const opcoesTabela = (head, body, y, extra = {}) => ({
       head: [head],
       body,
       startY: y,
@@ -30,6 +29,41 @@ export async function criarPdf(
       rowPageBreak: "avoid",
       ...extra,
     });
+  const tabela = (head, body, y, extra = {}) => autoTable(doc, opcoesTabela(head, body, y, extra));
+  /* Tabela em grupos (ex.: uma função, ou as linhas de um colaborador): um grupo que
+   * não cabe no resto da página começa na próxima, em vez de ficar dividido. Grupos
+   * maiores que uma página continuam quebrando normalmente, repetindo o cabeçalho.
+   * `continuacao(y)` desenha um título antes da tabela na nova página. */
+  const TOPO = 49, LIMITE = 210 - 17;
+  const medir = (head, body, extra = {}, comCabecalho = false) => {
+    if (!body.length && !comCabecalho) return 0;
+    // Página muito alta, com a mesma largura: mede sem quebrar.
+    const tmp = new jsPDF({ orientation: "portrait", unit: "mm", format: [297, 5000] });
+    autoTable(tmp, { ...opcoesTabela(head, body, TOPO, extra), showHead: comCabecalho ? "firstPage" : "never", margin: { top: 0, bottom: 0, left: 13, right: 13 } });
+    return tmp.lastAutoTable.finalY - TOPO;
+  };
+  const tabelaAgrupada = (head, grupos, y, extra = {}, { continuacao = null } = {}) => {
+    const cabecalho = medir(head, [], extra, true);
+    let primeiro = true;
+    for (const grupo of grupos.filter((g) => g.length)) {
+      const altura = medir(head, grupo, extra);
+      const cabe = altura + (primeiro ? cabecalho : 0) <= LIMITE - y;
+      const cabeNumaPagina = altura + cabecalho <= LIMITE - TOPO - 8;
+      if (!cabe && cabeNumaPagina && !(primeiro && y <= TOPO + 12)) {
+        doc.addPage();
+        y = continuacao ? continuacao(TOPO) : TOPO;
+        primeiro = true;
+      }
+      const pagina = doc.getNumberOfPages();
+      tabela(head, grupo, y, { ...extra, showHead: primeiro ? (cabeNumaPagina ? "firstPage" : "everyPage") : cabeNumaPagina ? "never" : "everyPage" });
+      y = doc.lastAutoTable.finalY;
+      primeiro = false;
+      void pagina;
+    }
+    return y;
+  };
+  tabelaAgrupada.medir = medir;
+  tabelaAgrupada.limite = LIMITE;
   // Títulos na cor da marca; texto corrido em tom neutro.
   const neutro = [40, 52, 66];
   const texto = (s, y, size = 10, cor = size >= 12 ? navy : neutro) => {
@@ -41,8 +75,8 @@ export async function criarPdf(
   };
   const nova = () => doc.addPage();
   const titulares = new Map();
-  if (empregador) renderPdfEmpregador({ doc, rel, pessoas, tabela, cor: navy, folga: azul });
-  else if (quadro) renderPdfQuadro({ doc, rel, pessoas, tabela, cor: navy, folga: azul, textoFolga: tema.textoFolga, ordem });
+  if (empregador) renderPdfEmpregador({ doc, rel, pessoas, tabela, tabelaAgrupada, cor: navy, folga: azul });
+  else if (quadro) renderPdfQuadro({ doc, rel, pessoas, tabela, tabelaAgrupada, cor: navy, folga: azul, textoFolga: tema.textoFolga, ordem });
   else
     for (let pi = 0; pi < pessoas.length; pi++) {
       if (pi || empregador) nova();

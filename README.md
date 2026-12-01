@@ -4,6 +4,12 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Quebras de página por função nos relatórios PDF — 01/12/2026
+
+- **Quadro da escala (agrupado por função):** uma função (título e colaboradores) não fica dividida entre páginas; se não couber no resto da página, vai inteira para a próxima, com o título da semana repetido como “(continuação)” e o cabeçalho da tabela. O título da semana fica sempre junto do primeiro grupo. Em ordem alfabética, cada colaborador fica inteiro na página.
+- **PDF do empregador:** colaboradores agrupados por função (título com a quantidade) e, dentro dela, pelo nome. A função inteira vai para a próxima página quando não cabe; se ela for maior que uma página, cada colaborador fica com todas as suas linhas na mesma página.
+- Implementação: `tabelaAgrupada` em `export/pdf.js` mede cada grupo antes de desenhar (página de medição com a mesma largura) e decide a quebra.
+
 ## Resultado da busca recolhível e campo de admissão — 01/12/2026
 
 - **Buscar ajustes de cobertura:** todas as informações do resultado (resumo, indicadores, limites, explicação da busca, prévia das alterações e conferências) ficam numa seção recolhível, com um resumo das lacunas no título. Os botões de ação (buscar, cancelar, desfazer e **Aplicar ajustes sugeridos**) ficam fora dela. A seção vem aberta e a escolha de recolher é lembrada neste navegador. O registro da última busca aplicada também fica recolhível.
