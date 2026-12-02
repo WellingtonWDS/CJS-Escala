@@ -21,7 +21,7 @@ for(const [empresa,quantos] of [[0,3],[1,2],[2,3],[3,3]]) for(let modelo=0;model
   if(d.tipo==='cobertura') assert.equal(rel.lacunas.length,0);
   else assert.ok(rel.lacunas.length>0);
   if(empresa===2) {
-   assert.throws(()=>converter(s,s.destinoConversao),/conversão atual atende à origem 6/);
+   assert.throws(()=>converter(s,s.destinoConversao),/parte de quem hoje trabalha em 6×1/);
    if(d.tipo==='contratacao') assert.equal(diagnosticar(s,escala.resultado).status,'capacidade_insuficiente');
   } else {
    const c=converter(s,s.destinoConversao);

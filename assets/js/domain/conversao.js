@@ -378,14 +378,23 @@ export function converterEscala(state, opcoes = {}) {
     const erros = validarRestricoes(c);
     if (erros.length) throw new Error(`${c.nome}: ${erros.join(" ")}`);
   }
+  // A proposta 5×2 parte da escala 6×1: horários individuais em uso precisam ter seis
+  // dias de trabalho e uma folga na semana. Lista quem impede a conversão e por quê.
+  const foraDo6x1 = [];
   for (const c of state.colaboradores)
     if (perfilAtivo(c)) {
       verificarPerfil(c);
-      if (c.quadroDominio.tipo === "ciclo" || c.quadroDominio.modelo !== "6x1")
-        throw new Error(
-          "A conversão atual atende à origem 6×1. O quadro importado contém jornadas semanais ou ciclos diferentes; preserve esses regimes na prévia e revise o grupo a converter.",
-        );
+      const p = c.quadroDominio;
+      if (p.tipo === "ciclo") foraDo6x1.push(`${c.nome} (regime em ciclo, ex.: 12×36)`);
+      else if (p.modelo !== "6x1") {
+        const dias = Object.values(p.semana || {}).filter((h) => h.status === "trabalho" || h.status === "compensado").length;
+        foraDo6x1.push(`${c.nome} (${dias} dia${dias === 1 ? "" : "s"} de trabalho por semana${dias === 5 ? " — já é 5×2" : ""})`);
+      }
     }
+  if (foraDo6x1.length)
+    throw new Error(
+      `A proposta 5×2 parte de quem hoje trabalha em 6×1 (seis dias de trabalho e uma folga na semana). ${foraDo6x1.length === 1 ? "Este colaborador está" : "Estes colaboradores estão"} com o horário individual em uso, mas fora desse modelo: ${foraDo6x1.slice(0, 8).join("; ")}${foraDo6x1.length > 8 ? `; e mais ${foraDo6x1.length - 8}` : ""}. Para gerar, em Configuração › Colaboradores, desmarque “Usar este horário individual na geração e cobertura” dessas pessoas (elas passam a seguir a Jornada da empresa) ou ajuste o horário individual para seis dias de trabalho e uma folga.`,
+    );
   if (
     state.tipoEscala !== "6x1" &&
     !state.colaboradores.every(

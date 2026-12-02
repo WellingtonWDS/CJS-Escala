@@ -299,7 +299,7 @@ test("regimes mistos não são convertidos silenciosamente em 6x1", async () => 
         fase: "automatico",
         folgas: "distribuir",
       }),
-    /ciclos diferentes/,
+    /regime em ciclo, ex.: 12×36/,
   );
 });
 test("preparação é atômica, evita duplicatas e separa configurações de empresas", async () => {
@@ -375,4 +375,26 @@ test("exportação protege texto literal que começa como fórmula de planilha",
   assert.equal(csvCell("=1+1"), "'=1+1");
   assert.equal(csvCell(" @SUM(A1)"), "' @SUM(A1)");
   assert.equal(csvCell(-2), "-2");
+});
+
+test("conversão bloqueada lista quem está com horário individual fora do 6×1 e como resolver", async () => {
+  const s = await estado("misto");
+  s.colaboradores = s.colaboradores.filter((c) => c.quadroDominio?.tipo === "ciclo");
+  s.colaboradores.forEach((c) => {
+    c.quadroDominio.ancora = "2026-10-01";
+    atualizar(c);
+  });
+  const ativos = s.colaboradores.filter((c) => c.quadroDominio && c.quadroDominio.ativo !== false);
+  const fora = ativos.filter((c) => c.quadroDominio.tipo === "ciclo" || c.quadroDominio.modelo !== "6x1");
+  assert.ok(fora.length);
+  let mensagem = "";
+  try { converter(s, { periodo: "2028-02", fase: "automatico", folgas: "distribuir" }); } catch (e) { mensagem = e.message; }
+  assert.match(mensagem, /parte de quem hoje trabalha em 6×1/);
+  assert.ok(mensagem.includes(fora[0].nome), "nomeia quem trava");
+  assert.match(mensagem, /desmarque “Usar este horário individual na geração e cobertura”/);
+  // Desmarcando o horário individual dessas pessoas, a trava sai (seguem a Jornada da empresa).
+  for (const c of fora) c.quadroDominio.ativo = false;
+  let depois = "";
+  try { converter(s, { periodo: "2028-02", fase: "automatico", folgas: "distribuir" }); } catch (e) { depois = e.message; }
+  assert.doesNotMatch(depois, /parte de quem hoje trabalha em 6×1/);
 });
