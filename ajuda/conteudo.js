@@ -84,11 +84,11 @@ export const MODULOS = [
     titulo: "Folgas e domingos",
     descricao: "Como as folgas são distribuídas e quais regras são absolutas.",
     assuntos: [
-      ["modelos", "Modelos de folga", "Rodízio, revezamento quinzenal do sábado e sábado e domingo fixos."],
-      ["dias-permitidos", "Dias permitidos para a rotação", "Dias respeitados à risca na proposta e na busca de ajustes."],
-      ["domingo-lei", "Domingo de repouso previsto em lei", "Comércio a cada 3 semanas, mulheres a cada 2, demais a cada 4."],
-      ["equilibrio-domingos", "Equilíbrio dos domingos por função", "Como o sistema reparte os domingos dentro de cada função."],
-      ["selecao-massa", "Selecionar todos / remover seleção", "Atalhos de seleção em dias, funções e feriados."],
+      ["modelos", "Modelos de folga", "Rodízio, revezamento quinzenal do sábado e sábado e domingo fixos.", true],
+      ["dias-permitidos", "Dias permitidos para a rotação", "Dias respeitados à risca na proposta e na busca de ajustes.", true],
+      ["domingo-lei", "Domingo de repouso previsto em lei", "Comércio a cada 3 semanas, mulheres a cada 2, demais a cada 4.", true],
+      ["equilibrio-domingos", "Equilíbrio dos domingos por função", "Como o sistema reparte os domingos dentro de cada função.", true],
+      ["selecao-massa", "Selecionar todos / remover seleção", "Atalhos de seleção em dias, funções e feriados.", true],
     ],
   },
   {

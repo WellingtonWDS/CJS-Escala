@@ -382,6 +382,7 @@ try {
  if (rodar("colaboradores")) await capturasColaboradores();
  if (rodar("instrumentos")) await capturasInstrumentos();
  if (rodar("jornada")) await capturasJornada();
+ if (rodar("folgas")) await capturasFolgas();
 } finally {
   await browser.close();
   servidor.close();
@@ -1259,5 +1260,99 @@ async function capturasJornada() {
     { sel: "#janelas-almoco-adicionar", n: 5 },
   ]);
   await foto(page, "almoco");
+  await ctx.close();
+}
+
+// ── Módulo "Folgas e domingos" ─────────────────────────────────────────────
+async function capturasFolgas() {
+  await pasta("folgas");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 0);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const etapa = async (id) => { await page.locator(`[data-etapa-link="${id}"]`).click(); await page.waitForTimeout(500); await page.evaluate(() => scrollTo(0, 0)); };
+  await etapa("sec-folgas");
+  await page.selectOption("#folga-tipo", "rotativa");
+  await page.waitForTimeout(300);
+
+  // Visão geral da etapa.
+  await page.setViewportSize({ width: 1440, height: 1250 });
+  await marcar(page, [
+    { sel: "#folga-tipo", n: 1 },
+    { sel: "#folga-tipo-bloqueios", n: 2 },
+    { sel: "#folga-dias-permitidos", n: 3 },
+    { sel: "#folga-cobertura", n: 4 },
+    { sel: "#folga-modelo-explicacao", n: 5 },
+    { sel: "#domingos-config", n: 6 },
+  ]);
+  await foto(page, "folgas");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Dias permitidos para a rotação (sem a segunda-feira).
+  await page.locator('#folga-dias-permitidos [data-day="1"][aria-pressed="true"]').click().catch(() => {});
+  await page.waitForTimeout(300);
+  await topo("#folga-dias-wrap", 120);
+  await marcar(page, [
+    { sel: "#folga-dias-label", n: 1 },
+    { sel: "#folga-dias-permitidos", n: 2 },
+    { sel: '#folga-dias-wrap [data-sel-acao="todos"]', n: 3 },
+    { sel: '#folga-dias-wrap [data-sel-acao="nenhum"]', n: 4, lado: "dir" },
+    { sel: "#folga-modelo-explicacao", n: 5 },
+  ]);
+  await foto(page, "dias-permitidos");
+
+  // Folgas fixas.
+  await page.selectOption("#folga-tipo", "fixa");
+  await page.waitForTimeout(400);
+  await topo("#folga-tipo", 120);
+  await marcar(page, [
+    { sel: "#folga-tipo", n: 1 },
+    { sel: "#folga-dias-label", n: 2 },
+    { sel: "#folga-modelo-explicacao", n: 3 },
+  ]);
+  await foto(page, "folgas-fixas");
+  await page.selectOption("#folga-tipo", "rotativa");
+  await page.waitForTimeout(300);
+
+  // Domingos: comércio e autorização.
+  await page.locator("#tg-comercio").check();
+  await page.waitForTimeout(300);
+  await topo("#domingos-config", 120);
+  await marcar(page, [
+    { sel: "#domingos-config > p", n: 1 },
+    { sel: "#tg-comercio", n: 2, pad: 6 },
+    { sel: "#tg-domingos-autorizados", n: 3, pad: 6 },
+  ]);
+  await foto(page, "domingos");
+  await page.locator("#tg-comercio").uncheck();
+
+  // Folgas da proposta: revezamento quinzenal do sábado.
+  await etapa("sec-gerar");
+  await page.selectOption("#conversao-folgas", "quinzenal");
+  await page.waitForTimeout(400);
+  await topo("#conversao-periodo", 160);
+  await marcar(page, [
+    { sel: "#conversao-folgas", n: 1 },
+    { sel: "#conversao-folgas-ajuda", n: 2 },
+    { sel: "#conversao-consecutiva", n: 3 },
+  ]);
+  await foto(page, "proposta-quinzenal");
+
+  // Seleção em massa nos dias operacionais (Jornada).
+  await etapa("sec-jornada");
+  await topo("#dias-trabalho-wrap", 120);
+  await marcar(page, [
+    { sel: "#weekday-picker", n: 1 },
+    { sel: '#dias-trabalho-wrap [data-sel-acao="todos"]', n: 2 },
+    { sel: '#dias-trabalho-wrap [data-sel-acao="nenhum"]', n: 3, lado: "dir" },
+  ]);
+  await foto(page, "selecao-massa");
   await ctx.close();
 }
