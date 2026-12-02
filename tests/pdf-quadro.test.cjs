@@ -71,7 +71,9 @@ test("quebras de página: uma função não fica dividida entre páginas (quadro
   }
   // Empregador: cada colaborador com todas as suas linhas na mesma página.
   const empregador = paginas(await criarPdf(rel, rel.pessoas, { libs, empregador: true }));
-  const resumo = empregador.filter((p) => /Atendente \\\(6\\\)|Padeiro \\\(6\\\)/.test(p) || /Demo \d+/.test(p));
+  // As páginas do resultado da proposta (antes e depois por colaborador) vêm antes da escala.
+  const resumo = empregador.filter((p) => !/Antes e depois|Resultado da proposta|Premissas e ajustes/.test(p))
+    .filter((p) => /Atendente \\\(6\\\)|Padeiro \\\(6\\\)/.test(p) || /Demo \d+/.test(p));
   for (const p of rel.pessoas) {
     const comNome = resumo.slice(0, 3).filter((pg) => pg.includes(p.nome));
     assert(comNome.length <= 1, `${p.nome} dividido entre páginas`);

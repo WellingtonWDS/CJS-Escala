@@ -5,14 +5,9 @@ import { renderDiagnosticoEquipe } from "./diagnostico-equipe.js";
 import { analisarRateioSemanal } from "../domain/rateio-semanal.js";
 import { consecutivosNoMes } from "../domain/folga-consecutiva.js";
 import { janelasAlmoco } from "../domain/politica-intervalo.js";
+import { TITULOS_RESULTADO, cargaHoras as carga, horariosTexto, textoSugestaoContratacao, tituloResultado, baseResultado, proximoPasso } from "../shared/resultado-proposta.js";
 
-const titulos = {
-  suficiente: "O quadro atual é suficiente para cobrir a operação informada nesta proposta 5×2.",
-  insuficiente: "O quadro atual é insuficiente para manter esta operação nas condições cadastradas.",
-  ajustes: "A proposta precisa de ajustes de horários ou distribuição.",
-  incompativel: "A operação está coberta, mas há incompatibilidades a corrigir.",
-  nao_avaliada: "Ainda não é possível concluir se o quadro atual é suficiente.",
-};
+const titulos = TITULOS_RESULTADO;
 const motivosRateio = {
   aplicado: "Carga semanal distribuída nos horários da proposta.",
   janela: "Os horários disponíveis não comportam todo o alvo semanal; reveja a janela de trabalho, os dias permitidos e o intervalo mínimo aplicável.",
@@ -23,23 +18,10 @@ const motivosRateio = {
 const numeros = (m) => `<div class="diagnostico-indicadores"><button type="button" data-conv-ir="analise" data-alerta="${m.faltantesDepois > 0}"><span>Horas-pessoa descobertas</span><strong>${fmtHoras(m.faltantesDepois)}</strong><small>Antes: ${fmtHoras(m.faltantesAntes)}</small></button><button type="button" data-conv-ir="atencao" data-erro="${m.erros > 0}"><span>Incompatibilidades</span><strong>${m.erros}</strong><small>Conferir antes de adotar</small></button><button type="button" data-conv-ir="atencao" data-alerta="${m.pendencias > 0}"><span>Alertas e pendências</span><strong>${m.pendencias}</strong><small>Detalhes na validação da escala</small></button></div>`;
 export function renderResumoConversao(c) {
   const m = c.comparacao, inferida = m.baseCobertura === "escala_atual";
-  return `<section class="diagnostico-executivo" data-situacao="${c.desatualizada ? "ajustes" : e(m.status)}" aria-label="Resumo da proposta"><div class="diagnostico-executivo-texto"><span class="diagnostico-etiqueta">${c.desatualizada ? "Recalcular proposta" : "Decisão sobre a nova escala"}</span><h3>${c.desatualizada ? "Comparação desatualizada — conclusão suspensa." : inferida && m.status === "insuficiente" ? "Para manter a presença atual, será necessário reforçar a equipe ou rever a operação." : inferida && m.status === "suficiente" ? "A proposta mantém a presença observada na escala atual." : titulos[m.status]}</h3><p>${inferida ? "Referência estimada a partir dos horários efetivamente trabalhados na escala atual. Não é uma demanda operacional confirmada; os intervalos não contam como presença. A conclusão vale se a empresa precisar manter essa mesma cobertura." : "Análise das faixas, funções e quantidades informadas na cobertura operacional."}</p></div>${numeros(m)}<p class="diagnostico-proximo"><b>Próximo passo:</b> ${c.desatualizada ? "Gere uma nova proposta antes de decidir ou exportar." : m.erros ? "Corrija as incompatibilidades da escala. Depois, reavalie os horários descobertos." : m.status === "insuficiente" ? "Confira as funções e horários indicados no diagnóstico. Planeje reforço, cobertura parcial ou revisão da operação; o pico de faltantes não é o total exato de contratações." : m.faltantesDepois ? "Teste os ajustes de cobertura e revise as disponibilidades. Lacunas de distribuição, isoladamente, não comprovam necessidade de contratar." : "Confira a grade e os intervalos antes de salvar e compartilhar."}</p>${c.desatualizada ? "" : contratacao(m)}</section>`;
+  return `<section class="diagnostico-executivo" data-situacao="${c.desatualizada ? "ajustes" : e(m.status)}" aria-label="Resumo da proposta"><div class="diagnostico-executivo-texto"><span class="diagnostico-etiqueta">${c.desatualizada ? "Recalcular proposta" : "Decisão sobre a nova escala"}</span><h3>${e(tituloResultado(c))}</h3><p>${e(baseResultado(m))}</p></div>${numeros(m)}<p class="diagnostico-proximo"><b>Próximo passo:</b> ${e(proximoPasso(c))}</p>${c.desatualizada ? "" : contratacao(m)}</section>`;
 }
 /** Contratação: sugestão para incluir na proposta, as pessoas já incluídas e a
  * simulação manual (sempre disponível, mesmo sem falta de capacidade). */
-/** Carga contratual: "21h45", "30h". */
-const carga = (h) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`; };
-const SIGLAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-/** "Seg a Sex 10:00–14:00; Sáb 08:00–14:00": agrupa dias seguidos com o mesmo horário. */
-function horariosTexto(horarios) {
-  const grupos = [];
-  for (const h of [...horarios].sort((a, b) => ((a.dia + 6) % 7) - ((b.dia + 6) % 7))) {
-    const g = grupos.at(-1), faixa = `${h.entrada}–${h.saida}`;
-    if (g && g.faixa === faixa && (g.ultimo + 1) % 7 === h.dia) { g.ultimo = h.dia; g.n++; }
-    else grupos.push({ primeiro: h.dia, ultimo: h.dia, faixa, n: 1 });
-  }
-  return grupos.map((g) => `${SIGLAS[g.primeiro]}${g.n > 1 ? ` a ${SIGLAS[g.ultimo]}` : ""} ${g.faixa}`).join("; ");
-}
 function contratacao(m) {
   const incluidos = m.contratados || [], sugestao = m.contratacaoSugerida || [];
   let bloco = "";
@@ -53,9 +35,7 @@ function contratacao(m) {
   const topo = descoberto.find((d) => d.sugestao.length);
   const funcaoPadrao = topo && funcoes.some((f) => f.toLocaleLowerCase("pt-BR") === topo.funcao.toLocaleLowerCase("pt-BR")) ? topo.funcao : funcoes[0];
   const horasPadrao = topo?.sugestao[0]?.horasSemana || m.cargaContratacao || 40;
-  const textoSugestao = (d) => d.sugestao.length
-    ? d.sugestao.map((x) => `${x.quantidade} pessoa${x.quantidade > 1 ? "s" : ""} de ${carga(x.horasSemana)}/semana${x.horarios?.length ? ` (${horariosTexto(x.horarios)})` : ""}`).join(" + ")
-    : "Menos de 2h por semana: ajuste horários em vez de contratar";
+  const textoSugestao = textoSugestaoContratacao;
   const resumo = descoberto.length
     ? `<div class="conv-simular-resumo"><p><b>Horas-pessoa descobertas por função</b> no mês da proposta, com a sugestão de contratação. Para cada pessoa, o sistema sugere o horário de cada dia onde a função fica descoberta (turno mínimo de 4h, com a pausa legal) e a carga semanal que cabe nesses horários em até cinco dias, limitada a ${m.cargaContratacao || 40}h. Quando faltam várias pessoas ao mesmo tempo, cada contratação cobre uma camada.</p>
       <table data-conv-descoberto><thead><tr><th scope="col">Função</th><th scope="col">Descobertas no mês</th><th scope="col">Pior semana</th><th scope="col">Faltam ao mesmo tempo</th><th scope="col">Sugestão</th><th scope="col"><span class="conv-sr">Ação</span></th></tr></thead><tbody>

@@ -3,6 +3,8 @@
 import { dateFromKey, formatDateBR, getMonday, addDays, isoDate } from "../domain/datas-horas.js";
 
 const DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+// Pessoas a contratar (simulação): mesmo destaque laranja do relatório da equipe.
+const DESTAQUE = { fill: [255, 237, 213], text: [154, 52, 18] };
 const chave = (d) => isoDate(d.getFullYear(), d.getMonth(), d.getDate());
 const curta = (iso) => formatDateBR(dateFromKey(iso)).slice(0, 5);
 
@@ -31,7 +33,15 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupa
     : "Cada célula mostra o horário de trabalho e o intervalo (Int.), ou a situação do dia.", 13, y);
   y += 4.5;
   doc.text(porFuncao ? "Colaboradores agrupados pela função principal e, em cada função, em ordem alfabética." : "Colaboradores em ordem alfabética.", 13, y);
-  y += 6;
+  y += 4.5;
+  const contratar = pessoas.filter((p) => p.aContratar).length;
+  if (contratar) {
+    doc.setTextColor(...DESTAQUE.text);
+    doc.text(`Em destaque laranja: ${contratar} pessoa(s) a contratar incluída(s) na simulação.`, 13, y);
+    doc.setTextColor(40, 52, 66);
+    y += 4.5;
+  }
+  y += 1.5;
   // Semanas (segunda a domingo) que contêm dias do período do relatório.
   const datas = [...new Set(pessoas.flatMap((p) => p.quadro.map((d) => d.data)))].sort();
   const semanas = [];
@@ -58,7 +68,7 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupa
         return dia ? { content: dia.texto, folga: !dia.trabalho } : { content: "", fora: true };
       });
       // Agrupado por função, a função já está no título do grupo.
-      grupo.push([{ content: `${n + 1}. ${p.nome}${p.cargo && !porFuncao ? `\n${p.cargo}` : ""}` }, ...celulas]);
+      grupo.push([{ content: `${n + 1}. ${p.nome}${p.cargo && !porFuncao ? `\n${p.cargo}` : ""}${p.aContratar ? "\nA contratar" : ""}`, contratar: p.aContratar }, ...celulas]);
     });
     const opcoes = {
       styles: { font: "helvetica", fontSize: 7.6, cellPadding: 1.6, overflow: "linebreak", valign: "middle", halign: "center", lineColor: [214, 223, 232], lineWidth: 0.15 },
@@ -70,6 +80,11 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupa
         if (d.row.raw[0]?.grupo) {
           Object.assign(d.cell.styles, { halign: "left", fontStyle: "bold", fillColor: [232, 239, 247], textColor: cor, fontSize: 8.4 });
           return;
+        }
+        if (d.row.raw[0]?.contratar) {
+          d.cell.styles.fillColor = DESTAQUE.fill;
+          d.cell.styles.textColor = DESTAQUE.text;
+          if (d.column.index === 0 || !d.row.raw[d.column.index]?.folga) return;
         }
         if (d.column.index === 0) return;
         const raw = d.row.raw[d.column.index];

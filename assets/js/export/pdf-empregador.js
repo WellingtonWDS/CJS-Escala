@@ -6,7 +6,13 @@ import {
   agruparLacunas,
 } from "./resumo-empregador.js";
 import { ordenarQuadro } from "./pdf-quadro.js";
+import { fmtHoras, minToTime } from "../domain/datas-horas.js";
+import { janelasAlmoco } from "../domain/politica-intervalo.js";
+import { tituloResultado, baseResultado, proximoPasso, textoContratacao, textoSugestaoContratacao, cargaHoras } from "../shared/resultado-proposta.js";
 const NAVY_PADRAO = [15, 40, 68];
+// Pessoas a contratar (simulação): destaque em laranja nos relatórios.
+export const DESTAQUE_CONTRATAR = { fill: [255, 237, 213], text: [154, 52, 18] };
+const corStatus = { suficiente: [17, 117, 76], insuficiente: [180, 40, 40], ajustes: [154, 95, 15], incompativel: [154, 95, 15] };
 const corSituacao = (s) =>
   s === "Horas OK"
     ? [17, 117, 76]
@@ -88,6 +94,105 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
   }
   const horarios = agruparHorarios(rel, pessoas),
     conferencias = agruparConferencias(pessoas, rel.fixa);
+  const contratar = new Set(pessoas.flatMap((p, i) => (p.aContratar ? [`${i + 1}. ${p.nome}`] : [])));
+  const destacar = (d) => {
+    if (d.section === "body" && contratar.has(String(d.row.raw[0]))) {
+      d.cell.styles.fillColor = DESTAQUE_CONTRATAR.fill;
+      d.cell.styles.textColor = DESTAQUE_CONTRATAR.text;
+      return true;
+    }
+    return false;
+  };
+  if (rel.resultado?.comparacao) {
+    resultadoProposta(rel.resultado);
+    nova();
+  }
+  function resultadoProposta(c) {
+    const m = c.comparacao, g = rel.config.escalaGerada, config = rel.config;
+    texto("Resultado da proposta", 15, { titulo: true });
+    texto(tituloResultado(c), 11, { titulo: true, cor: corStatus[m.status] || navy });
+    texto(baseResultado(m), 8.5);
+    quadro(["Horas-pessoa descobertas", "Incompatibilidades", "Alertas e pendências"],
+      [[`${fmtHoras(m.faltantesDepois)} (escala atual: ${fmtHoras(m.faltantesAntes)})`, String(m.erros), String(m.pendencias)]],
+      { columnStyles: { 0: { cellWidth: 110 }, 1: { cellWidth: 70 }, 2: { cellWidth: 90 } },
+        didParseCell(d) {
+          if (d.section !== "body") return;
+          const alerta = [m.faltantesDepois > 0, m.erros > 0, m.pendencias > 0][d.column.index];
+          if (alerta) d.cell.styles.textColor = d.column.index === 1 ? [180, 40, 40] : [154, 95, 15];
+          d.cell.styles.fontStyle = "bold";
+        } });
+    texto(`Próximo passo: ${proximoPasso(c)}`, 9);
+    const contratacao = textoContratacao(m);
+    if (contratacao) {
+      secao("Contratação", 24);
+      quadro(["Contratação na proposta"], [[contratacao]], {
+        columnStyles: { 0: { cellWidth: 270 } },
+        didParseCell(d) {
+          if (d.section !== "body") return;
+          d.cell.styles.fillColor = DESTAQUE_CONTRATAR.fill;
+          d.cell.styles.textColor = DESTAQUE_CONTRATAR.text;
+          d.cell.styles.fontStyle = "bold";
+        },
+      });
+      if ((m.contratados || []).length)
+        texto("As pessoas a contratar aparecem em destaque laranja na escala e na carga semanal. São fictícias: não entram na escala atual nem nos termos aditivos.", 8.5, { cor: DESTAQUE_CONTRATAR.text });
+    }
+    const descoberto = (m.descobertoPorFuncao || []).filter((d) => d.horasDescobertas > 0);
+    if (descoberto.length) {
+      secao("Horas-pessoa descobertas por função e sugestão de contratação", 34);
+      texto(`No mês da proposta. Para cada pessoa sugerida, o horário cobre os dias em que a função fica descoberta (turno mínimo de 4h, com a pausa legal), com carga semanal de até ${m.cargaContratacao || 40}h em até cinco dias. Lacunas que a busca de ajustes consegue fechar não exigem contratação.`, 8.5);
+      quadro(["Função", "Descobertas no mês", "Pior semana", "Faltam ao mesmo tempo", "Sugestão de contratação"],
+        descoberto.map((d) => [d.funcao, cargaHoras(d.horasDescobertas), cargaHoras(d.piorSemana), String(d.pico), textoSugestaoContratacao(d)]),
+        { columnStyles: { 0: { cellWidth: 55 }, 1: { cellWidth: 32 }, 2: { cellWidth: 28 }, 3: { cellWidth: 32 }, 4: { cellWidth: 123 } } });
+    }
+    if ((m.funcoes || []).length) {
+      secao("Capacidade por função no período", 30);
+      quadro(["Função", "Demanda (h-pessoa)", "Trabalho proposto (h)", "Lacunas (h-pessoa)", "Pico de faltantes", "Explicação"],
+        m.funcoes.map((f) => [f.funcao, fmtHoras(f.necessarias), fmtHoras(f.disponiveis), fmtHoras(f.faltantes), String(f.pico),
+          f.insuficiencias.join(" ") || (f.faltantes ? "Revise a distribuição: insuficiência do quadro não comprovada." : "Referência atendida.")]),
+        { columnStyles: { 0: { cellWidth: 50 }, 1: { cellWidth: 30 }, 2: { cellWidth: 30 }, 3: { cellWidth: 30 }, 4: { cellWidth: 22 }, 5: { cellWidth: 108 } } });
+    }
+    if ((m.pessoas || []).length) {
+      secao(rel.fixa ? "Antes e depois por colaborador — semana recorrente" : "Antes e depois por colaborador — mesmo mês da proposta", 30);
+      const nomesContratar = new Set((m.contratados || []).map((x) => x.nome));
+      quadro(["Colaborador", "Função", "Horas 6×1 » 5×2", "Dias de trabalho", "Dias sem trabalho", "Semanas abaixo do alvo"],
+        m.pessoas.map((p) => [p.nome, p.funcao || "Não informada", `${fmtHoras(p.horasAntes)} » ${fmtHoras(p.horasDepois)}`, `${p.diasAntes} » ${p.diasDepois}`, `${p.folgasAntes} » ${p.folgasDepois}`, String(p.deficits)]),
+        { columnStyles: { 0: { cellWidth: 70 }, 1: { cellWidth: 55 } },
+          didParseCell(d) {
+            if (d.section === "body" && nomesContratar.has(String(d.row.raw[0]))) {
+              d.cell.styles.fillColor = DESTAQUE_CONTRATAR.fill;
+              d.cell.styles.textColor = DESTAQUE_CONTRATAR.text;
+            }
+          } });
+    }
+    // Premissas e ajustes feitos na proposta (os mesmos da aba Análise).
+    const premissas = [];
+    const janelas = janelasAlmoco(config), fmt = (n) => minToTime(n % 1440);
+    premissas.push(janelas.length
+      ? `Início do almoço: ${janelas.map((j) => `${fmt(j.inicio)} às ${fmt(j.fim)}`).join("; ")} (aba Jornada).`
+      : "Janelas de início do almoço não preenchidas: a proposta usou a regra automática (almoço entre 3h e 6h após a entrada).");
+    if (g.sugestoesIntervalos?.length)
+      premissas.push(`${g.sugestoesIntervalos.length} intervalo(s) redistribuído(s) para equilibrar as pausas de cada função e manter a cobertura durante o almoço, dentro das janelas e regras de intervalo.`);
+    if (g.realocacoesHabilitados?.length)
+      premissas.push(`${g.realocacoesHabilitados.length} dia(s) com colaborador habilitado cobrindo outra função (só onde os titulares da função não bastam): ${[...new Set(g.realocacoesHabilitados.map((x) => `${x.nome} » ${x.para}`))].join("; ")}.`);
+    const dom = m.domingo?.depois;
+    if (dom?.pessoas)
+      premissas.push(!dom.operacional ? "A empresa não funciona aos domingos: o domingo já é um dos repousos de todos." :
+        `Repouso aos domingos: ${dom.comFolga} de ${dom.pessoas} colaborador(es) com ao menos um domingo de repouso no período (escala atual: ${m.domingo?.antes?.comFolga ?? 0}), distribuído de forma equilibrada em cada função.`);
+    if (config.folgasQuinzenal)
+      premissas.push("Revezamento quinzenal do sábado: em semanas alternadas, cada colaborador trabalha de segunda a sexta ou trabalha no sábado e folga em um dia útil; nas semanas com sábado a carga fica abaixo do alvo, sem reduzir salário nem carga contratual (art. 2º da EC 141).");
+    if (config.folgaConsecutiva?.ids?.length) {
+      const nome = (id) => config.colaboradores.find((x) => x.id === id)?.nome || id;
+      premissas.push(`Folga consecutiva a cada ${config.folgaConsecutiva.cadaMeses} meses: neste mês, com a segunda folga colada ao domingo: ${config.folgaConsecutiva.ids.map(nome).join(", ")}.`);
+    }
+    for (const t of m.jornadaCurta || []) premissas.push(t);
+    for (const t of m.avisos || []) premissas.push(t);
+    if (c.buscaParcial) premissas.push("A busca atingiu seu limite de processamento. As sugestões não comprovam que esta seja a melhor escala possível nem que toda lacuna exija contratação.");
+    if (premissas.length) {
+      secao("Premissas e ajustes da proposta", 24);
+      for (const t of premissas) texto(`• ${t}`, 8.5);
+    }
+  }
   const erros = pessoas.reduce(
     (n, p) => n + p.ocorrencias.filter((i) => i.severidade === "erro").length,
     0,
@@ -111,6 +216,8 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
       ? "Dias da semana agrupados por horários iguais. O padrão não considera feriados."
       : "Os números na coluna Dias indicam os dias do mês do cabeçalho. Datas com horários e situações iguais ficam reunidas.",
   );
+  if (contratar.size)
+    texto(`Em destaque laranja: ${contratar.size} pessoa(s) a contratar incluída(s) na simulação.`, 9, { cor: DESTAQUE_CONTRATAR.text });
   quadro(
     [
       "Colaborador",
@@ -148,6 +255,7 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
         7: { cellWidth: 49 },
       },
       didParseCell(d) {
+        if (destacar(d)) return;
         if (d.section === "body" && String(d.row.raw[2]).startsWith("Folga")) {
           d.cell.styles.fillColor = folga;
           d.cell.styles.textColor = navy;
@@ -186,6 +294,7 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
       {
         columnStyles: { 0: { cellWidth: 46 } },
         didParseCell(d) {
+          if (d.column.index === 0 && destacar(d)) return;
           if (d.section === "body" && d.column.index > 0) {
             const s = String(d.cell.raw).split("\n").at(-1);
             d.cell.styles.textColor = corSituacao(s);

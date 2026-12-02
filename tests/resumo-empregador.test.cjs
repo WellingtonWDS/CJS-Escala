@@ -259,3 +259,39 @@ test("cobertura ausente ou inválida não é apresentada como operação atendid
   assert(invalida.includes("Cobertura com avisos"));
   assert(!invalida.includes("Sem lacunas nas faixas cadastradas"));
 });
+
+test("PDF da proposta traz o resultado (horas-pessoa, contratação, capacidade, premissas) e destaca quem é a contratar", async () => {
+  const { converterEscala } = await import("../assets/js/domain/conversao.js");
+  const { createDefaultState } = await import("../assets/js/state/store.js");
+  const s = createDefaultState(new Date(2026, 10, 1));
+  s.colaboradores = [1, 2, 3, 4].map((i) => ({ id: i, nome: `Pessoa ${i}`, sexo: i % 2 ? "feminino" : "masculino", cargo: i < 4 ? "Caixa" : "Repositor", horasSemana: 44 }));
+  s.jornada = { entrada: "08:00", intInicio: "12:00", intFim: "13:00", saida: "18:00" };
+  s.janelasAlmoco = [{ inicio: "11:00", fim: "14:00" }];
+  s.coberturaAtiva = true;
+  s.demandasCobertura = [{ id: 1, funcao: "Caixa", inicio: "08:00", fim: "18:00", minimo: 3, diasSemana: [1, 2, 3, 4, 5, 6], incluirFeriados: false }];
+  const op = { periodo: "2027-02", fase: "automatico", folgas: "distribuir" };
+  const texto = (bytes) => Buffer.from(bytes).toString("latin1");
+  // Sem contratação: resultado e sugestão aparecem; nada em destaque.
+  let conv = converterEscala(s, op);
+  assert.ok(conv.comparacao.contratacaoSugerida.length);
+  let rel = relatorio({ ...s, conversao: conv }, { proposta: true, empresa: "Empresa Exemplo" });
+  assert.ok(rel.resultado.comparacao && !rel.pessoas.some((p) => p.aContratar));
+  let pdf = texto(await criarPdf(rel, rel.pessoas, { libs, empregador: true }));
+  for (const trecho of ["Resultado da proposta", "Horas-pessoa descobertas", "Capacidade por fun", "Antes e depois por colaborador", "Premissas e ajustes da proposta", "Próximo passo", "Contratação sugerida"])
+    assert.ok(pdf.includes(trecho), trecho);
+  assert.ok(!pdf.includes("Em destaque laranja"));
+  // Com a contratação incluída: destaque no relatório da equipe, no quadro e no PDF individual.
+  const contratacoes = conv.comparacao.descobertoPorFuncao.flatMap((d) => d.sugestao.flatMap((x) => Array.from({ length: x.quantidade }, () => ({ funcao: d.funcao, horasSemana: x.horasSemana, horarios: x.horarios }))));
+  conv = converterEscala(s, { ...op, contratacoes });
+  rel = relatorio({ ...s, conversao: conv }, { proposta: true, empresa: "Empresa Exemplo" });
+  assert.ok(rel.pessoas.filter((p) => p.aContratar).length === contratacoes.length);
+  pdf = texto(await criarPdf(rel, rel.pessoas, { libs, empregador: true }));
+  assert.ok(pdf.includes(`Inclui ${contratacoes.length} pessoa`));
+  assert.ok(pdf.includes("Em destaque laranja"));
+  assert.ok(texto(await criarPdf(rel, rel.pessoas, { libs, quadro: true })).includes("Em destaque laranja"));
+  assert.ok(texto(await criarPdf(rel, [rel.pessoas.find((p) => p.aContratar)], { libs })).includes("PESSOA A CONTRATAR"));
+  assert.ok(!texto(await criarPdf(rel, [rel.pessoas.find((p) => !p.aContratar)], { libs })).includes("PESSOA A CONTRATAR"));
+  // Escala atual: sem seção de resultado.
+  const atual = relatorio({ ...s, escalaGerada: conv.origem.escala, conversao: conv }, { proposta: false });
+  assert.equal(atual.resultado, null);
+});

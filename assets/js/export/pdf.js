@@ -1,5 +1,5 @@
 import { VERSAO_REGRAS, referenciaDia } from "../domain/ec141.js";
-import { renderPdfEmpregador } from "./pdf-empregador.js";
+import { renderPdfEmpregador, DESTAQUE_CONTRATAR } from "./pdf-empregador.js";
 import { renderPdfQuadro } from "./pdf-quadro.js";
 import { temaPdf, caixaLogo } from "./marca-pdf.js";
 export async function criarPdf(
@@ -84,6 +84,14 @@ export async function criarPdf(
       const primeiraPagina = doc.getNumberOfPages();
       let y = texto(p.nome, 49, 16);
       y = texto(`Função: ${p.cargo || "Não informada"}`, y);
+      if (p.aContratar) {
+        // Pessoa fictícia da simulação de contratação: faixa de destaque.
+        doc.setFillColor(...DESTAQUE_CONTRATAR.fill);
+        doc.rect(13, y - 4.5, 271, 7, "F");
+        doc.setFont("helvetica", "bold");
+        y = texto("PESSOA A CONTRATAR • simulação de contratação: horário e folgas sugeridos para a vaga; não entra nos termos aditivos.", y, 9, DESTAQUE_CONTRATAR.text);
+        doc.setFont("helvetica", "normal");
+      }
       const erros = p.ocorrencias.filter((i) => i.severidade === "erro").length;
       y = texto(
         erros

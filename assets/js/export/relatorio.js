@@ -83,6 +83,8 @@ export function prepararRelatorio(
       id: r.colaborador.id,
       nome: r.colaborador.nome,
       cargo: r.colaborador.cargo || "",
+      // Pessoa fictícia incluída na simulação de contratação: destacada nos relatórios.
+      aContratar: !!r.colaborador.aContratar,
       semanas,
       // Quadro da escala: uma célula por dia (horário e intervalo, ou a situação).
       quadro: dias.map((d) => {
@@ -149,6 +151,8 @@ export function prepararRelatorio(
         .join(" • ") ||
       "Empresa não informada",
     tipo: proposta ? "Proposta 5x2" : "Escala atual",
+    // Resultado da proposta (o mesmo da tela Conversão e comparação).
+    resultado: proposta ? { comparacao: structuredClone(state.conversao.comparacao), buscaParcial: !!state.conversao.buscaParcial, desatualizada: false } : null,
     periodo: fixa
       ? `Padrão semanal fixo • Referência jurídica: ${config.dataReferenciaFixa}`
       : `${MESES[config.mes]} / ${config.ano}`,
