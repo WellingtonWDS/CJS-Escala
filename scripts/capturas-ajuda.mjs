@@ -381,6 +381,7 @@ try {
  if (rodar("periodo")) await capturasPeriodo();
  if (rodar("colaboradores")) await capturasColaboradores();
  if (rodar("instrumentos")) await capturasInstrumentos();
+ if (rodar("jornada")) await capturasJornada();
 } finally {
   await browser.close();
   servidor.close();
@@ -1130,5 +1131,133 @@ async function capturasInstrumentos() {
     await marcar(page, [{ sel: "[data-ajuda-abono]", n: null, pad: 4 }]);
     await foto(page, "abono-feriado");
   } else console.log("aviso: abono de feriado não encontrado");
+  await ctx.close();
+}
+
+// ── Módulo "Jornada e funcionamento" ───────────────────────────────────────
+async function capturasJornada() {
+  await pasta("jornada");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 0);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  // Linha do interruptor (o checkbox em si é visualmente oculto).
+  await page.evaluate(() => {
+    for (const [id, nome] of [["tg-24h", "24h"], ["tg-horario-dia", "por-dia"], ["tg-turnos", "turnos"]])
+      document.getElementById(id).closest("label").parentElement.dataset.ajudaLinha = nome;
+  });
+  const alternar = (id) => page.evaluate((i) => document.getElementById(i).click(), id);
+  await page.locator('[data-etapa-link="sec-jornada"]').click();
+  await page.waitForTimeout(500);
+  await page.evaluate(() => scrollTo(0, 0));
+
+  // Visão geral da etapa.
+  await page.setViewportSize({ width: 1440, height: 1250 });
+  await marcar(page, [
+    { sel: '[data-ajuda-linha="24h"]', n: 1 },
+    { sel: "#jornada-padrao-grid", n: 2 },
+    { sel: '[data-ajuda-linha="por-dia"]', n: 3 },
+    { sel: '[data-ajuda-linha="turnos"]', n: 4 },
+    { sel: "#weekday-picker", n: 5 },
+    { sel: "#carga-semanal-msg", n: 6 },
+  ]);
+  await foto(page, "funcionamento");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Horário diferente por dia da semana.
+  await alternar("tg-horario-dia");
+  await page.waitForTimeout(500);
+  const sabado = '#jornada-por-dia-wrap input[data-day="6"]';
+  if (await page.locator(sabado).count()) {
+    for (const [campo, valor] of [["intInicio", ""], ["intFim", ""], ["saida", "13:00"]]) {
+      const alvo = page.locator(`${sabado}[data-field="${campo}"]`);
+      await alvo.fill(valor);
+      await alvo.dispatchEvent("change");
+    }
+  }
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.waitForTimeout(400);
+  await topo('[data-ajuda-linha="24h"]', 70);
+  await marcar(page, [
+    { sel: "#jornada-por-dia-wrap", n: 1 },
+    { sel: '#jornada-por-dia-wrap > div:last-child', n: 2 },
+    { sel: '[data-ajuda-linha="por-dia"]', n: 3 },
+  ]);
+  await foto(page, "horario-por-dia");
+  await alternar("tg-horario-dia");
+  await page.waitForTimeout(400);
+
+  // Dois turnos.
+  await alternar("tg-turnos");
+  await page.waitForTimeout(500);
+  await topo('[data-ajuda-linha="turnos"]', 90);
+  await marcar(page, [
+    { sel: '[data-ajuda-linha="turnos"]', n: 1 },
+    { sel: "#entrada-turno-b", n: 2 },
+    { sel: "#turnos-config > p", n: 3 },
+    { sel: "#turnos-resumo", n: 4 },
+  ]);
+  await foto(page, "dois-turnos");
+  await alternar("tg-turnos");
+  await page.waitForTimeout(400);
+
+  // Funcionamento 24 horas.
+  await alternar("tg-24h");
+  await page.waitForTimeout(500);
+  await topo('[data-ajuda-linha="24h"]', 70);
+  await marcar(page, [
+    { sel: '[data-ajuda-linha="24h"]', n: 1 },
+    { sel: "#aviso-24h", n: 2 },
+    { sel: "#jornada-padrao-grid", n: 3 },
+  ]);
+  await foto(page, "funcionamento-24h");
+  await alternar("tg-24h");
+  await page.waitForTimeout(400);
+
+  // Atividades fora do horário.
+  await page.locator("#tg-atividades-fora").check();
+  await page.waitForTimeout(400);
+  const margem = (i, campo, v) => page.locator(`#atividades-fora-lista [data-margem-campo="${campo}"]`).nth(i).fill(v).then(() => page.locator(`#atividades-fora-lista [data-margem-campo="${campo}"]`).nth(i).dispatchEvent("change"));
+  await margem(0, "margemAntes", "30");
+  await margem(1, "margemDepois", "45");
+  await page.evaluate(() => document.activeElement?.blur());
+  await topo("#margem-funcionamento", 70);
+  await marcar(page, [
+    { sel: "#tg-atividades-fora", n: 1, pad: 6 },
+    { sel: "#atividades-fora-lista [data-margem-linha]", n: 2 },
+    { sel: '#atividades-fora-lista [data-margem-campo="margemAntes"]', n: 3 },
+    { sel: '#atividades-fora-lista [data-margem-campo="margemDepois"]', n: 4, nth: 1 },
+  ]);
+  await foto(page, "atividades-fora");
+
+  // Almoço: duração e janelas.
+  await page.selectOption("#duracao-almoco", "60");
+  await page.waitForTimeout(300);
+  if (!(await page.locator("#janelas-almoco-lista [data-janela-almoco]").count())) await page.locator("#janelas-almoco-adicionar").click();
+  await page.locator("#janelas-almoco-adicionar").click();
+  await page.waitForTimeout(300);
+  const ultima = "#janelas-almoco-lista [data-janela-almoco]:last-child";
+  for (const [campo, valor] of [["inicio", "00:00"], ["fim", "03:00"]]) {
+    await page.locator(`${ultima} [data-janela-campo="${campo}"]`).fill(valor);
+    await page.locator(`${ultima} [data-janela-campo="${campo}"]`).dispatchEvent("change");
+  }
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.waitForTimeout(400);
+  await topo("#janelas-almoco", 60);
+  await marcar(page, [
+    { sel: "#duracao-almoco", n: 1 },
+    { sel: "#duracao-almoco-ajuda", n: 2 },
+    { sel: "#janelas-almoco-lista [data-janela-almoco]", n: 3 },
+    { sel: ultima, n: 4 },
+    { sel: "#janelas-almoco-adicionar", n: 5 },
+  ]);
+  await foto(page, "almoco");
   await ctx.close();
 }

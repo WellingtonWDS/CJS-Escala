@@ -71,12 +71,12 @@ export const MODULOS = [
     titulo: "Jornada e funcionamento",
     descricao: "Horários da empresa e de cada pessoa, intervalos e exceções.",
     assuntos: [
-      ["funcionamento", "Horário de funcionamento", "O limite da proposta e como ele é calculado por dia."],
-      ["horarios-dia", "Horários por dia da semana", "Diferenças como o sábado reduzido e dias sem expediente."],
-      ["turnos", "Dois turnos (A/B)", "Grupos de turno, alternância e o padrão fixo."],
-      ["noturno", "Jornadas noturnas e após a meia-noite", "Saída no dia seguinte, descansos e trabalho noturno."],
-      ["fora-horario", "Atividades fora do horário", "Abertura e fechamento por colaborador: minutos antes e depois."],
-      ["janelas-almoco", "Janelas de início do almoço", "Uma ou mais janelas, operação 24h e a pausa mínima."],
+      ["funcionamento", "Horário de funcionamento", "O limite da proposta e como ele é calculado por dia.", true],
+      ["horarios-dia", "Horários por dia da semana", "Diferenças como o sábado reduzido e dias sem expediente.", true],
+      ["turnos", "Dois turnos (A/B)", "Grupos de turno, alternância e o padrão fixo.", true],
+      ["noturno", "Jornadas noturnas e após a meia-noite", "Saída no dia seguinte, descansos e trabalho noturno.", true],
+      ["fora-horario", "Atividades fora do horário", "Abertura e fechamento por colaborador: minutos antes e depois.", true],
+      ["janelas-almoco", "Janelas de início do almoço", "Uma ou mais janelas, operação 24h e a pausa mínima.", true],
     ],
   },
   {
