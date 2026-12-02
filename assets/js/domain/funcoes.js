@@ -23,6 +23,12 @@ export const habilitadoPara = (c, funcao) =>
 export function funcaoDoDia(c, d) {
   return d.funcaoAlocada || c.cargo;
 }
+export const ehFuncaoPrincipal = (c, funcao) => normalizarFuncao(funcao) === normalizarFuncao(c.cargo);
+/** Minutos do dia trabalhados fora da função principal (função secundária habilitada). */
+export function minutosEmFuncaoSecundaria(c, d) {
+  if (!["T", "FE"].includes(d.status)) return 0;
+  return alocacoesDoDia(c, d).reduce((t, a) => t + (ehFuncaoPrincipal(c, a.funcao) ? 0 : Math.max(0, a.fimMin - a.inicioMin)), 0);
+}
 
 /** Alocações exclusivas no tempo. Pausas nunca são contadas como presença. */
 export function validarAlocacoesFuncao(c, d) {

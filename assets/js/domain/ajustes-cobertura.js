@@ -9,7 +9,7 @@ import { janelasDeclaradas as janelas } from "./disponibilidade.js";
 import { pausaMinimaPlanejada } from "./janelas-planejamento.js";
 import { otimizarCobertura, limitesCobertura, explicarLimites } from "./otimizador-cobertura.js";
 import { analisarCobertura, normalizarFuncao } from "./cobertura.js";
-import { habilitadoPara, funcaoDoDia, alocarFuncaoNoPeriodo, alocacoesDoDia, semAlocacoesFuncao } from "./funcoes.js";
+import { habilitadoPara, funcaoDoDia, alocarFuncaoNoPeriodo, alocacoesDoDia, semAlocacoesFuncao, minutosEmFuncaoSecundaria } from "./funcoes.js";
 import { createDomain } from "./index.js";
 import { configDoPerfil } from "./perfil-dominio.js";
 import {
@@ -504,6 +504,78 @@ function planejarSemanaCompensada(config, c, alvo, folga, outros, funcao) {
     ...alteracoes,
   ];
 }
+/** A função é ocupada primeiro por quem a tem como principal; a secundária só preenche o
+ * que faltar. A busca aceita a primeira melhoria e segue: uma alocação em função
+ * secundária pode ficar desnecessária depois de outros ajustes. Aqui cada dia alterado
+ * em função secundária volta à função de antes (sozinho, ou em par na troca cruzada
+ * entre duas pessoas) quando o total descoberto não aumenta nem o saldo contratual piora. No padrão fixo, o mesmo dia da semana muda junto. */
+function devolverAFuncaoPrincipal(config, escala, rel, alteracoes) {
+  const fixa = config.modeloEscala === "fixa";
+  const pessoa = new Map(escala.resultado.map((r) => [r.colaborador.id, r.colaborador]));
+  const funcaoDe = (a) => {
+    const c = pessoa.get(a.colaboradorId);
+    return c && trabalha(a.depois) ? minutosEmFuncaoSecundaria(c, a.depois) : 0;
+  };
+  const devolvido = (a) => {
+    const d = semAlocacoesFuncao({ ...a.depois });
+    delete d.funcaoAlocada;
+    if (a.antes.funcaoAlocada !== undefined) d.funcaoAlocada = a.antes.funcaoAlocada;
+    if (a.antes.alocacoesFuncao !== undefined) d.alocacoesFuncao = structuredClone(a.antes.alocacoesFuncao);
+    return d;
+  };
+  const grupo = (a) => !fixa ? [a] : [...alteracoes.values()].filter((b) => b.colaboradorId === a.colaboradorId &&
+    b.depois.weekday === a.depois.weekday && funcaoDe(b) > 0);
+  const deficit = deficitContratual(config, escala);
+  const tentar = (itens, novosDias = null) => {
+    const novos = itens.map((a, i) => {
+      const depois = novosDias ? novosDias[i] : devolvido(a);
+      // Igual ao dia original: restaura o próprio original (a alteração sai do plano).
+      return { ...a, depois: chaveDiaBusca(depois) === chaveDiaBusca(a.antes) ? structuredClone(a.antes) : depois };
+    });
+    const novo = substituir(escala, novos), cobertura = analisarCobertura(config, novo.resultado);
+    // Empate também devolve: a falta fica na função de quem é titular, não na secundária.
+    if (minutosFaltantes(cobertura) > minutosFaltantes(rel) || deficitContratual(config, novo) > deficit) return false;
+    if (novosDias && motivoInseguro(config, escala, novo, novos)) return false;
+    for (const a of novos) {
+      const k = `${a.colaboradorId}:${a.data}`;
+      if (chaveDiaBusca(a.depois) === chaveDiaBusca(a.antes)) alteracoes.delete(k);
+      else alteracoes.set(k, a);
+    }
+    escala = novo;
+    rel = cobertura;
+    return true;
+  };
+  for (let rodada = 0, mudou = true; mudou && rodada < 4; rodada++) {
+    mudou = false;
+    for (const a of [...alteracoes.values()]) {
+      if (!alteracoes.has(`${a.colaboradorId}:${a.data}`) || !(funcaoDe(a) > 0)) continue;
+      if (tentar(grupo(a))) mudou = true;
+    }
+    const restantes = [...alteracoes.values()].filter((a) => funcaoDe(a) > 0);
+    for (let i = 0; i < restantes.length; i++)
+      for (let j = i + 1; j < restantes.length; j++) {
+        const a = restantes[i], b = restantes[j];
+        if (a.data !== b.data || a.colaboradorId === b.colaboradorId) continue;
+        if (!alteracoes.has(`${a.colaboradorId}:${a.data}`) || !alteracoes.has(`${b.colaboradorId}:${b.data}`)) continue;
+        if (!(funcaoDe(alteracoes.get(`${a.colaboradorId}:${a.data}`)) > 0) || !(funcaoDe(alteracoes.get(`${b.colaboradorId}:${b.data}`)) > 0)) continue;
+        const ga = grupo(alteracoes.get(`${a.colaboradorId}:${a.data}`)), gb = grupo(alteracoes.get(`${b.colaboradorId}:${b.data}`));
+        if (tentar([...ga, ...gb])) { mudou = true; continue; }
+        // Troca cruzada com horários diferentes: cada um volta à própria função e assume o
+        // horário do outro (mesma carga), conferido pelas regras legais e de disponibilidade.
+        const da = alteracoes.get(`${a.colaboradorId}:${a.data}`).depois, db = alteracoes.get(`${b.colaboradorId}:${b.data}`).depois;
+        if (fixa || Math.abs((da.horas || 0) - (db.horas || 0)) > 1e-9) continue;
+        const horarioDe = (base, alvo, origem) => {
+          const d = devolvido(alvo);
+          for (const k of ["entradaMin", "saidaMin", "intervaloInicioMin", "intervaloFimMin", "intervaloMin", "horas"]) d[k] = origem[k];
+          d.jornadaAplicada = structuredClone(origem.jornadaAplicada);
+          return d;
+        };
+        const aa = alteracoes.get(`${a.colaboradorId}:${a.data}`), bb = alteracoes.get(`${b.colaboradorId}:${b.data}`);
+        if (tentar([aa, bb], [horarioDe(da, aa, db), horarioDe(db, bb, da)])) mudou = true;
+      }
+  }
+  return { escala, rel };
+}
 function* compensacaoSemanal(config, escala, lacuna) {
   const fixa = config.modeloEscala === "fixa";
   for (const r of escala.resultado) {
@@ -985,6 +1057,7 @@ export function buscarAjustesCobertura(config, opcoes = {}) {
       }
     if (!aceito) break;
   }
+  ({ escala, rel } = devolverAFuncaoPrincipal(config, escala, rel, alteracoes));
   progresso();
   const duracaoBuscaMs=Math.round(agora()-inicioBusca),limiteTempoAtingido=controle.esgotado();
   const explicacoes = [];
