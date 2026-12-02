@@ -126,6 +126,10 @@ if (session) {
   if (session.user) {
     const { initNavigation } = await import("./ui/navigation.js");
     initNavigation({ session, document, window, app, workspace, remote });
+    // Somente Admin: exportação do preenchimento para análise do suporte.
+    const { initExportarSuporte } = await import("./ui/exportar-suporte.js");
+    initExportarSuporte({ document, window, app, session,
+      contexto: () => ({ empresa: document.querySelector("[data-header-empresa-nome]")?.textContent || "" }) });
     document.querySelector("[data-footer-storage]").textContent = session.persistenceEnabled
       ? "Salve seus preenchimentos por empresa para mantê-los no servidor."
       : "Preenchimento salvo localmente neste navegador.";
