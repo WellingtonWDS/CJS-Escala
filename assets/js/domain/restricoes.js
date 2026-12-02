@@ -324,3 +324,31 @@ export function validarRestricoesEscala(c, dias, config) {
   }
   return out;
 }
+
+export const PARTES_RESTRICOES = {
+  periodos: "Férias, afastamentos e bloqueios por período",
+  diasIndisponiveis: "Dias da semana indisponíveis",
+  folgasObrigatorias: "Folgas obrigatórias toda semana",
+  horariosPermitidos: "Horários permitidos",
+};
+/** Copia partes das restrições de um colaborador para outro. "acrescentar" soma às
+ * condições do destino (sem repetir; no horário permitido do mesmo dia, vale o copiado);
+ * "substituir" troca as partes escolhidas pelas da origem. As demais partes ficam. */
+export function replicarRestricoes(origem, destino, partes, modo = "acrescentar") {
+  const de = origem.restricoes || {}, atual = structuredClone(destino.restricoes || {});
+  const novo = { periodos: [], diasIndisponiveis: [], folgasObrigatorias: [], horariosPermitidos: [], ...atual };
+  for (const parte of partes) {
+    if (!Object.hasOwn(PARTES_RESTRICOES, parte)) continue;
+    const copia = structuredClone(de[parte] || []);
+    if (modo === "substituir") { novo[parte] = copia; continue; }
+    if (parte === "horariosPermitidos") {
+      const dias = new Set(copia.map((h) => h.dia));
+      novo[parte] = [...(novo[parte] || []).filter((h) => !dias.has(h.dia)), ...copia];
+    } else if (parte === "periodos") {
+      const chave = (p) => `${p.tipo}|${p.inicio}|${p.fim}`;
+      const vistos = new Set((novo[parte] || []).map(chave));
+      novo[parte] = [...(novo[parte] || []), ...copia.filter((p) => !vistos.has(chave(p)))];
+    } else novo[parte] = [...new Set([...(novo[parte] || []), ...copia])].sort((a, b) => a - b);
+  }
+  return novo;
+}

@@ -630,3 +630,20 @@ test("aviso de operação sem pessoas reconhece ausência mesmo sem faixas de co
     ),
   );
 });
+
+test("replicar restrições: acrescentar soma sem repetir; substituir troca só as partes escolhidas", async () => {
+  const { replicarRestricoes, validarRestricoes } = await import("../assets/js/domain/restricoes.js");
+  const origem = { restricoes: { periodos: [{ tipo: "ferias", inicio: "2026-10-05", fim: "2026-10-09" }], diasIndisponiveis: [0, 3], folgasObrigatorias: [6], horariosPermitidos: [{ dia: 6, entrada: "08:00", saida: "12:00" }] } };
+  const destino = { restricoes: { periodos: [{ tipo: "ferias", inicio: "2026-10-05", fim: "2026-10-09" }], diasIndisponiveis: [3, 1], folgasObrigatorias: [], horariosPermitidos: [{ dia: 6, entrada: "09:00", saida: "11:00" }, { dia: 1, entrada: "10:00", saida: "16:00" }] } };
+  const somado = replicarRestricoes(origem, destino, ["periodos", "diasIndisponiveis", "horariosPermitidos"], "acrescentar");
+  assert.equal(somado.periodos.length, 1);
+  assert.deepEqual(somado.diasIndisponiveis, [0, 1, 3]);
+  assert.deepEqual(somado.folgasObrigatorias, []);
+  assert.deepEqual(somado.horariosPermitidos.map((h) => [h.dia, h.entrada]).sort(), [[1, "10:00"], [6, "08:00"]]);
+  assert.deepEqual(validarRestricoes({ restricoes: somado }), []);
+  const trocado = replicarRestricoes(origem, destino, ["diasIndisponiveis"], "substituir");
+  assert.deepEqual(trocado.diasIndisponiveis, [0, 3]);
+  assert.equal(trocado.horariosPermitidos.length, 2);
+  assert.deepEqual(replicarRestricoes(origem, {}, ["folgasObrigatorias"]).folgasObrigatorias, [6]);
+  assert.deepEqual(destino.restricoes.diasIndisponiveis, [3, 1], "não altera o destino original");
+});
