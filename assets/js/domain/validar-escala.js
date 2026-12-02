@@ -1,7 +1,7 @@
 import { planejamento5x2 } from "./janelas-planejamento.js";
 import { semanaComSabadoQuinzenal } from "./revezamento-quinzenal.js";
 import { habilitadoPara, funcaoDoDia, validarAlocacoesFuncao } from "./funcoes.js";
-import { contextoModelo, escalaFixa, colaboradorRecorrente } from "./modelo-escala.js";
+import { contextoModelo, escalaFixa, colaboradorRecorrente, periodosNoPadraoFixo } from "./modelo-escala.js";
 import { validarRestricoesEscala, ausenciaProgramada } from "./restricoes.js";
 import { politicaPlantaoDeclarada, temTrabalhoNoturno } from "./computo-cct.js";
 import { apurarCompensacaoHoras } from "./compensacao-horas.js";
@@ -710,10 +710,26 @@ export function createValidacao(state, jornada, feriados) {
     return isoDate(d.getFullYear(), d.getMonth(), d.getDate());
   };
 
+  // Padrão fixo: avisa como ficaram férias, afastamentos e bloqueios por período.
+  function avisosPeriodoFixo(colab) {
+    if (!escalaFixa(state) || state.perfilDominioId) return [];
+    const fmt = (d) => d.split("-").reverse().join("/");
+    return periodosNoPadraoFixo(colab, state).map((p) => {
+      const nome = { ferias: "Férias", afastamento: "Afastamento", folga: "Folga", indisponivel: "Indisponibilidade" }[p.tipo] || p.tipo;
+      return issue("PERIODO_PADRAO_FIXO", "pendencia", p.aplicado
+        ? `${nome} de ${fmt(p.inicio)} a ${fmt(p.fim)} alcança a semana de referência (${fmt(p.semana.inicio)} a ${fmt(p.semana.fim)}): no padrão fixo, a pessoa fica ausente nesses dias da semana em todas as semanas e não conta na cobertura. Ao retornar, gere o padrão com outra data de referência.`
+        : `${nome} de ${fmt(p.inicio)} a ${fmt(p.fim)} fica fora da semana de referência${p.semana ? ` (${fmt(p.semana.inicio)} a ${fmt(p.semana.fim)})` : ""}: o padrão fixo não considera datas, então a pessoa aparece trabalhando normalmente. Para planejar o mês com esse período, use a escala mensal dinâmica.`);
+    });
+  }
   function validarLegal(colab, dias, contexto = [], apuracao = []) {
     const modelo = contextoModelo(state);
-    if (modelo !== state) return createDomain(modelo).validarLegal(colaboradorRecorrente(colab), dias, contexto, apuracao);
-    if (escalaFixa(state)) colab = colaboradorRecorrente(colab);
+    if (modelo !== state) return createDomain(modelo).validarLegal(colab, dias, contexto, apuracao);
+    return [...avisosPeriodoFixo(colab), ...validarLegalBase(colab, dias, contexto, apuracao)];
+  }
+  function validarLegalBase(colab, dias, contexto = [], apuracao = []) {
+    const modelo = contextoModelo(state);
+    if (modelo !== state) return createDomain(modelo).validarLegal(colab, dias, contexto, apuracao);
+    if (escalaFixa(state)) colab = colaboradorRecorrente(colab, state);
     const individual = configDoPerfil(state, colab);
     if (individual)
       return createDomain(individual).validarLegal(

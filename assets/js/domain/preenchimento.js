@@ -49,7 +49,7 @@ export function pendenciasPreenchimento(state, destino) {
   for (const c of pessoas) {
     const campo = (f) => `#colab-list [data-id="${c.id}"][data-field="${f}"]`;
     const nome = String(c.nome || "").trim();
-    for (const erro of validarRestricoes(escalaFixa(state) ? colaboradorRecorrente(c) : c))
+    for (const erro of validarRestricoes(escalaFixa(state) ? colaboradorRecorrente(c, state) : c))
       add(
         "sec-config",
         `[data-restricoes="${c.id}"]`,

@@ -29,7 +29,7 @@ export const PAGINAS = {
     <tr><td><strong>O que representa</strong></td><td>Um mês real: cada data, com seus feriados e exceções individuais.</td><td>Um padrão de segunda a domingo que se repete em qualquer mês.</td></tr>
     <tr><td><strong>Período</strong></td><td>Mês, ano e, se quiser, o dia de início.</td><td>Uma data de referência, só para a conferência jurídica.</td></tr>
     <tr><td><strong>Feriados</strong></td><td>Etapa <em>Feriados</em> disponível.</td><td>Não se aplicam; a etapa some (7 etapas em vez de 8).</td></tr>
-    <tr><td><strong>Férias, afastamentos e admissão</strong></td><td>Aplicados nas datas informadas.</td><td>Não são aplicados ao padrão. As restrições semanais (dias e horários permitidos) são respeitadas.</td></tr>
+    <tr><td><strong>Férias, afastamentos e admissão</strong></td><td>Aplicados nas datas informadas.</td><td>Férias e afastamentos que alcançam a semana de referência deixam a pessoa ausente nesses dias em todo o padrão; os demais períodos e a admissão não alteram o padrão (há aviso). As restrições semanais (dias e horários permitidos) são respeitadas.</td></tr>
     <tr><td><strong>Fase legal e ACT/CCT</strong></td><td>Conferidos em cada data da escala.</td><td>Conferidos na data de referência.</td></tr>
     <tr><td><strong>Edição na grade</strong></td><td>Cada célula é um dia.</td><td>A alteração vale para o mesmo dia da semana em todo o padrão.</td></tr>
     <tr><td><strong>Proposta 5×2</strong></td><td>Para um mês escolhido, com todas as opções de folga.</td><td>Também fixa: uma semana recorrente, sem feriados.</td></tr>
@@ -54,7 +54,7 @@ ${legenda([
   "<em>Mensal fixa — mesmos horários e folgas toda semana</em>.",
   "Explicação: um padrão de segunda a domingo que se repete em qualquer mês.",
   "<strong>Data de referência para conferir legislação e ACT/CCT</strong>, no lugar de mês, ano e dia de início.",
-  "Orientações do padrão: quadro recorrente, sem datas ou feriados; férias, afastamentos e admissão não entram.",
+  "Orientações do padrão: quadro recorrente, sem datas ou feriados; férias e afastamentos só entram se alcançarem a semana de referência.",
 ])}
 <p>Use o padrão fixo quando a empresa trabalha com a <strong>mesma semana sempre</strong>, como uma loja em que cada pessoa folga no mesmo dia da semana e cumpre o mesmo horário. Ele gera um quadro de horário simples, válido para qualquer mês. Como funciona a data de referência: ${ver("periodo/data-referencia", "Data de referência (padrão fixo)")}.</p>
 
@@ -172,5 +172,5 @@ ${legenda(["Orientação da proposta fixa.", "<strong>Referência da mudança.</
   <li>Quando o ACT/CCT vencer ou for renovado: atualize a vigência na etapa Tipo de escala e confira a data de referência.</li>
   <li>Antes de entregar o quadro: confira se a data corresponde ao início real da escala na empresa.</li>
 </ul>
-${atencao("O padrão fixo não considera feriados, férias e afastamentos. Para aplicar o quadro em datas reais, confira também os feriados e as exceções do calendário, ou use a escala mensal dinâmica para o mês desejado.")}`,
+${atencao("O padrão fixo não considera feriados. Férias e afastamentos que alcançam a semana de referência deixam a pessoa ausente nesses dias da semana em todo o padrão (e fora da cobertura); períodos fora dessa semana não alteram o padrão, mas aparecem como aviso nos pontos de atenção. Para aplicar o quadro em datas reais, use a escala mensal dinâmica para o mês desejado.")}`,
 };

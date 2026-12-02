@@ -209,7 +209,7 @@ export function createGerador(state, jornada, feriados, validacao) {
     feriadosMap,
   ) {
     if (escalaFixa(state)) {
-      colab = colaboradorRecorrente(colab);
+      colab = colaboradorRecorrente(colab, state);
       feriadosMap = {};
     }
     verificarPerfil(colab);

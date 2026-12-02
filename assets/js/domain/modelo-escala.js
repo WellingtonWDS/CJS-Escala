@@ -37,14 +37,56 @@ export function contextoModelo(config) {
     contextoFixo: true,
     ano: date.getFullYear(), mes: date.getMonth(), diaInicio: 1,
     folgaTipo: "fixa",
-    colaboradores: config.colaboradores.map(colaboradorRecorrente),
+    colaboradores: config.colaboradores.map((c) => colaboradorRecorrente(c, config)),
   };
 }
 
-export function colaboradorRecorrente(colaborador) {
-  return colaborador.restricoes?.periodos?.length
-    ? { ...colaborador, restricoes: { ...colaborador.restricoes, periodos: [] } }
-    : colaborador;
+/** Semana de referência do padrão fixo (primeira semana completa do mês da data de
+ * referência), sem depender do restante do contexto. */
+function semanaReferenciaFixa(config) {
+  const ref = config?.dataReferenciaFixa;
+  if (!ref || !/^\d{4}-\d{2}-\d{2}$/.test(ref)) return null;
+  const date = dateFromKey(ref);
+  const primeira = new Date(date.getFullYear(), date.getMonth(), 1);
+  let inicio = getMonday(primeira);
+  if (inicio < primeira) inicio = addDays(inicio, 7);
+  return Array.from({ length: 7 }, (_, i) => addDays(inicio, i));
+}
+const chaveData = (d) => isoDate(d.getFullYear(), d.getMonth(), d.getDate());
+
+/** Restrições por data no padrão fixo. O padrão é uma semana que se repete; um período
+ * (férias, afastamento, bloqueio) que alcança a semana de referência vale, nos mesmos
+ * dias da semana, em todas as semanas do padrão — a pessoa não é escalada nem conta na
+ * cobertura nesses dias. Períodos fora da semana de referência não mudam o padrão (são
+ * avisados na validação). Sem a configuração, apenas retira os períodos. */
+export function colaboradorRecorrente(colaborador, config = null) {
+  const periodos = colaborador.restricoes?.periodos || [];
+  if (!periodos.length || colaborador.restricoes?.periodosRecorrentes) return colaborador;
+  const semana = config ? semanaReferenciaFixa(config) : null;
+  const recorrentes = [];
+  if (semana) {
+    const inicio = addDays(semana[0], -70);
+    for (const p of periodos) {
+      const dias = new Set(semana.filter((d) => p.inicio <= chaveData(d) && chaveData(d) <= p.fim).map((d) => d.getDay()));
+      if (!dias.size) continue;
+      for (let i = 0; i < 154; i++) {
+        const d = addDays(inicio, i);
+        if (dias.has(d.getDay())) recorrentes.push({ tipo: p.tipo, inicio: chaveData(d), fim: chaveData(d) });
+      }
+    }
+  }
+  return { ...colaborador, restricoes: { ...colaborador.restricoes, periodos: recorrentes, periodosRecorrentes: true, periodosOriginais: periodos } };
+}
+
+/** Situação de cada período no padrão fixo, para o aviso da validação. */
+export function periodosNoPadraoFixo(colaborador, config) {
+  const semana = semanaReferenciaFixa(config);
+  const r = colaborador.restricoes || {};
+  return ((r.periodosRecorrentes ? r.periodosOriginais : r.periodos) || []).map((p) => ({
+    ...p,
+    aplicado: !!semana?.some((d) => p.inicio <= chaveData(d) && chaveData(d) <= p.fim),
+    semana: semana ? { inicio: chaveData(semana[0]), fim: chaveData(semana[6]) } : null,
+  }));
 }
 
 /** Uma semana completa, com o domingo anterior disponível no contexto noturno. */

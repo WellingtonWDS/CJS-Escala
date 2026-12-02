@@ -80,15 +80,30 @@ test('42h sem ACT na transição permite 8h24; ACT informado segue seu limite e 
   c=converter(s,{fase:'definitivo40',folgas:'fim_semana'});
   assert(erros(c.proposta.config.escalaGerada).some(i=>i.tipo==='INSTRUMENTO_FORA_VIGENCIA'));
 });
-test('admissão e férias datadas não alteram o padrão; folgas e janelas semanais são preservadas',()=>{
+test('férias fora da semana de referência não alteram o padrão (com aviso); folgas e janelas semanais são preservadas',()=>{
   const s=empresa();
-  s.colaboradores[0].restricoes={periodos:[{tipo:'ferias',inicio:'2026-10-01',fim:'2026-10-31'}],folgasObrigatorias:[2],horariosPermitidos:[{dia:1,entrada:'09:00',saida:'16:00'}]};
+  s.colaboradores[0].restricoes={periodos:[{tipo:'ferias',inicio:'2026-11-16',fim:'2026-11-30'}],folgasObrigatorias:[2],horariosPermitidos:[{dia:1,entrada:'09:00',saida:'16:00'}]};
   const e=domain(s).gerarDadosEscala(), dias=modelo.diasDoModelo(s,e.resultado[0].dias);
   assert.equal(dias.find(d=>d.weekday===2).status,'F');
   assert(dias.find(d=>d.weekday===1).entradaMin>=540);
   assert(dias.every(d=>!['VA','AF'].includes(d.status)));
   assert.equal(s.colaboradores[0].restricoes.periodos.length,1);
+  assert(e.validacoes[0].issues.some(i=>i.tipo==='PERIODO_PADRAO_FIXO'&&/fora da semana de referência/.test(i.mensagem)));
   conferirRepeticao(e);
+});
+test('afastamento que alcança a semana de referência: ausente no padrão, sem contar na cobertura, com aviso',()=>{
+  const s=empresa({coberturaAtiva:true});
+  s.demandasCobertura=[{id:1,funcao:'Atendente',inicio:'08:00',fim:'18:00',minimo:1,diasSemana:[1,2,3,4,5],incluirFeriados:false}];
+  s.colaboradores[0].restricoes={periodos:[{tipo:'afastamento',inicio:'2026-10-01',fim:'2026-10-31'}],diasIndisponiveis:[],folgasObrigatorias:[],horariosPermitidos:[]};
+  const e=domain(s).gerarDadosEscala(), dias=modelo.diasDoModelo(s,e.resultado[0].dias);
+  assert(dias.every(d=>d.status==='AF'),dias.map(d=>d.status).join(''));
+  assert(e.validacoes[0].issues.some(i=>i.tipo==='PERIODO_PADRAO_FIXO'&&/fica ausente/.test(i.mensagem)));
+  assert.deepEqual(s.colaboradores[0].restricoes.periodos,[{tipo:'afastamento',inicio:'2026-10-01',fim:'2026-10-31'}],'não altera o cadastro');
+  conferirRepeticao(e);
+  // Proposta: a pessoa afastada também não é escalada.
+  const c=converter(s,{fase:'definitivo40',folgas:'distribuir'});
+  const r=c.proposta.config.escalaGerada.resultado[0];
+  assert(modelo.diasDoModelo(c.proposta.config,r.dias).every(d=>!['T','FE'].includes(d.status)));
 });
 test('cobertura fixa mede sete dias, conta intervalos e ignora a opção de feriados da demanda',()=>{
   const s=empresa({coberturaAtiva:true});
