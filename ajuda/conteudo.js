@@ -96,9 +96,9 @@ export const MODULOS = [
     titulo: "Cobertura operacional",
     descricao: "O mínimo de pessoas por função e horário.",
     assuntos: [
-      ["ativar", "Ativar a cobertura", "Quando vale a pena e o que muda na proposta."],
-      ["minimos", "Mínimo por função, horário e dia", "Montar as faixas e copiar para outros dias."],
-      ["leitura", "Ler a cobertura no resultado", "Faltas, excessos e a conclusão sobre a equipe."],
+      ["ativar", "Ativar a cobertura", "Quando vale a pena e o que muda na proposta.", true],
+      ["minimos", "Mínimo por função, horário e dia", "Montar as faixas por função, horário e dias da semana.", true],
+      ["leitura", "Ler a cobertura no resultado", "Faltas por faixa e a conclusão sobre a equipe.", true],
     ],
   },
   {

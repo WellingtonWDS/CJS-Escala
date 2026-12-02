@@ -383,6 +383,7 @@ try {
  if (rodar("instrumentos")) await capturasInstrumentos();
  if (rodar("jornada")) await capturasJornada();
  if (rodar("folgas")) await capturasFolgas();
+ if (rodar("cobertura")) await capturasCobertura();
 } finally {
   await browser.close();
   servidor.close();
@@ -1354,5 +1355,104 @@ async function capturasFolgas() {
     { sel: '#dias-trabalho-wrap [data-sel-acao="nenhum"]', n: 3, lado: "dir" },
   ]);
   await foto(page, "selecao-massa");
+  await ctx.close();
+}
+
+// ── Módulo "Cobertura operacional" ─────────────────────────────────────────
+async function capturasCobertura() {
+  await pasta("cobertura");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 0);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const etapa = async (id) => { await page.locator(`[data-etapa-link="${id}"]`).click(); await page.waitForTimeout(500); await page.evaluate(() => scrollTo(0, 0)); };
+  await etapa("sec-cobertura");
+  if (!(await page.locator("#tg-cobertura").isChecked())) await page.evaluate(() => document.getElementById("tg-cobertura").click());
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.getElementById("tg-cobertura").closest("label").dataset.ajudaToggle = "");
+  await page.locator("#cobertura-conteudo details").evaluate((d) => (d.open = true));
+
+  // Visão geral: faixas e formulário.
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  await marcar(page, [
+    { sel: "[data-ajuda-toggle]", n: 1, lado: "dir" },
+    { sel: "#cobertura-lista", n: 2 },
+    { sel: "#cobertura-funcao", n: 3 },
+    { sel: "#cobertura-inicio", n: 4 },
+    { sel: "#cobertura-fim", n: 5 },
+    { sel: "#cobertura-minimo", n: 6 },
+    { sel: "#cobertura-dias", n: 7 },
+    { sel: "#cobertura-feriados", n: 8, pad: 6 },
+    { sel: "#cobertura-salvar", n: 9 },
+  ]);
+  await foto(page, "cobertura");
+
+  // Editar uma faixa.
+  await page.locator("[data-cobertura-editar]").first().click();
+  await page.waitForTimeout(400);
+  await topo("#cobertura-form", 260);
+  await marcar(page, [
+    { sel: "[data-cobertura-editar]", n: 1, lado: "dir" },
+    { sel: "#cobertura-form", n: 2 },
+    { sel: "#cobertura-salvar", n: 3 },
+    { sel: "#cobertura-cancelar", n: 4, lado: "dir" },
+  ]);
+  await foto(page, "editar-faixa");
+  await page.locator("#cobertura-cancelar").click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Relatório e resumo com lacunas: preenchimento "equipe enxuta".
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator('#app-sidebar nav [data-app-view="home"]').click();
+  await page.locator("[data-company-card]").first().waitFor();
+  await page.locator("[data-company-card]").nth(3).click();
+  await page.locator("[data-open-draft]").nth(2).click();
+  const confirmar = page.locator("dialog[open] [data-dialog-accept]");
+  if (await confirmar.count()) await confirmar.click();
+  await page.waitForFunction(() => location.hash.startsWith("#sec-") && !document.querySelector("[aria-busy=true]"), null, { timeout: 30000 });
+  await page.waitForTimeout(800);
+
+  // Relatório da escala atual.
+  await etapa("sec-gerar");
+  await page.locator("#escala-atual-previa > summary").click();
+  await page.locator("#btn-gerar").click();
+  await page.locator("#relatorio-cobertura").waitFor({ timeout: 90000 });
+  await page.waitForTimeout(800);
+  await topo("#relatorio-cobertura", 120);
+  const temTabela = await page.locator("#relatorio-cobertura table").count();
+  await marcar(page, [
+    { sel: "#relatorio-cobertura > h3", n: 1 },
+    { sel: "#relatorio-cobertura p", n: 2 },
+    ...(temTabela ? [{ sel: "#relatorio-cobertura table", n: 3 }] : []),
+  ]);
+  console.log("relatório da escala atual com lacunas:", !!temTabela);
+  await foto(page, "relatorio-escala-atual");
+  await page.locator("#escala-atual-previa > summary").click();
+
+  // Proposta 5×2: resumo da decisão.
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.locator("#btn-converter").click();
+  await page.locator(".diagnostico-executivo").waitFor({ timeout: 180000 });
+  await page.waitForTimeout(1200);
+  await topo(".diagnostico-executivo", 100);
+  await marcar(page, [
+    { sel: ".diagnostico-executivo h3", n: 1 },
+    { sel: ".diagnostico-indicadores", n: 2 },
+    { sel: ".diagnostico-proximo", n: 3 },
+  ]);
+  await foto(page, "resumo-proposta");
+  await page.locator("#conv-aba-analise").click();
+  await page.waitForTimeout(800);
+  await topo("#conv-aba-analise", 100);
+  await marcar(page, [{ sel: "#conv-aba-analise", n: 1 }, { sel: "#conv-painel-analise", n: 2, pad: 2 }]);
+  await foto(page, "analise-equipe");
   await ctx.close();
 }
