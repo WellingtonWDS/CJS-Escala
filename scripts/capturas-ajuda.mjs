@@ -62,6 +62,8 @@ function rotas(context, { termosAceitos = true, extras = false } = {}) {
         if (body.action === "check") return json({ valid: true, kind: url.searchParams.get("k") || "invite", officeName: ESCRITORIO.name });
         return json({ ok: true, message: "Se o e-mail estiver cadastrado e com acesso ativo, enviaremos em instantes um link para criar uma nova senha. O link vale por 30 minutos." });
       case "/api/companies": {
+        // Empresa do relatório importado (Domínio/SCI): CNPJ ainda não cadastrado.
+        if (req.method() === "POST" && body.cnpj && !body.action) return json({ status: "missing", canCreate: true, company: null });
         const offices = [{ ...ESCRITORIO, canCreate: true, ...(extras ? { plan: PLANO } : {}) }];
         const companies = empresas.map((e, i) => ({
           id: e.id, officeId: ESCRITORIO.id, name: e.name, cnpj: e.cnpj, drafts: e.drafts.length,
@@ -377,6 +379,7 @@ try {
 
  if (rodar("empresas")) await capturasEmpresas();
  if (rodar("periodo")) await capturasPeriodo();
+ if (rodar("colaboradores")) await capturasColaboradores();
 } finally {
   await browser.close();
   servidor.close();
@@ -786,5 +789,214 @@ async function capturasPeriodo() {
     { sel: "#conversao-fase", n: 2 },
   ]);
   await foto(page, "proposta-fixa");
+  await ctx.close();
+}
+
+// ── Módulo "Colaboradores" ─────────────────────────────────────────────────
+async function capturasColaboradores() {
+  await pasta("colaboradores");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 0);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const cartao = (i) => `#colab-list > div:nth-child(${i})`;
+
+  // Formas de cadastro.
+  await topo("#config-colaboradores");
+  await marcar(page, [
+    { sel: "#importacao-colaboradores > summary", n: 1 },
+    { sel: "#cadastro-manual-colaboradores > summary", n: 2 },
+    { sel: "#importacao-dominio > summary", n: 3 },
+    { sel: "#importacao-sci > summary", n: 4 },
+    { sel: "#colaboradores-cadastrados-titulo", n: 5 },
+  ]);
+  await foto(page, "formas-cadastro");
+
+  // Cadastro manual.
+  await page.locator("#cadastro-manual-colaboradores > summary").click();
+  await page.fill("#colab-nome", "Paula Exemplo");
+  await page.selectOption("#colab-sexo", "feminino");
+  await page.fill("#colab-cargo", "Atendente");
+  await page.fill("#colab-horas", "36");
+  await topo("#cadastro-manual-colaboradores");
+  await marcar(page, [
+    { sel: "#colab-nome", n: 1 },
+    { sel: "#colab-sexo", n: 2, lado: "dir" },
+    { sel: "#colab-cargo", n: 3 },
+    { sel: "#colab-horas", n: 4, lado: "dir" },
+    { sel: "#btn-add-colab", n: 5 },
+  ]);
+  await foto(page, "cadastro-manual");
+  await page.locator("#btn-add-colab").click();
+  await page.waitForTimeout(600);
+  await page.locator("#cadastro-manual-colaboradores > summary").click();
+
+  // Lista de colaboradores e o cartão de uma pessoa.
+  const total = await page.locator("#colab-list > div").count();
+  const ultimo = cartao(total);
+  await topo("#colaboradores-cadastrados");
+  await marcar(page, [
+    { sel: "#btn-sugerir-sexos", n: 1 },
+    { sel: cartao(1), n: 2 },
+  ]);
+  await foto(page, "lista");
+  await topo(ultimo, 120);
+  await marcar(page, [
+    { sel: `${ultimo} [data-field=nome]`, n: 1 },
+    { sel: `${ultimo} [data-field=sexo]`, n: 2 },
+    { sel: `${ultimo} [data-field=cargo]`, n: 3 },
+    { sel: `${ultimo} [data-field=horasSemana]`, n: 4 },
+    { sel: `${ultimo} [data-remove]`, n: 5, lado: "dir" },
+    { sel: `${ultimo} [data-horario-individual]`, n: 6 },
+    { sel: `${ultimo} [data-habilitacoes] > summary`, n: 7 },
+    { sel: `${ultimo} [data-restricoes] > summary`, n: 8 },
+  ]);
+  await foto(page, "cartao");
+
+  // Horário individual.
+  await page.locator(`${ultimo} [data-horario-individual]`).click();
+  await page.waitForTimeout(500);
+  // 36h em seis dias de 6h: 08:00–15:00 com uma hora de intervalo.
+  for (let d = 1; d <= 6; d++)
+    for (const [campo, valor] of [["entrada", "08:00"], ["intInicio", "11:00"], ["intFim", "12:00"], ["saida", "15:00"]]) {
+      const alvo = page.locator(`${ultimo} [data-dominio=horario][data-dia="${d}"][data-horario="${campo}"]`);
+      await alvo.fill(valor);
+      await alvo.dispatchEvent("change");
+    }
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.waitForTimeout(400);
+  await topo(`${ultimo} [data-perfil-dominio]`, 80);
+  await marcar(page, [
+    { sel: `${ultimo} [data-dominio=ativo]`, n: 1, pad: 6 },
+    { sel: `${ultimo} [data-dominio=cargaConfirmada]`, n: 2, pad: 6 },
+    { sel: `${ultimo} [data-dominio=tipo]`, n: 3 },
+    { sel: `${ultimo} [data-dominio=admissaoIso]`, n: 4 },
+    { sel: `${ultimo} [data-copiar-horarios]`, n: 5 },
+    { sel: `${ultimo} [data-perfil-dominio] table`, n: 6 },
+  ]);
+  await foto(page, "horario-individual");
+
+  // Funções habilitadas.
+  await page.locator(`${ultimo} [data-habilitacoes] > summary`).click();
+  await page.locator(`${ultimo} [data-habilitacao]`).first().check();
+  await page.waitForTimeout(400);
+  await topo(`${ultimo} [data-habilitacoes]`, 160);
+  await page.locator(`${ultimo} [data-habilitacoes]`).evaluate((d) => (d.open = true));
+  await marcar(page, [
+    { sel: `${ultimo} [data-habilitacoes] > summary`, n: 1 },
+    { sel: `${ultimo} [data-habilitacoes] .restricao-dias`, n: 2 },
+  ]);
+  await foto(page, "funcoes-habilitadas");
+
+  // Restrições individuais.
+  await page.locator(`${ultimo} [data-restricoes] > summary`).click();
+  const rest = `${ultimo} [data-restricoes]`;
+  await page.selectOption(`${rest} [data-restricao-form=periodo] [name=tipo]`, "ferias");
+  await page.fill(`${rest} [data-restricao-form=periodo] [name=inicio]`, "2026-10-19");
+  await page.fill(`${rest} [data-restricao-form=periodo] [name=fim]`, "2026-10-28");
+  await page.locator(`${rest} [data-restricao-form=periodo] button[type=submit]`).click();
+  await page.waitForTimeout(400);
+  await page.locator(`${rest} [data-restricao-dias=folgasObrigatorias][value="3"]`).check();
+  await page.waitForTimeout(400);
+  await page.selectOption(`${rest} [data-restricao-form=horario] [name=dia]`, "6");
+  await page.fill(`${rest} [data-restricao-form=horario] [name=entrada]`, "08:00");
+  await page.fill(`${rest} [data-restricao-form=horario] [name=saida]`, "14:00");
+  await page.locator(`${rest} [data-restricao-form=horario] button[type=submit]`).click();
+  await page.waitForTimeout(500);
+  await page.locator(rest).evaluate((d) => (d.open = true));
+  await page.setViewportSize({ width: 1440, height: 1250 });
+  await topo(rest, 60);
+  await marcar(page, [
+    { sel: `${rest} > summary`, n: 1 },
+    { sel: `${rest} [data-restricao-form=periodo]`, n: 2 },
+    { sel: `${rest} [data-restricoes-periodos]`, n: 3 },
+    { sel: `${rest} [data-restricao-dias=diasIndisponiveis]`, n: 4, pad: 4 },
+    { sel: `${rest} [data-restricao-dias=folgasObrigatorias][value="3"]`, n: 5, pad: 4 },
+    { sel: `${rest} [data-restricoes-horarios]`, n: 6 },
+    { sel: `${rest} [data-restricoes-replicar]`, n: 7 },
+  ]);
+  await foto(page, "restricoes");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator(`${rest} [data-restricoes-replicar]`).click();
+  await page.locator("dialog[data-replicar-restricoes]").waitFor();
+  await page.locator("dialog[data-replicar-restricoes] [data-replicar-pessoa]").nth(1).check();
+  await page.waitForTimeout(400);
+  await foto(page, "replicar-restricoes");
+  await page.locator("[data-replicar-cancelar]").click();
+  await page.waitForTimeout(400);
+
+  // Planilha CSV.
+  await page.locator("#importacao-colaboradores > summary").click();
+  const csv = "Nome;Sexo;Cargo / função;Horas semanais\nMarcos Exemplo;M;Padeiro;44\nRita Exemplo;F;Atendente;42,5\nSandra Exemplo;Feminino;Confeiteira;40\nTiago Exemplo;Masculino;Caixa;36\nVera Exemplo;F;Atendente;30\n";
+  await page.setInputFiles("#importacao-arquivo", { name: "colaboradores.csv", mimeType: "text/csv", buffer: Buffer.from("\uFEFF" + csv) });
+  await page.locator("#importacao-previa:not([hidden])").waitFor();
+  await topo("#importacao-colaboradores", 70);
+  await marcar(page, [
+    { sel: "#btn-modelo-colaboradores", n: 1 },
+    { sel: "#importacao-arquivo", n: 2 },
+    { sel: "#importacao-modo", n: 3 },
+    { sel: "#importacao-mensagem", n: 4 },
+    { sel: "#importacao-resumo", n: 5 },
+    { sel: "#importacao-previa table", n: 6 },
+    { sel: "#importacao-confirmar", n: 7 },
+  ]);
+  await foto(page, "csv-previa");
+  const ruim = "Nome;Sexo;Cargo / função;Horas semanais\nMarcos Exemplo;X;Padeiro;44\nRita Exemplo;F;;42,5\nSandra Exemplo;F;Confeiteira;48\n";
+  await page.setInputFiles("#importacao-arquivo", { name: "colaboradores.csv", mimeType: "text/csv", buffer: Buffer.from(ruim) });
+  await page.waitForFunction(() => document.querySelectorAll("#importacao-erros li").length > 0);
+  await topo("#importacao-colaboradores", 70);
+  await marcar(page, [{ sel: "#importacao-mensagem", n: 1 }, { sel: "#importacao-erros", n: 2 }]);
+  await foto(page, "csv-erros");
+  await page.locator("#importacao-cancelar").click();
+  await page.locator("#importacao-colaboradores > summary").click();
+
+  // Domínio.
+  await page.locator("#importacao-dominio > summary").click();
+  await topo("#importacao-dominio", 60);
+  await marcar(page, [{ sel: "#importacao-dominio > summary", n: 1 }, { sel: "#dominio-arquivo", n: 2 }, { sel: "#dominio-modo", n: 3 }]);
+  await foto(page, "dominio-secao");
+  await page.setInputFiles("#dominio-arquivo", join(raiz, "tests/fixtures/dominio/comercio.xls"));
+  await page.locator("#dominio-previa:not([hidden])").waitFor({ timeout: 60000 });
+  await page.setViewportSize({ width: 1440, height: 1250 });
+  await topo("#importacao-dominio", 60);
+  await marcar(page, [
+    { sel: "#dominio-arquivo", n: 1 },
+    { sel: "#dominio-modo", n: 2 },
+    { sel: "#dominio-mensagem", n: 3 },
+    { sel: "#dominio-empresa", n: 4 },
+    { sel: "#dominio-resumo", n: 5 },
+    { sel: "#dominio-previa table", n: 6 },
+  ]);
+  await foto(page, "dominio-previa");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator("#dominio-cancelar").click();
+  await page.locator("#importacao-dominio > summary").click();
+
+  // SCI.
+  const pdfSci = require(join(raiz, "tests/helpers/pdf-sci-ficticio.cjs"));
+  await page.locator("#importacao-sci > summary").click();
+  await topo("#importacao-sci", 60);
+  await marcar(page, [{ sel: "#importacao-sci > summary", n: 1 }, { sel: "#sci-arquivo", n: 2 }, { sel: "#sci-cnpj", n: 3 }, { sel: "#sci-modo", n: 4 }]);
+  await foto(page, "sci-secao");
+  await page.setInputFiles("#sci-arquivo", { name: "horario-de-trabalho.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdfSci()) });
+  await page.locator("#sci-previa:not([hidden])").waitFor({ timeout: 60000 });
+  await page.setViewportSize({ width: 1440, height: 1250 });
+  await topo("#importacao-sci", 60);
+  await marcar(page, [
+    { sel: "#sci-arquivo", n: 1 },
+    { sel: "#sci-cnpj", n: 2 },
+    { sel: "#sci-modo", n: 3 },
+    { sel: "#sci-empresa", n: 4 },
+    { sel: "#sci-previa table", n: 5 },
+    { sel: "#sci-confirmar", n: 6 },
+  ]);
+  await foto(page, "sci-previa");
   await ctx.close();
 }
