@@ -82,3 +82,37 @@ test("laboratório 06:30–17:00 sem intervalo declarado e contrato de 44h: 1h d
     assert.equal(Math.round(semana * 60), 42 * 60);
   }
 });
+
+test("duração do almoço da empresa (aba Jornada): 2h no lugar do mínimo legal, sem perder a carga", async () => {
+  const { converterEscala } = await import("../assets/js/domain/conversao.js");
+  const { createDefaultState } = await import("../assets/js/state/store.js");
+  const { duracaoAlmocoEmpresa } = await import("../assets/js/domain/politica-intervalo.js");
+  const montar = (intervalo, duracao) => {
+    const s = createDefaultState(new Date(2026, 10, 1));
+    s.colaboradores = [1, 2, 3].map((i) => ({ id: i, nome: `Pessoa ${i}`, sexo: "feminino", cargo: "Recepção", horasSemana: 44 }));
+    s.jornada = { entrada: "06:30", intInicio: intervalo[0], intFim: intervalo[1], saida: "17:00" };
+    s.horarioPorDia = true;
+    s.jornadaPorDia = Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) => [d, d === 6 ? { entrada: "07:00", intInicio: "", intFim: "", saida: "11:00" } : { ...s.jornada }]));
+    s.janelasAlmoco = [{ inicio: "11:00", fim: "14:00" }];
+    s.duracaoAlmoco = duracao;
+    return s;
+  };
+  assert.equal(createDefaultState().duracaoAlmoco, null);
+  assert.equal(duracaoAlmocoEmpresa({ duracaoAlmoco: 30 }, "2027-02-10"), 60, "sem ACT/CCT de intervalo reduzido, nunca abaixo de 1h");
+  assert.equal(duracaoAlmocoEmpresa({ duracaoAlmoco: 180 }, "2027-02-10"), 120, "no máximo 2h");
+  assert.equal(duracaoAlmocoEmpresa({}, "2027-02-10"), null);
+  for (const intervalo of [["", ""], ["11:00", "12:00"]]) {
+    const c = converterEscala(montar(intervalo, 120), { periodo: "2027-02", fase: "automatico", folgas: "distribuir", ajusteCarga: "jornada" });
+    for (const r of c.proposta.config.escalaGerada.resultado) {
+      const uteis = r.dias.filter((d) => d.status === "T" && d.weekday >= 1 && d.weekday <= 5);
+      assert.ok(uteis.length && uteis.every((d) => d.intervaloMin === 120 && d.intervaloInicioMin >= 660 && d.intervaloInicioMin <= 840 && d.saidaMin <= 1020), `${intervalo}: ${r.colaborador.nome}`);
+      const semana = r.dias.filter((d) => d.data >= "2027-02-08" && d.data <= "2027-02-14").reduce((t, d) => t + (d.horas || 0), 0);
+      assert.equal(Math.round(semana * 60), 42 * 60);
+      // Sábado curto (4h) não recebe o almoço da empresa.
+      assert.ok(r.dias.filter((d) => d.status === "T" && d.weekday === 6).every((d) => d.intervaloMin < 120));
+    }
+  }
+  // Sem a duração preenchida, nada muda: 1h (mínimo legal).
+  const sem = converterEscala(montar(["", ""], null), { periodo: "2027-02", fase: "automatico", folgas: "distribuir" });
+  assert.ok(sem.proposta.config.escalaGerada.resultado.every((r) => r.dias.filter((d) => d.status === "T" && d.weekday >= 1 && d.weekday <= 5).every((d) => d.intervaloMin === 60)));
+});

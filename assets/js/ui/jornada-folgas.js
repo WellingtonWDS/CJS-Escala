@@ -130,7 +130,34 @@ export function createJornadaFolgasUI({
         saveState();
       };
   }
+  function renderDuracaoAlmoco() {
+    const campo = document.getElementById("duracao-almoco");
+    if (!campo) return;
+    const v = Number(state.duracaoAlmoco) > 0 ? String(state.duracaoAlmoco) : "";
+    const opcoes = campo.options ? [...campo.options] : null;
+    if (opcoes && v && !opcoes.some((o) => o.value === v)) {
+      const extra = document.createElement("option");
+      extra.value = v;
+      extra.textContent = `${v} min`;
+      campo.append(extra);
+    }
+    campo.value = v;
+    const aviso = document.getElementById("duracao-almoco-aviso");
+    if (!aviso) return;
+    const reduzido = !!state.instrumentoColetivo?.intervaloReduzido;
+    aviso.textContent = v && Number(v) < 60 && !reduzido
+      ? "Sem intervalo reduzido informado no ACT/CCT (aba Tipo de escala), a proposta usa 1h."
+      : "";
+    aviso.className = `text-xs mt-1 ${aviso.textContent ? "text-amber-700 font-semibold" : ""}`;
+    campo.onchange = () => {
+      state.duracaoAlmoco = campo.value ? Number(campo.value) : null;
+      invalidarEscala();
+      saveState();
+      renderDuracaoAlmoco();
+    };
+  }
   function renderJanelasAlmoco() {
+    renderDuracaoAlmoco();
     const lista = document.getElementById("janelas-almoco-lista");
     if (!lista) return;
     if (!Array.isArray(state.janelasAlmoco)) state.janelasAlmoco = [];

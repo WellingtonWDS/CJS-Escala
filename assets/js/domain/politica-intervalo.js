@@ -10,6 +10,15 @@ export function janelasAlmoco(config) {
     .map(({ a, b }) => ({ inicio: a, fim: b < a ? b + 1440 : b }));
 }
 
+/** Duração do almoço definida pela empresa (aba Jornada), em minutos, ou null. Nunca
+ * abaixo do intervalo mínimo da data (1h, ou o reduzido do ACT/CCT) nem acima de 2h
+ * (art. 71 da CLT). */
+export function duracaoAlmocoEmpresa(config, data) {
+  const v = Number(config?.duracaoAlmoco);
+  if (!Number.isFinite(v) || v <= 0) return null;
+  return Math.min(120, Math.max(intervaloMinimo(config, data), Math.round(v / 5) * 5));
+}
+
 /** Limites que valem para qualquer janela: ao menos 1h de trabalho antes e
  * depois do almoço e no máximo 6h seguidas em cada parte. */
 function envelope(d) {

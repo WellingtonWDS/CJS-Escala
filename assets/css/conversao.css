@@ -152,6 +152,8 @@ html[data-theme="dark"] .conv-secao-qtd { background: #223248; color: #d3deea; }
 html[data-theme="dark"] .conv-secao-qtd[data-nivel="alerta"] { background: #3b2f1b; color: #ffdaa0; }
 html[data-theme="dark"] .conv-secao-qtd[data-nivel="erro"] { background: #43251c; color: #ffc3ad; }
 /* Horas descobertas por função: colunas curtas e o botão sem quebrar no meio da palavra. */
-.conv-simular-resumo [data-conv-descoberto] th, .conv-simular-resumo [data-conv-descoberto] td { white-space: nowrap; }
-.conv-simular-resumo [data-conv-descoberto] td:nth-child(5) { white-space: normal; min-width: 240px; }
-.conv-simular-resumo [data-conv-descoberto] thead th:nth-child(5) { white-space: normal; }
+@media (min-width: 760px) {
+  .conv-simular-resumo [data-conv-descoberto] th, .conv-simular-resumo [data-conv-descoberto] td { white-space: nowrap; }
+  .conv-simular-resumo [data-conv-descoberto] td:nth-child(5) { white-space: normal; min-width: 240px; }
+  .conv-simular-resumo [data-conv-descoberto] thead th:nth-child(5) { white-space: normal; }
+}

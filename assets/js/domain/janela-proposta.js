@@ -2,6 +2,7 @@ import { janelaPermitida } from "./restricoes.js";
 import { normalizarJornada, minToTime } from "./datas-horas.js";
 import { janelaPlanejada, planejamento5x2 } from "./janelas-planejamento.js";
 import { referenciaDia, intervaloMinimo } from "./ec141.js";
+import { duracaoAlmocoEmpresa } from "./politica-intervalo.js";
 
 /** Ajusta a janela antes de repartir horas; recortar só depois perde carga que
  * poderia ser alocada nos outros dias. Mantém a duração do intervalo declarado. */
@@ -18,6 +19,14 @@ export function janelaDaProposta(config, colaborador, dia, fonte) {
   }
   let j = normalizarJornada(fonte);
   if (!j) return fonte;
+  // Duração do almoço definida pela empresa (aba Jornada): vale para o horário da
+  // empresa (não para o horário individual importado) nos dias acima de 6h de trabalho.
+  const almoco = planejamento5x2(config) && !config.perfilDominioId && !colaborador?.aContratar ? duracaoAlmocoEmpresa(config, dia.data) : null;
+  const porDiaAlvo = (Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas) / 5) * 60;
+  if (almoco && j.intervalo > 0 && j.intervalo !== almoco && porDiaAlvo > 360 && Number(colaborador?.horasSemana) > 0) {
+    fonte = { ...fonte, intFim: minToTime(j.intInicio + almoco) };
+    j = normalizarJornada(fonte);
+  }
   // Quem hoje trabalha sem intervalo declarado: acima de 4h por dia, a lei exige 15 min
   // de pausa (art. 71, § 1º, da CLT) e, acima de 6h, 1h (ou o mínimo do ACT/CCT). Sem a
   // pausa, o dia ficaria limitado a 4h e a carga seria reduzida. Se a carga diária passa
@@ -33,10 +42,12 @@ export function janelaDaProposta(config, colaborador, dia, fonte) {
     const aberto = janelaPlanejada(config, colaborador, dia, fonte);
     if (porDia > 240.5 && aberto && aberto.fim - aberto.inicio > 255) {
       const minimo = intervaloMinimo(config, dia.data);
+      // Com a duração do almoço definida pela empresa, usa-a se couber no funcionamento.
+      const desejado = almoco && aberto.fim - aberto.inicio > 360 + almoco ? almoco : minimo;
       const longa = config.ajusteCargaDiaria === "manter"
-        ? parcial && aberto.fim - aberto.inicio > 375
+        ? (parcial || almoco) && aberto.fim - aberto.inicio > 375
         : aberto.fim - aberto.inicio > 360 + minimo;
-      const duracao = porDia > 360 && longa ? minimo : 15;
+      const duracao = porDia > 360 && longa ? desejado : 15;
       const inicio = Math.round((j.entrada + Math.min(porDia, j.saida - j.entrada) / 2) / 5) * 5;
       fonte = { ...fonte, intInicio: minToTime(inicio), intFim: minToTime(inicio + duracao) };
       j = normalizarJornada(fonte);

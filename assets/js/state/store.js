@@ -79,6 +79,9 @@ export function createDefaultState(now = new Date()) {
     atividadesForaHorario: null,
     // Janelas em que o almoço pode começar (aba Jornada). Vazio: regra automática.
     janelasAlmoco: [],
+    // Duração do almoço que a empresa dá (minutos, aba Jornada). null: usa o intervalo
+    // do horário (ou o mínimo legal quando o horário não tem intervalo).
+    duracaoAlmoco: null,
     ancora12x36: "2026-01-01",
     diasTrabalho: [1, 2, 3, 4, 5, 6],
     folgaTipo: "rotativa",
