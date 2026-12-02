@@ -29,7 +29,7 @@ export function realocarHabilitados(config, original) {
     let mudou = false;
     for (const r of escala.resultado) {
       const outras = funcoesHabilitadas(r.colaborador);
-      if (outras.length < 2) continue;
+      if (outras.length < 2 || r.colaborador.quadroDominio?.preservarRegime) continue;
       for (const d of r.dias) {
         if (!["T", "FE"].includes(d.status) || d.ajusteManual || d.alocacoesFuncao?.length) continue;
         const atual = funcaoDoDia(r.colaborador, d);

@@ -157,3 +157,11 @@ html[data-theme="dark"] .conv-secao-qtd[data-nivel="erro"] { background: #43251c
   .conv-simular-resumo [data-conv-descoberto] td:nth-child(5) { white-space: normal; min-width: 240px; }
   .conv-simular-resumo [data-conv-descoberto] thead th:nth-child(5) { white-space: normal; }
 }
+/* Aviso: pessoas fora do 6×1 com o regime atual mantido na proposta. */
+#conversao-visao-geral .conv-regime-preservado { grid-column: 1 / -1; margin-top: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid #e3b56b; background: #fff8eb; }
+#conversao-visao-geral .conv-regime-preservado p { margin: 0; font-size: 13px; color: #6b4300; }
+html[data-theme="dark"] #conversao-visao-geral .conv-regime-preservado { background: #2b2414; border-color: #8a6a2c; }
+html[data-theme="dark"] #conversao-visao-geral .conv-regime-preservado p { color: #f3d58a; }
+#conversao-visao-geral .conv-regime-preservado ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: #6b4300; }
+#conversao-visao-geral .conv-regime-preservado li { margin: 2px 0; }
+html[data-theme="dark"] #conversao-visao-geral .conv-regime-preservado ul { color: #f3d58a; }

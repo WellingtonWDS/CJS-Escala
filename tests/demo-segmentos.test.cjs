@@ -21,7 +21,10 @@ for(const [empresa,quantos] of [[0,3],[1,2],[2,3],[3,3]]) for(let modelo=0;model
   if(d.tipo==='cobertura') assert.equal(rel.lacunas.length,0);
   else assert.ok(rel.lacunas.length>0);
   if(empresa===2) {
-   assert.throws(()=>converter(s,s.destinoConversao),/parte de quem hoje trabalha em 6×1/);
+   // Plantões 12×36 mantêm o regime atual na proposta (com aviso); o administrativo é convertido.
+   const c=converter(s,s.destinoConversao), ciclos=s.colaboradores.filter(x=>x.quadroDominio?.tipo==='ciclo');
+   assert.equal(c.comparacao.regimesPreservados.length,ciclos.length);
+   assert.ok(c.comparacao.regimesPreservados.every(x=>/regime em ciclo/.test(x.descricao)));
    if(d.tipo==='contratacao') assert.equal(diagnosticar(s,escala.resultado).status,'capacidade_insuficiente');
   } else {
    const c=converter(s,s.destinoConversao);

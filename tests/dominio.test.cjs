@@ -299,7 +299,7 @@ test("regimes mistos não são convertidos silenciosamente em 6x1", async () => 
         fase: "automatico",
         folgas: "distribuir",
       }),
-    /regime em ciclo, ex.: 12×36/,
+    /Nenhum colaborador está em 6×1 para converter/,
   );
 });
 test("preparação é atômica, evita duplicatas e separa configurações de empresas", async () => {
@@ -377,24 +377,45 @@ test("exportação protege texto literal que começa como fórmula de planilha",
   assert.equal(csvCell(-2), "-2");
 });
 
-test("conversão bloqueada lista quem está com horário individual fora do 6×1 e como resolver", async () => {
+test("fora do 6×1: o regime atual é mantido na proposta, com aviso, e o restante da equipe é convertido", async () => {
+  const s = await estado("drogaria");
+  for (const c of s.colaboradores) { c.sexo ||= "feminino"; c.horasSemana = 44; c.quadroDominio.cargaConfirmada = true; atualizar(c); }
+  s.coberturaAtiva = true;
+  s.demandasCobertura = [{ id: 1, funcao: "BALCONISTA", inicio: "08:00", fim: "18:00", minimo: 3, diasSemana: [1, 2, 3, 4, 5, 6], incluirFeriados: false }];
+  const seis = s.colaboradores.filter((c) => c.quadroDominio?.modelo === "6x1");
+  assert.ok(seis.length >= 3);
+  // Uma pessoa passa a ter só cinco dias de trabalho (sábado de folga): já é 5×2.
+  const cinco = seis[0];
+  cinco.quadroDominio.semana[6] = { status: "folga" };
+  atualizar(cinco);
+  assert.equal(cinco.quadroDominio.modelo, "5x2");
+  const c = converter(s, { periodo: "2028-02", fase: "automatico", folgas: "distribuir" });
+  const m = c.comparacao;
+  assert.deepEqual(m.regimesPreservados.map((x) => x.nome), [cinco.nome]);
+  assert.match(m.regimesPreservados[0].descricao, /5 dias de trabalho por semana — já é 5×2/);
+  const r = c.proposta.config.escalaGerada.resultado.find((x) => x.colaborador.id === cinco.id);
+  // Regime mantido: trabalha exatamente nos dias do horário individual e folga no sábado.
+  const diasHorario = Object.entries(cinco.quadroDominio.semana).filter(([, h]) => h.status === "trabalho").map(([d]) => Number(d));
+  for (const d of r.dias.filter((x) => x.data.startsWith("2028-02") && !x.feriado))
+    assert.equal(["T", "FE"].includes(d.status), diasHorario.includes(d.weekday), `${d.data}`);
+  // Os demais (6×1) foram convertidos: duas folgas por semana.
+  const outro = c.proposta.config.escalaGerada.resultado.find((x) => x.colaborador.id === seis[1].id);
+  const semana = outro.dias.filter((d) => d.data >= "2028-02-07" && d.data <= "2028-02-13");
+  assert.equal(semana.filter((d) => !["T", "FE"].includes(d.status)).length, 2);
+  // O regime mantido continua conferido: 44h em cinco dias passa do limite da fase.
+  const issues = c.proposta.config.escalaGerada.validacoes.find((v) => v.colaborador?.id === cinco.id || v.id === cinco.id)?.issues || [];
+  assert.ok(issues.some((i) => i.tipo === "LIMITE_SEMANAL"), "o regime mantido continua conferido pela fase da EC 141");
+  // A busca de ajustes não altera quem tem o regime preservado.
+  const { buscarAjustesCobertura } = await import("../assets/js/domain/ajustes-cobertura.js");
+  const plano = buscarAjustesCobertura(c.proposta.config, { ampliada: false, limiteTempoMs: 3000 });
+  assert.ok(!plano.alteracoes.some((a) => a.colaboradorId === cinco.id));
+});
+test("fora do 6×1: todos com regime preservado não há o que converter", async () => {
   const s = await estado("misto");
   s.colaboradores = s.colaboradores.filter((c) => c.quadroDominio?.tipo === "ciclo");
   s.colaboradores.forEach((c) => {
     c.quadroDominio.ancora = "2026-10-01";
     atualizar(c);
   });
-  const ativos = s.colaboradores.filter((c) => c.quadroDominio && c.quadroDominio.ativo !== false);
-  const fora = ativos.filter((c) => c.quadroDominio.tipo === "ciclo" || c.quadroDominio.modelo !== "6x1");
-  assert.ok(fora.length);
-  let mensagem = "";
-  try { converter(s, { periodo: "2028-02", fase: "automatico", folgas: "distribuir" }); } catch (e) { mensagem = e.message; }
-  assert.match(mensagem, /parte de quem hoje trabalha em 6×1/);
-  assert.ok(mensagem.includes(fora[0].nome), "nomeia quem trava");
-  assert.match(mensagem, /desmarque “Usar este horário individual na geração e cobertura”/);
-  // Desmarcando o horário individual dessas pessoas, a trava sai (seguem a Jornada da empresa).
-  for (const c of fora) c.quadroDominio.ativo = false;
-  let depois = "";
-  try { converter(s, { periodo: "2028-02", fase: "automatico", folgas: "distribuir" }); } catch (e) { depois = e.message; }
-  assert.doesNotMatch(depois, /parte de quem hoje trabalha em 6×1/);
+  assert.throws(() => converter(s, { periodo: "2028-02", fase: "automatico", folgas: "distribuir" }), /Nenhum colaborador está em 6×1 para converter/);
 });

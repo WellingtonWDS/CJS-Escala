@@ -62,3 +62,22 @@ export function textoContratacao(m) {
     return `Contratação sugerida: ${sugestao.map((x) => `${x.quantidade} ${x.funcao} (${cargaHoras(x.horasSemana)})`).join(", ")}, com carga e horário calculados a partir dos horários descobertos.`;
   return "";
 }
+
+/** Pessoas fora do 6×1 com o regime mantido, agrupadas pela situação detectada. */
+export function gruposRegimesPreservados(m, maxNomes = 6) {
+  const grupos = new Map();
+  for (const x of m.regimesPreservados || []) grupos.set(x.descricao, [...(grupos.get(x.descricao) || []), x.nome]);
+  return [...grupos].map(([descricao, nomes]) => ({
+    descricao: descricao.charAt(0).toUpperCase() + descricao.slice(1),
+    quantidade: nomes.length,
+    nomes: `${nomes.slice(0, maxNomes).join(", ")}${nomes.length > maxNomes ? ` e mais ${nomes.length - maxNomes}` : ""}`,
+  }));
+}
+export const TITULO_REGIMES_PRESERVADOS = (n) => `Fora do 6×1 — regime atual mantido (${n} pessoa${n === 1 ? "" : "s"})`;
+export const EXPLICACAO_REGIMES_PRESERVADOS = "A proposta 5×2 converte quem trabalha em 6×1. Estas pessoas estão com o horário individual em uso em outro modelo e seguem com os mesmos dias, horários e ciclo, sem mudança automática (nem pela busca de ajustes). Confira nos pontos de atenção se o regime atende à fase da EC 141. Para convertê-las, ajuste o horário individual para seis dias e uma folga ou desmarque “Usar este horário individual na geração e cobertura”.";
+/** Aviso em texto corrido (relatórios). */
+export function textoRegimesPreservados(m) {
+  const n = (m.regimesPreservados || []).length;
+  if (!n) return "";
+  return `${TITULO_REGIMES_PRESERVADOS(n)}. ${gruposRegimesPreservados(m).map((g) => `${g.descricao} (${g.quantidade}): ${g.nomes}`).join(". ")}. ${EXPLICACAO_REGIMES_PRESERVADOS}`;
+}

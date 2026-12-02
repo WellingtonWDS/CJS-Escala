@@ -155,7 +155,7 @@ export function equilibrarIntervalos(config, original, { rodadas = 6 } = {}) {
   // ── Unidades móveis ────────────────────────────────────────────────────────────
   const movel = (r, d) =>
     trabalha(d) && Number.isFinite(d.intervaloInicioMin) && !d.ajusteManual && registroDe.has(d) &&
-    r.colaborador.quadroDominio?.tipo !== "ciclo";
+    r.colaborador.quadroDominio?.tipo !== "ciclo" && !r.colaborador.quadroDominio?.preservarRegime;
   const iniciosPermitidos = (r, regs) => {
     let comum = null;
     for (const reg of regs) {

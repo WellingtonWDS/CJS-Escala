@@ -5,7 +5,7 @@ import { renderDiagnosticoEquipe } from "./diagnostico-equipe.js";
 import { analisarRateioSemanal } from "../domain/rateio-semanal.js";
 import { consecutivosNoMes } from "../domain/folga-consecutiva.js";
 import { janelasAlmoco } from "../domain/politica-intervalo.js";
-import { TITULOS_RESULTADO, cargaHoras as carga, horariosTexto, textoSugestaoContratacao, tituloResultado, baseResultado, proximoPasso } from "../shared/resultado-proposta.js";
+import { TITULOS_RESULTADO, cargaHoras as carga, horariosTexto, textoSugestaoContratacao, tituloResultado, baseResultado, proximoPasso, gruposRegimesPreservados, TITULO_REGIMES_PRESERVADOS, EXPLICACAO_REGIMES_PRESERVADOS } from "../shared/resultado-proposta.js";
 
 const titulos = TITULOS_RESULTADO;
 const motivosRateio = {
@@ -18,7 +18,7 @@ const motivosRateio = {
 const numeros = (m) => `<div class="diagnostico-indicadores"><button type="button" data-conv-ir="analise" data-alerta="${m.faltantesDepois > 0}"><span>Horas-pessoa descobertas</span><strong>${fmtHoras(m.faltantesDepois)}</strong><small>Antes: ${fmtHoras(m.faltantesAntes)}</small></button><button type="button" data-conv-ir="atencao" data-erro="${m.erros > 0}"><span>Incompatibilidades</span><strong>${m.erros}</strong><small>Conferir antes de adotar</small></button><button type="button" data-conv-ir="atencao" data-alerta="${m.pendencias > 0}"><span>Alertas e pendências</span><strong>${m.pendencias}</strong><small>Detalhes na validação da escala</small></button></div>`;
 export function renderResumoConversao(c) {
   const m = c.comparacao, inferida = m.baseCobertura === "escala_atual";
-  return `<section class="diagnostico-executivo" data-situacao="${c.desatualizada ? "ajustes" : e(m.status)}" aria-label="Resumo da proposta"><div class="diagnostico-executivo-texto"><span class="diagnostico-etiqueta">${c.desatualizada ? "Recalcular proposta" : "Decisão sobre a nova escala"}</span><h3>${e(tituloResultado(c))}</h3><p>${e(baseResultado(m))}</p></div>${numeros(m)}<p class="diagnostico-proximo"><b>Próximo passo:</b> ${e(proximoPasso(c))}</p>${c.desatualizada ? "" : contratacao(m)}</section>`;
+  return `<section class="diagnostico-executivo" data-situacao="${c.desatualizada ? "ajustes" : e(m.status)}" aria-label="Resumo da proposta"><div class="diagnostico-executivo-texto"><span class="diagnostico-etiqueta">${c.desatualizada ? "Recalcular proposta" : "Decisão sobre a nova escala"}</span><h3>${e(tituloResultado(c))}</h3><p>${e(baseResultado(m))}</p></div>${numeros(m)}<p class="diagnostico-proximo"><b>Próximo passo:</b> ${e(proximoPasso(c))}</p>${!c.desatualizada && m.regimesPreservados?.length ? `<aside class="conv-regime-preservado" data-regimes-preservados role="note"><p><b>${e(TITULO_REGIMES_PRESERVADOS(m.regimesPreservados.length))}.</b> ${e(EXPLICACAO_REGIMES_PRESERVADOS)}</p><ul>${gruposRegimesPreservados(m).map((g) => `<li><b>${e(g.descricao)} (${g.quantidade}):</b> ${e(g.nomes)}</li>`).join("")}</ul></aside>` : ""}${c.desatualizada ? "" : contratacao(m)}</section>`;
 }
 /** Contratação: sugestão para incluir na proposta, as pessoas já incluídas e a
  * simulação manual (sempre disponível, mesmo sem falta de capacidade). */

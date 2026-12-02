@@ -378,31 +378,34 @@ export function converterEscala(state, opcoes = {}) {
     const erros = validarRestricoes(c);
     if (erros.length) throw new Error(`${c.nome}: ${erros.join(" ")}`);
   }
-  // A proposta 5×2 parte da escala 6×1: horários individuais em uso precisam ter seis
-  // dias de trabalho e uma folga na semana. Lista quem impede a conversão e por quê.
-  const foraDo6x1 = [];
+  // A proposta 5×2 parte da escala 6×1. Quem está com o horário individual em uso fora
+  // desse modelo (outro número de dias na semana ou regime em ciclo, ex.: 12×36) mantém
+  // o regime atual na proposta: mesmos dias, horários e ciclo, sem mudança automática.
+  // O aviso acompanha o resultado e os relatórios; a validação legal continua valendo.
+  const regimesPreservados = [];
   for (const c of state.colaboradores)
     if (perfilAtivo(c)) {
       verificarPerfil(c);
       const p = c.quadroDominio;
-      if (p.tipo === "ciclo") foraDo6x1.push(`${c.nome} (regime em ciclo, ex.: 12×36)`);
+      if (p.tipo === "ciclo") regimesPreservados.push({ id: c.id, nome: c.nome, descricao: "regime em ciclo, ex.: 12×36" });
       else if (p.modelo !== "6x1") {
         const dias = Object.values(p.semana || {}).filter((h) => h.status === "trabalho" || h.status === "compensado").length;
-        foraDo6x1.push(`${c.nome} (${dias} dia${dias === 1 ? "" : "s"} de trabalho por semana${dias === 5 ? " — já é 5×2" : ""})`);
+        regimesPreservados.push({ id: c.id, nome: c.nome, descricao: `${dias} dia${dias === 1 ? "" : "s"} de trabalho por semana${dias === 5 ? " — já é 5×2" : ""}` });
       }
     }
-  if (foraDo6x1.length)
-    throw new Error(
-      `A proposta 5×2 parte de quem hoje trabalha em 6×1 (seis dias de trabalho e uma folga na semana). ${foraDo6x1.length === 1 ? "Este colaborador está" : "Estes colaboradores estão"} com o horário individual em uso, mas fora desse modelo: ${foraDo6x1.slice(0, 8).join("; ")}${foraDo6x1.length > 8 ? `; e mais ${foraDo6x1.length - 8}` : ""}. Para gerar, em Configuração › Colaboradores, desmarque “Usar este horário individual na geração e cobertura” dessas pessoas (elas passam a seguir a Jornada da empresa) ou ajuste o horário individual para seis dias de trabalho e uma folga.`,
-    );
+  const preservados = new Set(regimesPreservados.map((x) => x.id));
   if (
     state.tipoEscala !== "6x1" &&
     !state.colaboradores.every(
-      (c) => perfilAtivo(c) && c.quadroDominio.modelo === "6x1",
+      (c) => perfilAtivo(c) && (c.quadroDominio.modelo === "6x1" || preservados.has(c.id)),
     )
   )
     throw new Error(
       "Preencha a escala atual no modelo 6×1 antes de converter.",
+    );
+  if (state.colaboradores.length && state.colaboradores.every((c) => preservados.has(c.id)))
+    throw new Error(
+      "Nenhum colaborador está em 6×1 para converter: todos estão com o horário individual em uso fora desse modelo (outro número de dias na semana ou regime em ciclo). Desmarque “Usar este horário individual na geração e cobertura” de quem deve ser convertido.",
     );
   if (!state.colaboradores.length)
     throw new Error("Cadastre ao menos um colaborador.");
@@ -464,6 +467,10 @@ export function converterEscala(state, opcoes = {}) {
       }
     : gerarReferenciaAtual(state);
   const config = copiarConfig(state);
+  // Regime atual preservado: a configuração individual dessas pessoas ignora as regras
+  // da proposta (ver configDoPerfil) e a busca de ajustes não as altera.
+  config.regimesPreservados = regimesPreservados;
+  for (const c of config.colaboradores) if (preservados.has(c.id)) c.quadroDominio.preservarRegime = true;
   // Contratações simuladas: pessoas "a contratar" entram só na proposta, com a carga
   // da fase (42h ou 40h) e horário e folgas definidos pela própria busca.
   const contratacoes = (opcoes.contratacoes || []).filter((x) => String(x?.funcao || "").trim()).slice(0, 30);
@@ -547,9 +554,10 @@ export function converterEscala(state, opcoes = {}) {
   if (config.sabadoComPausa) config.jornadaPorDia[6] = sabadoComIntervalo(config.jornadaPorDia[6]);
   // Folga consecutiva periódica: neste mês, parte de cada função tem a segunda folga
   // colada ao domingo (sábado ou segunda); nos meses seguintes, os demais.
-  const consecutivos = consecutivosNoMes(config.colaboradores, config.ano, config.mes, cadaMeses);
+  const consecutivos = consecutivosNoMes(config.colaboradores.filter((c) => !preservados.has(c.id)), config.ano, config.mes, cadaMeses);
   config.folgaConsecutiva = cadaMeses ? { cadaMeses, ids: [...consecutivos], semOpcao: [] } : null;
   const planosPorPessoa = config.colaboradores.map((c) => {
+    if (preservados.has(c.id)) return [null];
     const base = planosPossiveis(config, state, c);
     const planos = config.folgasQuinzenal ? planosQuinzenais(base) : base;
     if (!consecutivos.has(c.id)) return planos;
@@ -598,6 +606,7 @@ export function converterEscala(state, opcoes = {}) {
     ) {
       const c = config.colaboradores[i],
         anterior = escala.resultado[i];
+      if (preservados.has(c.id)) continue;
       let escolhido = anterior,
         planoEscolhido = config.planoFolgasConversao[c.id];
       const planos = ordenarPlanos(planosPorPessoa[i], cotaPorPessoa);
@@ -755,6 +764,8 @@ export function compararConversao(conversao) {
     erros: erros.length,
     pendencias: pendencias.length,
     avisos: diagnostico.avisos,
+    // Pessoas fora do 6×1 com o regime atual mantido na proposta (aviso permanente).
+    regimesPreservados: structuredClone(config.regimesPreservados || []),
     diagnostico,
     lacunas: cobertura.lacunas,
     faltantesAntes: antes.lacunas.reduce(

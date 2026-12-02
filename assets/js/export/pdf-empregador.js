@@ -8,7 +8,7 @@ import {
 import { ordenarQuadro } from "./pdf-quadro.js";
 import { fmtHoras, minToTime } from "../domain/datas-horas.js";
 import { janelasAlmoco } from "../domain/politica-intervalo.js";
-import { tituloResultado, baseResultado, proximoPasso, textoContratacao, textoSugestaoContratacao, cargaHoras } from "../shared/resultado-proposta.js";
+import { tituloResultado, baseResultado, proximoPasso, textoContratacao, textoSugestaoContratacao, cargaHoras, textoRegimesPreservados } from "../shared/resultado-proposta.js";
 const NAVY_PADRAO = [15, 40, 68];
 // Pessoas a contratar (simulação): destaque em laranja nos relatórios.
 export const DESTAQUE_CONTRATAR = { fill: [255, 237, 213], text: [154, 52, 18] };
@@ -242,6 +242,7 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
     }
     // Premissas e ajustes feitos na proposta (os mesmos da aba Análise), num quadro de nota.
     const premissas = [];
+    if (m.regimesPreservados?.length) premissas.push(textoRegimesPreservados(m));
     const janelas = janelasAlmoco(config), fmt = (n) => minToTime(n % 1440);
     premissas.push(janelas.length
       ? `Início do almoço: ${janelas.map((j) => `${fmt(j.inicio)} às ${fmt(j.fim)}`).join("; ")} (aba Jornada).`

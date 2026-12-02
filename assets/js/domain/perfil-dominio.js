@@ -52,7 +52,9 @@ export function limitarJornada(fonte, limite) {
 export function configDoPerfil(state, c) {
   if (!perfilAtivo(c) || state.perfilDominioId === c.id) return null;
   const p = c.quadroDominio,
-    proposta = !!state.aplicarProposta5x2;
+    // Regime atual preservado na proposta (fora do 6×1): gerado como na escala atual.
+    preservar = !!state.aplicarProposta5x2 && !!p.preservarRegime,
+    proposta = !!state.aplicarProposta5x2 && !preservar;
   const fonte =
     Object.values(p.tipo === "ciclo" ? p.ciclo : p.semana).find(
       (h) => h.status === "trabalho",
@@ -116,6 +118,11 @@ export function configDoPerfil(state, c) {
   if (plantao12) {
     config.ancora12x36 = p.ancora;
     config.horarioPorDia = false;
+  }
+  if (preservar) {
+    config.aplicarProposta5x2 = false;
+    config.regimePreservado = true;
+    delete config.planoFolgasConversao;
   }
   return config;
 }
