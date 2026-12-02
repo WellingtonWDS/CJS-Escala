@@ -277,7 +277,7 @@ test("PDF da proposta traz o resultado (horas-pessoa, contratação, capacidade,
   let rel = relatorio({ ...s, conversao: conv }, { proposta: true, empresa: "Empresa Exemplo" });
   assert.ok(rel.resultado.comparacao && !rel.pessoas.some((p) => p.aContratar));
   let pdf = texto(await criarPdf(rel, rel.pessoas, { libs, empregador: true }));
-  for (const trecho of ["Resultado da proposta", "Horas-pessoa descobertas", "Capacidade por fun", "Antes e depois por colaborador", "Premissas e ajustes da proposta", "Próximo passo", "Contratação sugerida"])
+  for (const trecho of ["NOVA ESCALA", "Horas-pessoa descobertas", "Capacidade por fun", "Antes e depois por colaborador", "Premissas e ajustes da proposta", "Próximo passo", "Contratação sugerida"])
     assert.ok(pdf.includes(trecho), trecho);
   assert.ok(!pdf.includes("Em destaque laranja"));
   // Com a contratação incluída: destaque no relatório da equipe, no quadro e no PDF individual.

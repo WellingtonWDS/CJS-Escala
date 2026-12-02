@@ -109,55 +109,130 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
   }
   function resultadoProposta(c) {
     const m = c.comparacao, g = rel.config.escalaGerada, config = rel.config;
-    texto("Resultado da proposta", 15, { titulo: true });
-    texto(tituloResultado(c), 11, { titulo: true, cor: corStatus[m.status] || navy });
-    texto(baseResultado(m), 8.5);
-    quadro(["Horas-pessoa descobertas", "Incompatibilidades", "Alertas e pendências"],
-      [[`${fmtHoras(m.faltantesDepois)} (escala atual: ${fmtHoras(m.faltantesAntes)})`, String(m.erros), String(m.pendencias)]],
-      { columnStyles: { 0: { cellWidth: 110 }, 1: { cellWidth: 70 }, 2: { cellWidth: 90 } },
-        didParseCell(d) {
-          if (d.section !== "body") return;
-          const alerta = [m.faltantesDepois > 0, m.erros > 0, m.pendencias > 0][d.column.index];
-          if (alerta) d.cell.styles.textColor = d.column.index === 1 ? [180, 40, 40] : [154, 95, 15];
-          d.cell.styles.fontStyle = "bold";
-        } });
-    texto(`Próximo passo: ${proximoPasso(c)}`, 9);
+    const X = 13, W = 271, PAD = 6;
+    const pt = (n) => n * 0.3528, lh = (n) => pt(n) * 1.3;
+    const cinza = [82, 101, 124], escuro = [16, 43, 73], borda = [220, 229, 238];
+    const fonte = (tam, negrito = false) => { doc.setFont("helvetica", negrito ? "bold" : "normal"); doc.setFontSize(tam); };
+    const quebrar = (t, tam, largura, negrito = false) => { fonte(tam, negrito); return doc.splitTextToSize(String(t), largura); };
+    const escrever = (linhas, x, yy, tam, cor, negrito = false) => {
+      fonte(tam, negrito); doc.setTextColor(...cor);
+      doc.text(linhas, x, yy, { baseline: "top", lineHeightFactor: 1.3 });
+      return yy + linhas.length * lh(tam);
+    };
+    // Parágrafo com rótulo em negrito no início ("Próximo passo: …").
+    const comRotulo = (rotulo, corpo, largura, tam) => quebrar(`${rotulo} ${corpo}`, tam, largura - 3);
+    const escreverComRotulo = (rotulo, linhas, x, yy, tam, cor) => {
+      fonte(tam, true); doc.setTextColor(...cor);
+      doc.text(rotulo, x, yy, { baseline: "top" });
+      const largura = doc.getTextWidth(`${rotulo} `);
+      fonte(tam);
+      doc.text(linhas[0].slice(rotulo.length + 1), x + largura, yy, { baseline: "top" });
+      if (linhas.length > 1) doc.text(linhas.slice(1), x, yy + lh(tam), { baseline: "top", lineHeightFactor: 1.3 });
+      return yy + linhas.length * lh(tam);
+    };
+    const situacao = c.desatualizada ? "ajustes" : m.status;
+    const barra = { suficiente: [8, 126, 99], insuficiente: [180, 61, 65], incompativel: [180, 61, 65] }[situacao] || [184, 121, 19];
+    const fundo = { suficiente: [244, 250, 247], insuficiente: [253, 246, 246], incompativel: [253, 246, 246] }[situacao] || [253, 249, 241];
+
+    // ── Cartão "Decisão sobre a nova escala" (como no site) ──
+    const caixaL = 31, gap = 3, caixasX = X + W - PAD - (3 * caixaL + 2 * gap);
+    const esqX = X + PAD + 3, esqW = caixasX - 7 - esqX;
+    const etiqueta = quebrar("DECISÃO SOBRE A NOVA ESCALA", 7.5, esqW, true);
+    const titulo = quebrar(tituloResultado(c), 13, esqW, true);
+    const base = quebrar(baseResultado(m), 8.5, esqW);
+    const altEsq = etiqueta.length * lh(7.5) + 1.5 + titulo.length * lh(13) + 1.5 + base.length * lh(8.5);
+    const indicadores = [
+      { rotulo: "Horas-pessoa descobertas", valor: fmtHoras(m.faltantesDepois), nota: `Antes: ${fmtHoras(m.faltantesAntes)}`, cor: m.faltantesDepois > 0 ? [154, 91, 0] : escuro },
+      { rotulo: "Incompatibilidades", valor: String(m.erros), nota: "Conferir antes de adotar", cor: m.erros ? [180, 61, 65] : escuro },
+      { rotulo: "Alertas e pendências", valor: String(m.pendencias), nota: "Detalhes na validação da escala", cor: m.pendencias ? [154, 91, 0] : escuro },
+    ].map((i) => ({ ...i, r: quebrar(i.rotulo, 7.5, caixaL - 7), n: quebrar(i.nota, 7, caixaL - 7) }));
+    const altCaixa = Math.max(...indicadores.map((i) => 3.5 + i.r.length * lh(7.5) + 1 + lh(15) + 1 + i.n.length * lh(7) + 3.5));
+    const topo = Math.max(altEsq, altCaixa);
+    const proximo = comRotulo("Próximo passo:", proximoPasso(c), esqW + 3 * caixaL, 9);
     const contratacao = textoContratacao(m);
+    const doisPontos = contratacao.indexOf(":");
+    const rotuloContr = contratacao.slice(0, doisPontos + 1), linhasContr = contratacao ? comRotulo(rotuloContr, contratacao.slice(doisPontos + 2), W - 2 * PAD - 12, 9) : [];
+    const notaContr = (m.contratados || []).length ? quebrar("As pessoas a contratar aparecem em destaque laranja na escala, na carga semanal e no quadro. São fictícias: não entram na escala atual nem nos termos aditivos.", 8, W - 2 * PAD - 18) : [];
+    const altContr = contratacao ? 4 + linhasContr.length * lh(9) + (notaContr.length ? 1.5 + notaContr.length * lh(8) : 0) + 4 : 0;
+    const altura = PAD + topo + 4 + 3 + proximo.length * lh(9) + (contratacao ? 4 + altContr : 0) + PAD;
+    espaco(altura + 2);
+    const y0 = y;
+    // Cartão com borda; à esquerda, a barra na cor da situação (como no site).
+    doc.setFillColor(...fundo); doc.setDrawColor(...borda); doc.setLineWidth(0.25);
+    doc.roundedRect(X, y0, W, altura, 3, 3, "FD");
+    doc.setFillColor(...barra);
+    doc.roundedRect(X, y0, 3.6, altura, 1.8, 1.8, "F");
+    doc.setFillColor(...fundo);
+    doc.rect(X + 1.8, y0 + 0.15, 1.9, altura - 0.3, "F");
+    let yy = y0 + PAD;
+    yy = escrever(etiqueta, esqX, yy, 7.5, cinza, true) + 1.5;
+    yy = escrever(titulo, esqX, yy, 13, escuro, true) + 1.5;
+    escrever(base, esqX, yy, 8.5, cinza);
+    indicadores.forEach((i, n) => {
+      const bx = caixasX + n * (caixaL + gap);
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(...borda);
+      doc.roundedRect(bx, y0 + PAD, caixaL, altCaixa, 2, 2, "FD");
+      let iy = y0 + PAD + 3.5;
+      iy = escrever(i.r, bx + 3.5, iy, 7.5, cinza) + 1;
+      iy = escrever([i.valor], bx + 3.5, iy, 15, i.cor, true) + 1;
+      escrever(i.n, bx + 3.5, iy, 7, cinza);
+    });
+    yy = y0 + PAD + topo + 4;
+    doc.setDrawColor(...borda); doc.setLineWidth(0.3);
+    doc.line(esqX, yy, X + W - PAD, yy);
+    yy = escreverComRotulo("Próximo passo:", proximo, esqX, yy + 3, 9, [51, 70, 91]);
     if (contratacao) {
-      secao("Contratação", 24);
-      quadro(["Contratação na proposta"], [[contratacao]], {
-        columnStyles: { 0: { cellWidth: 270 } },
-        didParseCell(d) {
-          if (d.section !== "body") return;
-          d.cell.styles.fillColor = DESTAQUE_CONTRATAR.fill;
-          d.cell.styles.textColor = DESTAQUE_CONTRATAR.text;
-          d.cell.styles.fontStyle = "bold";
-        },
-      });
-      if ((m.contratados || []).length)
-        texto("As pessoas a contratar aparecem em destaque laranja na escala e na carga semanal. São fictícias: não entram na escala atual nem nos termos aditivos.", 8.5, { cor: DESTAQUE_CONTRATAR.text });
+      const cy = yy + 4, cx = esqX, cw = X + W - PAD - esqX;
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(184, 121, 19); doc.setLineWidth(0.3);
+      doc.setLineDashPattern([1.2, 1], 0);
+      doc.roundedRect(cx, cy, cw, altContr, 2, 2, "FD");
+      doc.setLineDashPattern([], 0);
+      let ty = escreverComRotulo(rotuloContr, linhasContr, cx + 5, cy + 4, 9, [51, 70, 91]);
+      if (notaContr.length) {
+        doc.setFillColor(...DESTAQUE_CONTRATAR.fill); doc.setDrawColor(...DESTAQUE_CONTRATAR.text); doc.setLineWidth(0.2);
+        doc.rect(cx + 5, ty + 1.5 + 0.6, 3, 3, "FD");
+        escrever(notaContr, cx + 10, ty + 1.5, 8, DESTAQUE_CONTRATAR.text);
+      }
     }
+    y = y0 + altura + 8;
+
+    // Tabelas em estilo leve, como no site (sem faixa escura no cabeçalho).
+    const leve = (extra = {}) => ({
+      theme: "plain",
+      headStyles: { textColor: cinza, fontStyle: "bold", fontSize: 8, fillColor: false },
+      alternateRowStyles: { fillColor: false },
+      styles: { font: "helvetica", fontSize: 8.5, cellPadding: { top: 2, bottom: 2, left: 2, right: 2 }, overflow: "linebreak", textColor: [40, 52, 66], lineColor: [226, 232, 240], lineWidth: { bottom: 0.25 } },
+      ...extra,
+    });
+    const subtitulo = (t, descricao = "", minimo = 30) => {
+      espaco(minimo);
+      y = escrever(quebrar(t, 11, W, true), X, y, 11, escuro, true) + 1.5;
+      if (descricao) y = escrever(quebrar(descricao, 8.5, W), X, y, 8.5, cinza) + 2;
+    };
+    const tabelaLeve = (head, body, extra) => { if (!body.length) return; tabela(head, body, y, leve(extra)); y = doc.lastAutoTable.finalY + 8; };
+
     const descoberto = (m.descobertoPorFuncao || []).filter((d) => d.horasDescobertas > 0);
     if (descoberto.length) {
-      secao("Horas-pessoa descobertas por função e sugestão de contratação", 34);
-      texto(`No mês da proposta. Para cada pessoa sugerida, o horário cobre os dias em que a função fica descoberta (turno mínimo de 4h, com a pausa legal), com carga semanal de até ${m.cargaContratacao || 40}h em até cinco dias. Lacunas que a busca de ajustes consegue fechar não exigem contratação.`, 8.5);
-      quadro(["Função", "Descobertas no mês", "Pior semana", "Faltam ao mesmo tempo", "Sugestão de contratação"],
+      subtitulo("Horas-pessoa descobertas por função",
+        `No mês da proposta, com a sugestão de contratação. Para cada pessoa, o horário cobre os dias em que a função fica descoberta (turno mínimo de 4h, com a pausa legal) e a carga semanal que cabe nesses horários em até cinco dias, limitada a ${m.cargaContratacao || 40}h. Lacunas que a busca de ajustes consegue fechar não exigem contratação.`, 34);
+      tabelaLeve(["Função", "Descobertas no mês", "Pior semana", "Faltam ao mesmo tempo", "Sugestão de contratação"],
         descoberto.map((d) => [d.funcao, cargaHoras(d.horasDescobertas), cargaHoras(d.piorSemana), String(d.pico), textoSugestaoContratacao(d)]),
-        { columnStyles: { 0: { cellWidth: 55 }, 1: { cellWidth: 32 }, 2: { cellWidth: 28 }, 3: { cellWidth: 32 }, 4: { cellWidth: 123 } } });
+        { columnStyles: { 0: { cellWidth: 50, fontStyle: "bold" }, 1: { cellWidth: 32 }, 2: { cellWidth: 26 }, 3: { cellWidth: 32 }, 4: { cellWidth: 131 } } });
     }
     if ((m.funcoes || []).length) {
-      secao("Capacidade por função no período", 30);
-      quadro(["Função", "Demanda (h-pessoa)", "Trabalho proposto (h)", "Lacunas (h-pessoa)", "Pico de faltantes", "Explicação"],
+      subtitulo("Capacidade por função no período");
+      tabelaLeve(["Função", "Demanda (h-pessoa)", "Trabalho proposto (h)", "Lacunas (h-pessoa)", "Pico de faltantes", "Explicação"],
         m.funcoes.map((f) => [f.funcao, fmtHoras(f.necessarias), fmtHoras(f.disponiveis), fmtHoras(f.faltantes), String(f.pico),
           f.insuficiencias.join(" ") || (f.faltantes ? "Revise a distribuição: insuficiência do quadro não comprovada." : "Referência atendida.")]),
-        { columnStyles: { 0: { cellWidth: 50 }, 1: { cellWidth: 30 }, 2: { cellWidth: 30 }, 3: { cellWidth: 30 }, 4: { cellWidth: 22 }, 5: { cellWidth: 108 } } });
+        { columnStyles: { 0: { cellWidth: 50, fontStyle: "bold" }, 1: { cellWidth: 30 }, 2: { cellWidth: 32 }, 3: { cellWidth: 30 }, 4: { cellWidth: 24 }, 5: { cellWidth: 105 } },
+          didParseCell(d) { if (d.section === "body" && d.column.index === 3 && d.cell.raw !== "00:00") d.cell.styles.textColor = [154, 91, 0]; } });
     }
     if ((m.pessoas || []).length) {
-      secao(rel.fixa ? "Antes e depois por colaborador — semana recorrente" : "Antes e depois por colaborador — mesmo mês da proposta", 30);
+      subtitulo(rel.fixa ? "Antes e depois por colaborador — semana recorrente" : "Antes e depois por colaborador — mesmo mês da proposta");
       const nomesContratar = new Set((m.contratados || []).map((x) => x.nome));
-      quadro(["Colaborador", "Função", "Horas 6×1 » 5×2", "Dias de trabalho", "Dias sem trabalho", "Semanas abaixo do alvo"],
+      tabelaLeve(["Colaborador", "Função", "Horas 6×1 » 5×2", "Dias de trabalho", "Dias sem trabalho", "Semanas abaixo do alvo"],
         m.pessoas.map((p) => [p.nome, p.funcao || "Não informada", `${fmtHoras(p.horasAntes)} » ${fmtHoras(p.horasDepois)}`, `${p.diasAntes} » ${p.diasDepois}`, `${p.folgasAntes} » ${p.folgasDepois}`, String(p.deficits)]),
-        { columnStyles: { 0: { cellWidth: 70 }, 1: { cellWidth: 55 } },
+        { columnStyles: { 0: { cellWidth: 72, fontStyle: "bold" }, 1: { cellWidth: 55 } },
           didParseCell(d) {
             if (d.section === "body" && nomesContratar.has(String(d.row.raw[0]))) {
               d.cell.styles.fillColor = DESTAQUE_CONTRATAR.fill;
@@ -165,7 +240,7 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
             }
           } });
     }
-    // Premissas e ajustes feitos na proposta (os mesmos da aba Análise).
+    // Premissas e ajustes feitos na proposta (os mesmos da aba Análise), num quadro de nota.
     const premissas = [];
     const janelas = janelasAlmoco(config), fmt = (n) => minToTime(n % 1440);
     premissas.push(janelas.length
@@ -189,8 +264,19 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
     for (const t of m.avisos || []) premissas.push(t);
     if (c.buscaParcial) premissas.push("A busca atingiu seu limite de processamento. As sugestões não comprovam que esta seja a melhor escala possível nem que toda lacuna exija contratação.");
     if (premissas.length) {
-      secao("Premissas e ajustes da proposta", 24);
-      for (const t of premissas) texto(`• ${t}`, 8.5);
+      subtitulo("Premissas e ajustes da proposta", "", 24);
+      const itens = premissas.map((t) => quebrar(t, 8.5, W - 16));
+      for (const linhas of itens) {
+        const h = linhas.length * lh(8.5) + 5;
+        espaco(h + 2);
+        doc.setFillColor(244, 247, 251);
+        doc.roundedRect(X, y, W, h, 1.5, 1.5, "F");
+        doc.setFillColor(...navy);
+        doc.rect(X, y, 0.9, h, "F");
+        escrever(linhas, X + 6, y + 2.6, 8.5, [51, 70, 91]);
+        y += h + 2;
+      }
+      y += 4;
     }
   }
   const erros = pessoas.reduce(
