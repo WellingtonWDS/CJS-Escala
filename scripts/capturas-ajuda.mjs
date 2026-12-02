@@ -158,7 +158,7 @@ async function foto(page, nome, opcoes = {}) {
 const servidor = createDevServer({ root: join(raiz, "dist"), auth: false });
 await new Promise((r) => servidor.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${servidor.address().port}`;
-const browser = await chromium.launch({ args: ["--lang=pt-BR"], executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
+const browser = await chromium.launch({ args: ["--lang=pt-BR"], env: { ...process.env, LANG: "pt_BR.UTF-8", LANGUAGE: "pt_BR" }, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
 const novoContexto = async (opcoes = {}, rotasOpcoes) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, timezoneId: "America/Sao_Paulo", locale: "pt-BR", ...opcoes });
   await ctx.route("https://**/*", (r) => r.abort());
@@ -376,6 +376,7 @@ try {
  }
 
  if (rodar("empresas")) await capturasEmpresas();
+ if (rodar("periodo")) await capturasPeriodo();
 } finally {
   await browser.close();
   servidor.close();
@@ -684,5 +685,106 @@ async function capturasEmpresas() {
   await page.waitForTimeout(400);
   await foto(page, "usuario-inativar");
   await cancelarDialogo();
+  await ctx.close();
+}
+
+// ── Módulo "Período e modelo de escala" ────────────────────────────────────
+async function capturasPeriodo() {
+  await pasta("periodo");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 0);
+  await page.evaluate(() => scrollTo(0, 0));
+  const secao = async (id) => {
+    await page.locator(`[data-etapa-link="${id}"]`).click();
+    await page.waitForTimeout(500);
+  };
+  const recorte = async (sel, extra = 24) => {
+    const r = await page.locator(sel).boundingBox();
+    return { x: 224, y: Math.max(0, r.y - extra), width: 1216, height: Math.min(900 - Math.max(0, r.y - extra), r.height + extra * 2) };
+  };
+
+  // Escala mensal dinâmica.
+  await marcar(page, [
+    { sel: "#cfg-modelo", n: 1 },
+    { sel: "#cfg-modelo-descricao", n: 2 },
+    { sel: "#cfg-mes", n: 3 },
+    { sel: "#cfg-ano", n: 4 },
+    { sel: "#cfg-diaInicio", n: 5, lado: "dir" },
+  ]);
+  await foto(page, "configuracao-dinamica", { clip: { x: 224, y: 160, width: 1216, height: 560 } });
+
+  // Dia de início e prévia da escala atual.
+  await page.selectOption("#cfg-diaInicio", "16");
+  await page.waitForTimeout(300);
+  await secao("sec-gerar");
+  await page.locator("#escala-atual-previa > summary").click();
+  await page.locator("#btn-gerar").click();
+  await page.locator("#resultado-gerar table, #resultado-gerar [data-semana], #resultado-gerar .semana").first().waitFor({ timeout: 60000 });
+  await page.waitForTimeout(800);
+  await page.locator("#resultado-gerar").scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, 200));
+  // Marca as datas da primeira semana pelo número do dia.
+  await page.evaluate(() => {
+    const linha = document.querySelector("#resultado-gerar tbody tr");
+    for (const div of linha.querySelectorAll("td > div")) {
+      const n = div.firstChild?.textContent?.trim();
+      if (/^\d{2}$/.test(n || "")) div.dataset.ajudaDia = String(Number(n));
+    }
+  });
+  await marcar(page, [
+    { sel: '[data-ajuda-dia="12"]', n: 1, pad: 3 },
+    { sel: '[data-ajuda-dia="13"]', n: null, pad: 3 },
+    { sel: '[data-ajuda-dia="14"]', n: null, pad: 3 },
+    { sel: '[data-ajuda-dia="15"]', n: null, pad: 3 },
+    { sel: '[data-ajuda-dia="16"]', n: 2, pad: 3 },
+  ]);
+  await foto(page, "dia-inicio");
+  await secao("sec-config");
+  await page.selectOption("#cfg-diaInicio", "1");
+
+  // Mês da proposta 5×2.
+  await secao("sec-gerar");
+  await page.locator("#conversao-periodo").scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, -120));
+  await marcar(page, [
+    { sel: "#conversao-periodo", n: 1 },
+    { sel: "#conversao-fase", n: 2 },
+    { sel: "#conversao-regra42", n: 3 },
+  ]);
+  await foto(page, "proposta-mes");
+
+  // Padrão fixo.
+  await secao("sec-config");
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.selectOption("#cfg-modelo", "fixa");
+  await page.fill("#cfg-referencia-fixa", "2026-12-16");
+  await page.locator("#cfg-referencia-fixa").dispatchEvent("change");
+  await page.locator("#cfg-referencia-fixa").blur();
+  await page.waitForTimeout(500);
+  await marcar(page, [
+    { sel: "#etapas-nav", n: 1 },
+    { sel: "#cfg-modelo", n: 2 },
+    { sel: "#cfg-modelo-descricao", n: 3 },
+    { sel: "#cfg-referencia-fixa", n: 4 },
+    { sel: "#config-referencia-fixa p", n: 5 },
+  ]);
+  await foto(page, "configuracao-fixa");
+  await secao("sec-tipo");
+  await page.locator("#regime-alerta").scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, 150));
+  await marcar(page, [{ sel: "#regime-alerta", n: null }]);
+  await foto(page, "referencia-alerta");
+  await secao("sec-gerar");
+  await page.locator("#conversao-fase").scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollBy(0, -160));
+  await marcar(page, [
+    { sel: "#sec-gerar > p", n: 1 },
+    { sel: "#conversao-fase", n: 2 },
+  ]);
+  await foto(page, "proposta-fixa");
   await ctx.close();
 }

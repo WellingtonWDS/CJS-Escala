@@ -91,7 +91,7 @@ ${legenda([
   "<strong>Reativar empresa</strong> (gerentes).",
 ])}
 <p>Ao consultar um preenchimento de empresa arquivada, uma faixa no alto da tela avisa <em>“Empresa arquivada — somente visualização.”</em> e o sistema não permite alterar, gerar, salvar nem exportar.</p>
-${dica("O gerente também vê o uso do plano e o botão <em>Arquivar empresa</em> no painel <em>Salvar preenchimento</em>, com a empresa aberta.")}
+${dica("Com a empresa aberta, o gerente também vê o uso do plano no painel <em>Salvar preenchimento</em>. Arquivar e reativar ficam sempre na página da empresa, na tela Empresas.")}
 
 <h2>Trocar de empresa</h2>
 <p>Há dois caminhos para trocar a empresa em que você está trabalhando:</p>

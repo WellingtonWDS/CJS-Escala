@@ -34,9 +34,9 @@ export const MODULOS = [
     titulo: "Período e modelo de escala",
     descricao: "A primeira etapa: o mês analisado e a forma da escala.",
     assuntos: [
-      ["dinamica-fixa", "Escala mensal dinâmica × padrão fixo", "Quando usar cada modelo e o que muda nas demais etapas."],
-      ["mes-ano", "Escolher o mês e o ano", "O mês da escala atual e o mês da proposta 5×2."],
-      ["data-referencia", "Data de referência (padrão fixo)", "Como a data define a fase legal e a vigência do ACT/CCT."],
+      ["dinamica-fixa", "Escala mensal dinâmica × padrão fixo", "Quando usar cada modelo e o que muda nas demais etapas.", true],
+      ["mes-ano", "Escolher o mês e o ano", "O mês da escala atual e o mês da proposta 5×2.", true],
+      ["data-referencia", "Data de referência (padrão fixo)", "Como a data define a fase legal e a vigência do ACT/CCT.", true],
     ],
   },
   {

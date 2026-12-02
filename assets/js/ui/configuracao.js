@@ -207,7 +207,7 @@ export function createConfiguracaoUI({
     el.textContent =
       (state.modoRegime === "simulacao"
         ? "SIMULAÇÃO: fase escolhida manualmente; não equivale à adequação nas datas da escala. "
-        : state.modeloEscala === "fixa" ? `Padrão fixo: vigência na referência ${state.dataReferenciaFixa}. ` : "Vigência automática nas datas da escala. ") +
+        : state.modeloEscala === "fixa" ? `Padrão fixo: vigência na referência ${String(state.dataReferenciaFixa || "").split("-").reverse().join("/")}. ` : "Vigência automática nas datas da escala. ") +
       msg +
       (r.chave !== fim.chave
         ? " Este mês atravessa uma mudança de fase; as semanas de transição serão sinalizadas."
