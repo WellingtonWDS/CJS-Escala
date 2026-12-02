@@ -11,6 +11,9 @@ export function funcionamentoDoDia(config, weekday, colaborador = null) {
   // A configuração individual (perfil) guarda a Jornada da empresa à parte.
   const origem = config.funcionamentoEmpresa || config;
   const geral = normalizarJornada(origem.horarioPorDia ? origem.jornadaPorDia?.[weekday] || origem.jornada : origem.jornada);
+  // Empresa aberta 24 horas: qualquer turno que comece no dia cabe, inclusive os que
+  // terminam na madrugada seguinte (limites de jornada e descanso continuam valendo).
+  if (origem.funcionamento24h ?? config.funcionamento24h) return { ...(geral || {}), entrada: 0, saida: 2880 };
   // Turnos individuais cadastrados (ex.: quadro da Domínio) mostram que a empresa
   // também está aberta nesses horários. Para planejar uma pessoa, vale o horário da
   // aba Jornada unido apenas ao turno dela: o turno de um colega (ex.: até 01h) não
@@ -77,7 +80,7 @@ export function janelaPlanejada(config, colaborador, dia, fonte, explorar = fals
       const a = timeToMin(d.inicio), b = timeToMin(d.fim);
       if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
       inicio = Math.min(inicio, a);
-      fim = Math.max(fim, b + (b < a ? 1440 : 0));
+      fim = Math.max(fim, b + (b <= a ? 1440 : 0));
     }
     // O horário atual orienta, mas não limita a duração: a saída pode avançar até
     // a carga diária autorizada, sem ultrapassar o funcionamento da empresa.

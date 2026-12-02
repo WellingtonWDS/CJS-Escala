@@ -186,6 +186,17 @@ export function createJornadaFolgasUI({
     };
   }
   function renderJornadaSection() {
+    const tg24 = document.getElementById("tg-24h");
+    if (tg24) {
+      tg24.checked = !!state.funcionamento24h;
+      document.getElementById("aviso-24h").hidden = !state.funcionamento24h;
+      tg24.onchange = (e) => {
+        state.funcionamento24h = e.target.checked;
+        invalidarEscala();
+        saveState();
+        renderJornadaSection();
+      };
+    }
     renderMargemFuncionamento();
     renderJanelasAlmoco();
     const oculta = ["12x36"].includes(state.tipoEscala);

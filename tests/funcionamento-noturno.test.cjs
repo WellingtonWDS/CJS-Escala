@@ -116,3 +116,36 @@ test("duração do almoço da empresa (aba Jornada): 2h no lugar do mínimo lega
   const sem = converterEscala(montar(["", ""], null), { periodo: "2027-02", fase: "automatico", folgas: "distribuir" });
   assert.ok(sem.proposta.config.escalaGerada.resultado.every((r) => r.dias.filter((d) => d.status === "T" && d.weekday >= 1 && d.weekday <= 5).every((d) => d.intervaloMin === 60)));
 });
+
+test("empresa 24 horas: funcionamento de 0h a 24h, turno padrão na escala atual e turnos da madrugada aceitos", async () => {
+  const { createDefaultState } = await import("../assets/js/state/store.js");
+  const { createDomain } = await import("../assets/js/domain/index.js");
+  const { converterEscala } = await import("../assets/js/domain/conversao.js");
+  const { funcionamentoDoDia } = await import("../assets/js/domain/janelas-planejamento.js");
+  const { trabalhoDentroDoFuncionamento } = await import("../assets/js/domain/funcionamento-empresa.js");
+  const { analisarCobertura } = await import("../assets/js/domain/cobertura.js");
+  const s = createDefaultState(new Date(2026, 10, 1));
+  assert.equal(s.funcionamento24h, false);
+  s.colaboradores = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, nome: `Pessoa ${i + 1}`, sexo: i % 2 ? "feminino" : "masculino", cargo: "Portaria", horasSemana: 44 }));
+  s.diasTrabalho = [0, 1, 2, 3, 4, 5, 6];
+  s.folgaDiasPermitidos = [0, 1, 2, 3, 4, 5, 6];
+  s.jornada = { entrada: "07:00", intInicio: "12:00", intFim: "13:00", saida: "19:00" };
+  s.coberturaAtiva = true;
+  s.demandasCobertura = [{ id: 1, funcao: "Portaria", inicio: "00:00", fim: "00:00", minimo: 1, diasSemana: [0, 1, 2, 3, 4, 5, 6], incluirFeriados: true }];
+  // Sem a opção: o funcionamento é o próprio horário (07h–19h) e a madrugada fica fora.
+  assert.deepEqual([funcionamentoDoDia(s, 3).entrada, funcionamentoDoDia(s, 3).saida], [420, 1140]);
+  const madrugada = { status: "T", weekday: 3, data: "2027-02-10", entradaMin: 1320, saidaMin: 1800, horas: 7 };
+  assert.equal(trabalhoDentroDoFuncionamento(s, madrugada), false);
+  s.funcionamento24h = true;
+  assert.deepEqual([funcionamentoDoDia(s, 3).entrada, funcionamentoDoDia(s, 3).saida], [0, 2880]);
+  assert.equal(trabalhoDentroDoFuncionamento(s, madrugada), true, "turno 22h–06h cabe no funcionamento 24h");
+  // Cobertura de 00:00 a 00:00 = 24h: sem ninguém, falta o dia inteiro.
+  const vazio = analisarCobertura({ ...s, ano: 2027, mes: 1, diaInicio: 1 }, []);
+  assert.equal(vazio.lacunas.filter((l) => l.data === "2027-02-10").reduce((t, l) => t + (l.fimMin - l.inicioMin) * l.faltantes, 0), 1440);
+  // A escala atual usa o turno padrão; a proposta gera sem sair do funcionamento.
+  const atual = createDomain(s).gerarDadosEscala();
+  assert.ok(atual.resultado.every((r) => r.dias.filter((d) => d.status === "T").every((d) => d.entradaMin === 420)));
+  const c = converterEscala(s, { periodo: "2027-02", fase: "automatico", folgas: "distribuir" });
+  const cfg = c.proposta.config;
+  assert.ok(cfg.escalaGerada.resultado.every((r) => r.dias.every((d) => trabalhoDentroDoFuncionamento(cfg, d))));
+});

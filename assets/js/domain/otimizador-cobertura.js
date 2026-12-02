@@ -63,7 +63,7 @@ export function modeloDemanda(config) {
       if (!d.diasSemana.includes(date.getUTCDay()) || (feriadoDaData(chaveData(data)) && !d.incluirFeriados)) continue;
       const a = timeToMin(d.inicio), b0 = timeToMin(d.fim);
       if (!Number.isFinite(a) || !Number.isFinite(b0)) continue;
-      const b = b0 + (b0 < a ? DIA : 0);
+      const b = b0 + (b0 <= a ? DIA : 0); // início igual ao fim: 24 horas
       for (let t = Math.max(0, data + a - inicio); t < Math.min(L, data + b - inicio); t++)
         if (arr[t] < d.minimo) arr[t] = d.minimo;
     }

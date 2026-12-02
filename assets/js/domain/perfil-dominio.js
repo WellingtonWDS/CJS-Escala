@@ -68,7 +68,7 @@ export function configDoPerfil(state, c) {
   const config = {
     ...state,
     perfilDominioId: c.id,
-    funcionamentoEmpresa: state.funcionamentoEmpresa || { jornada: state.jornada, jornadaPorDia: state.jornadaPorDia, horarioPorDia: state.horarioPorDia },
+    funcionamentoEmpresa: state.funcionamentoEmpresa || { jornada: state.jornada, jornadaPorDia: state.jornadaPorDia, horarioPorDia: state.horarioPorDia, funcionamento24h: !!state.funcionamento24h },
     tipoEscala: tipo,
     jornada: fonte,
     jornadaPorDia: {},

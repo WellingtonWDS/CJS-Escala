@@ -212,7 +212,7 @@ test("valida função, horários, quantidade inteira e dias, inclusive noturnos"
   for (const extra of [
     { funcao: " " },
     { inicio: "25:00" },
-    { fim: "09:00" },
+    { fim: "9h" },
     { minimo: 0 },
     { minimo: 1.5 },
     { diasSemana: [] },
@@ -223,6 +223,8 @@ test("valida função, horários, quantidade inteira e dias, inclusive noturnos"
     validarDemanda(demanda({ inicio: "22:00", fim: "06:00" })),
     null,
   );
+  // Início igual ao fim: faixa de 24 horas (operação contínua).
+  assert.equal(validarDemanda(demanda({ inicio: "00:00", fim: "00:00" })), null);
   const r = analisarCobertura(config([demanda({ minimo: 0 })]), []);
   assert.equal(r.avisos.length, 1);
   assert.deepEqual(r.periodos, []);

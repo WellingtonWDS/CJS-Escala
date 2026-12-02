@@ -20,12 +20,9 @@ export function validarDemanda(demanda) {
     !normalizarFuncao(demanda.funcao)
   )
     return "Informe a função necessária.";
-  if (
-    !horarioValido(demanda.inicio) ||
-    !horarioValido(demanda.fim) ||
-    demanda.inicio === demanda.fim
-  )
-    return "Informe horários válidos e diferentes para início e fim.";
+  // Início igual ao fim = faixa de 24 horas (ex.: 00:00 a 00:00, operação contínua).
+  if (!horarioValido(demanda.inicio) || !horarioValido(demanda.fim))
+    return "Informe horários válidos para início e fim (iguais = 24 horas).";
   if (
     !Number.isInteger(demanda.minimo) ||
     demanda.minimo < 1 ||
@@ -139,7 +136,7 @@ export function demandasAbsolutas(config) {
       const b =
         data +
         timeToMin(demanda.fim) +
-        (timeToMin(demanda.fim) < timeToMin(demanda.inicio) ? DIA : 0);
+        (timeToMin(demanda.fim) <= timeToMin(demanda.inicio) ? DIA : 0);
       if (b > inicio && a < fim)
         g.demandas.push({
           inicio: Math.max(a, inicio),
