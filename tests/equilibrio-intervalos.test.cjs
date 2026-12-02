@@ -105,3 +105,32 @@ test("equipe grande: equilíbrio é rápido e espalha os almoços", () => {
   assert.ok(Date.now() - t < 20000);
   for (const [data, dias] of porData(e)) assert.ok(maxPausaSimultanea(dias) <= Math.ceil(dias.length / 4) + 1, data);
 });
+
+test("revezamento quinzenal: cada função dividida igualmente entre os sábados, mesmo com cadastro intercalado", () => {
+  for (const [caixas, repositores, periodo] of [[12, 6, "2027-02"], [7, 3, "2027-01"], [5, 4, "2027-02"]]) {
+    const s = base(new Date(2026, 10, 1));
+    const lista = [];
+    for (let i = 0; i < Math.max(caixas, repositores); i++) {
+      if (i < caixas) lista.push("Caixa");
+      if (i < repositores) lista.push("Repositor");
+    }
+    s.colaboradores = lista.map((cargo, i) => ({ id: i + 1, nome: `${cargo} ${i + 1}`, sexo: i % 2 ? "feminino" : "masculino", cargo, horasSemana: 44 }));
+    s.jornada = { entrada: "08:00", intInicio: "12:00", intFim: "13:00", saida: "18:00" };
+    s.horarioPorDia = true;
+    s.jornadaPorDia = Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) => [d, d === 6 ? { entrada: "08:00", intInicio: "", intFim: "", saida: "12:00" } : { ...s.jornada }]));
+    s.diasTrabalho = [1, 2, 3, 4, 5, 6];
+    s.folgaDiasPermitidos = [1, 2, 3, 4, 5, 6];
+    s.janelasAlmoco = [{ inicio: "11:00", fim: "14:00" }];
+    const e = converter(s, { periodo, fase: "automatico", folgas: "quinzenal" }).proposta.config.escalaGerada;
+    const sabados = [...new Set(e.resultado.flatMap((r) => r.dias.filter((d) => d.weekday === 6 && d.data.startsWith(periodo)).map((d) => d.data)))];
+    for (const funcao of ["Caixa", "Repositor"]) {
+      const pessoas = e.resultado.filter((r) => r.colaborador.cargo === funcao);
+      const contagem = sabados.map((sd) => pessoas.filter((r) => trabalhando(r.dias.find((d) => d.data === sd))).length);
+      assert.ok(Math.max(...contagem) - Math.min(...contagem) <= 1, `${funcao} ${caixas}/${repositores}: ${contagem.join("/")}`);
+      // Folgas em dia útil das semanas com sábado espalhadas pelos dias da semana.
+      const porData = new Map();
+      for (const r of pessoas) for (const d of r.dias) if (d.weekday >= 1 && d.weekday <= 5 && d.status === "F" && !d.feriado) porData.set(d.data, (porData.get(d.data) || 0) + 1);
+      assert.ok(Math.max(0, ...porData.values()) <= Math.ceil(pessoas.length / 2 / 5), `${funcao}: folgas úteis concentradas`);
+    }
+  }
+});

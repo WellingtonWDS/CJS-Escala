@@ -247,9 +247,49 @@ function pontuacao(config, escala, cache, alvoDomingo = null) {
   // legalidade e carga; entre planos equivalentes, minimiza as lacunas.
   // Com prioridade na cobertura (opção da proposta), a cobertura vem antes da
   // carga: a pessoa pode ficar abaixo do alvo semanal, sem redução salarial.
+  const equilibrio = criteriosQuinzenais(config, escala);
   if (config.prioridadeProposta === "cobertura")
-    return [erros, faltantes, deficit, ...criteriosDominicais(config, escala, alvoDomingo)];
-  return [erros, deficit, faltantes, ...criteriosDominicais(config, escala, alvoDomingo)];
+    return [erros, faltantes, deficit, ...criteriosDominicais(config, escala, alvoDomingo), ...equilibrio];
+  return [erros, deficit, faltantes, ...criteriosDominicais(config, escala, alvoDomingo), ...equilibrio];
+}
+
+/* Revezamento quinzenal do sábado: depois da legalidade, da carga e da cobertura, a
+ * equipe de cada função se divide o mais igualmente possível entre os sábados, e as
+ * folgas em dia útil das semanas com sábado não se concentram no mesmo dia.
+ * [diferença entre o sábado mais cheio e o mais vazio, somada por função;
+ *  soma dos quadrados das folgas úteis por função e data]. */
+const cacheQuinzenal = new WeakMap();
+function criteriosQuinzenais(config, escala) {
+  if (!config.folgasQuinzenal) return [0, 0];
+  const sabados = new Map(), uteis = new Map();
+  for (const r of escala.resultado) {
+    let p = cacheQuinzenal.get(r);
+    if (!p) {
+      const dias = diasPeriodo(config, r.dias);
+      p = { funcao: normalizarFuncao(r.colaborador.cargo),
+        sabados: dias.filter((d) => d.weekday === 6).map((d) => [d.data, trabalhaNoDia(d) ? 1 : 0]),
+        folgasUteis: dias.filter((d) => d.weekday >= 1 && d.weekday <= 5 && d.status === "F" && !d.feriado).map((d) => d.data) };
+      cacheQuinzenal.set(r, p);
+    }
+    for (const [data, n] of p.sabados) {
+      const k = `${p.funcao}|${data}`;
+      sabados.set(k, (sabados.get(k) || 0) + n);
+    }
+    for (const data of p.folgasUteis) {
+      const k = `${p.funcao}|${data}`;
+      uteis.set(k, (uteis.get(k) || 0) + 1);
+    }
+  }
+  const porFuncao = new Map();
+  for (const [k, n] of sabados) {
+    const f = k.split("|")[0];
+    porFuncao.set(f, [...(porFuncao.get(f) || []), n]);
+  }
+  let diferenca = 0;
+  for (const lista of porFuncao.values()) diferenca += Math.max(...lista) - Math.min(...lista);
+  let concentracao = 0;
+  for (const n of uteis.values()) concentracao += n * n;
+  return [diferenca, concentracao];
 }
 const melhor = (a, b) => a.some((v, i) => v < b[i] && a.slice(0, i).every((n, j) => n === b[j]));
 
@@ -512,9 +552,25 @@ export function converterEscala(state, opcoes = {}) {
     throw new Error(
       "Os dias permitidos para folga não comportam o 5×2. Revise as restrições de folga.",
     );
-  config.colaboradores.forEach(
-    (c, i) => (config.planoFolgasConversao[c.id] = planosPorPessoa[i][i % planosPorPessoa[i].length]),
-  );
+  // Plano inicial. No revezamento quinzenal, alterna a semana do sábado e o dia útil de
+  // folga dentro de cada função (não pela posição no cadastro geral), para começar com a
+  // equipe de cada função dividida igualmente entre os sábados.
+  const posicaoNaFuncao = new Map(), contagem = new Map();
+  for (const c of config.colaboradores) {
+    const f = normalizarFuncao(c.cargo);
+    posicaoNaFuncao.set(c.id, contagem.get(f) || 0);
+    contagem.set(f, (contagem.get(f) || 0) + 1);
+  }
+  config.colaboradores.forEach((c, i) => {
+    const planos = planosPorPessoa[i];
+    let plano = planos[i % planos.length];
+    if (config.folgasQuinzenal && planos.every((p) => p?.quinzenal)) {
+      const k = posicaoNaFuncao.get(c.id), dias = [...new Set(planos.map((p) => p.comSabado[0]))];
+      plano = planos.find((p) => p.fase === k % 2 && p.comSabado[0] === dias[Math.floor(k / 2) % dias.length])
+        || planos.find((p) => p.fase === k % 2) || plano;
+    }
+    config.planoFolgasConversao[c.id] = plano;
+  });
   let escala = createDomain(config).gerarDadosEscala();
   const feriados = feriadosDaEscala(escala);
   const cache = new WeakMap();

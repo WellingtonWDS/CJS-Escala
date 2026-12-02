@@ -4,6 +4,13 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Função principal, restrições replicadas, relatórios e revezamento quinzenal — 02/12/2026
+
+- **Função principal primeiro:** a função é ocupada primeiro por quem a tem como principal; quem a tem como secundária (habilitado) só preenche o que faltar. Na proposta, um titular só é realocado se a própria função não ficar descoberta, e realocações que deixaram de ser necessárias são desfeitas. Na busca de ajustes, ao final, cada dia em função secundária volta à função de antes quando a falta total não aumenta, e trocas cruzadas (um caixa como repositor e um repositor como caixa no mesmo dia) viram troca de horários, conferida pelas regras legais.
+- **Replicar restrições individuais:** no quadro de restrições de um colaborador, “Replicar estas restrições para outros colaboradores” escolhe as partes (períodos, dias indisponíveis, folgas obrigatórias, horários permitidos), o modo (acrescentar ou substituir) e as pessoas, com seleção em massa. Quem ficaria com restrições conflitantes não é alterado e aparece no resumo.
+- **Relatórios da proposta:** o PDF do empregador abre com o resultado da proposta (decisão, horas-pessoa descobertas antes e depois, incompatibilidades, próximo passo, contratação incluída ou sugerida, horas descobertas por função com a sugestão, capacidade por função, antes e depois por colaborador e premissas). Pessoas a contratar aparecem em destaque laranja no empregador, no quadro e no PDF individual. Os textos do resultado são os mesmos da tela (`shared/resultado-proposta.js`).
+- **Revezamento quinzenal equilibrado:** a semana do sábado e o dia útil de folga alternam dentro de cada função, e a escolha dos planos tem um critério de equilíbrio (depois de legalidade, carga e cobertura): diferença entre sábados por função e concentração das folgas úteis.
+
 ## Intervalos equilibrados por função — 01/12/2026
 
 - **Almoços espalhados como o rodízio dos domingos:** a proposta 5×2 distribui os intervalos de cada função e dia para não deixar a operação descoberta (`domain/equilibrio-intervalos.js`, substitui a busca limitada anterior e a separação só para funções sem cobertura).
