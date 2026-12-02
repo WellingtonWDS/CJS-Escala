@@ -384,6 +384,7 @@ try {
  if (rodar("jornada")) await capturasJornada();
  if (rodar("folgas")) await capturasFolgas();
  if (rodar("cobertura")) await capturasCobertura();
+ if (rodar("legislacao")) await capturasLegislacao();
 } finally {
   await browser.close();
   servidor.close();
@@ -1454,5 +1455,90 @@ async function capturasCobertura() {
   await topo("#conv-aba-analise", 100);
   await marcar(page, [{ sel: "#conv-aba-analise", n: 1 }, { sel: "#conv-painel-analise", n: 2, pad: 2 }]);
   await foto(page, "analise-equipe");
+  await ctx.close();
+}
+
+// ── Módulo "Legislação e pendências" ───────────────────────────────────────
+async function capturasLegislacao() {
+  await pasta("legislacao");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 0);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const etapa = async (id) => { await page.locator(`[data-etapa-link="${id}"]`).click(); await page.waitForTimeout(500); await page.evaluate(() => scrollTo(0, 0)); };
+
+  // Etapa Emenda Constitucional.
+  await etapa("sec-pec");
+  await page.setViewportSize({ width: 1440, height: 1300 });
+  await marcar(page, [
+    { sel: "#sec-pec > div > div:first-child", n: 1 },
+    { sel: "#sec-pec details > summary", n: 2 },
+    { sel: "#tg-enquadramento", n: 3, pad: 6 },
+    { sel: "[data-phase-transition]", n: 4 },
+  ]);
+  await foto(page, "ec141");
+  await page.locator("#sec-pec details > summary").click();
+  await page.waitForTimeout(400);
+  await topo("#sec-pec details", 80);
+  await marcar(page, [{ sel: "#sec-pec details ul li:nth-child(2)", n: 1 }, { sel: "#sec-pec details ul li:nth-child(3)", n: 2 }]);
+  await foto(page, "ec141-condicoes");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Proposta de 42h sem ACT/CCT (liminar).
+  await etapa("sec-gerar");
+  await topo("#conversao-periodo", 160);
+  await marcar(page, [
+    { sel: "#conversao-periodo", n: 1 },
+    { sel: "#conversao-fase", n: 2 },
+    { sel: "#conversao-regra42", n: 3 },
+  ]);
+  await foto(page, "transicao-42h");
+
+  // Pendências de preenchimento: entrada da jornada em branco.
+  await etapa("sec-jornada");
+  await page.locator('#dias-trabalho-wrap [data-sel-acao="nenhum"]').click();
+  await page.waitForTimeout(300);
+  await etapa("sec-folgas");
+  await etapa("sec-jornada");
+  await page.waitForTimeout(400);
+  await marcar(page, [
+    { sel: '[data-etapa-link="sec-jornada"]', n: 1 },
+    { sel: "#sec-jornada-pendencias", n: 2 },
+  ]);
+  await foto(page, "pendencias-etapa");
+  await etapa("sec-gerar");
+  await page.locator("#btn-converter").click();
+  await page.locator("#preenchimento-bloqueio:not([hidden])").waitFor();
+  await page.waitForTimeout(500);
+  await marcar(page, [{ sel: "#preenchimento-bloqueio", n: 1 }, { sel: "#preenchimento-bloqueio [data-pendencia-etapa]", n: 2, lado: "dir" }]);
+  await foto(page, "pendencias-bloqueio");
+  await page.locator("#preenchimento-bloqueio [data-pendencia-etapa]").first().click();
+  await page.waitForTimeout(500);
+  await page.locator('#dias-trabalho-wrap [data-sel-acao="todos"]').click();
+  await page.locator('#weekday-picker [data-day="0"]').click();
+  await page.waitForTimeout(300);
+
+  // Pontos de atenção da escala atual.
+  await etapa("sec-gerar");
+  await page.locator("#escala-atual-previa > summary").click();
+  await page.locator("#btn-gerar").click();
+  await page.locator("#resultado-gerar [data-analises-escala]").waitFor({ timeout: 90000 });
+  await page.locator("#resultado-gerar [data-analises-escala]").evaluate((d) => (d.open = true));
+  await page.waitForTimeout(500);
+  await topo("#resultado-gerar [data-analises-escala]", 90);
+  await marcar(page, [
+    { sel: "#resultado-gerar [data-analises-escala] > summary", n: 1 },
+    { sel: "#resultado-gerar .aviso-escala-cabecalho", n: 2 },
+    { sel: "#resultado-gerar .aviso-escala-resumo", n: 3 },
+    { sel: "#resultado-gerar .aviso-escala-acao", n: 4 },
+  ]);
+  await foto(page, "pontos-atencao");
   await ctx.close();
 }

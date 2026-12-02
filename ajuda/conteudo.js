@@ -106,10 +106,10 @@ export const MODULOS = [
     titulo: "Legislação e pendências",
     descricao: "As regras aplicadas pelo sistema e como resolver os alertas.",
     assuntos: [
-      ["ec141", "EC 141/2026: fases de 42h e 40h", "Datas, limites semanais e diários de cada fase."],
-      ["stf-portaria", "Liminar do STF e Portaria MTE 2.041/2026", "O que está suspenso, o que vale e os prazos."],
-      ["pendencias", "Pendências e pontos de atenção", "O que bloqueia a proposta e como corrigir cada alerta."],
-      ["descansos", "Descansos, intervalos e limites", "Interjornada, intrajornada, DSR e hora extra."],
+      ["ec141", "EC 141/2026: fases de 42h e 40h", "Datas, limites semanais e diários de cada fase.", true],
+      ["stf-portaria", "Liminar do STF e Portaria MTE 2.041/2026", "O que está suspenso, o que vale e os prazos.", true],
+      ["pendencias", "Pendências e pontos de atenção", "O que bloqueia a proposta e como corrigir cada alerta.", true],
+      ["descansos", "Descansos, intervalos e limites", "Interjornada, intrajornada, DSR e hora extra.", true],
     ],
   },
   {
