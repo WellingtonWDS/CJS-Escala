@@ -58,12 +58,12 @@ export const MODULOS = [
     titulo: "Tipo de escala, ACT/CCT e feriados",
     descricao: "A escala de origem e as regras negociadas que alteram os limites legais.",
     assuntos: [
-      ["tipos", "Tipos de escala (6×1, 12×36 e outros)", "Qual escolher e quais tipos podem ser convertidos."],
-      ["compensacao-diaria", "ACT/CCT: compensação diária", "Limite diário com instrumento coletivo e vigência."],
-      ["domingo-igual", "ACT/CCT: domingo igual para homens e mulheres", "Regra coletiva do domingo e a frequência em semanas."],
-      ["intervalo-reduzido", "ACT/CCT: intervalo intrajornada reduzido", "Intervalo mínimo em minutos e como é validado."],
-      ["acordo-individual", "Acordo individual de compensação", "Hipótese ainda em debate: limite diário, riscos e o termo aditivo."],
-      ["feriados", "Feriados nacionais, locais e trabalhados", "Conferir, acrescentar e marcar feriados; abono no resumo semanal."],
+      ["tipos", "Tipos de escala (6×1, 12×36 e outros)", "Qual escolher e quais tipos podem ser convertidos.", true],
+      ["compensacao-diaria", "ACT/CCT: compensação diária", "Limite diário com instrumento coletivo e vigência.", true],
+      ["domingo-igual", "ACT/CCT: domingo igual para homens e mulheres", "Regra coletiva do domingo e a frequência em semanas.", true],
+      ["intervalo-reduzido", "ACT/CCT: intervalo intrajornada reduzido", "Intervalo mínimo em minutos e como é validado.", true],
+      ["acordo-individual", "Acordo individual de compensação", "Hipótese ainda em debate: limite diário, riscos e o termo aditivo.", true],
+      ["feriados", "Feriados nacionais, locais e trabalhados", "Conferir, acrescentar e marcar feriados; abono no resumo semanal.", true],
     ],
   },
   {

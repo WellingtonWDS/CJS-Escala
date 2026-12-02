@@ -380,6 +380,7 @@ try {
  if (rodar("empresas")) await capturasEmpresas();
  if (rodar("periodo")) await capturasPeriodo();
  if (rodar("colaboradores")) await capturasColaboradores();
+ if (rodar("instrumentos")) await capturasInstrumentos();
 } finally {
   await browser.close();
   servidor.close();
@@ -998,5 +999,136 @@ async function capturasColaboradores() {
     { sel: "#sci-confirmar", n: 6 },
   ]);
   await foto(page, "sci-previa");
+  await ctx.close();
+}
+
+// ── Módulo "Tipo de escala, ACT/CCT e feriados" ────────────────────────────
+async function capturasInstrumentos() {
+  await pasta("instrumentos");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 0);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const preencher = async (sel, valor) => { await page.fill(sel, valor); await page.locator(sel).dispatchEvent("change"); };
+  await page.locator('[data-etapa-link="sec-tipo"]').click();
+  await page.waitForTimeout(500);
+  await page.evaluate(() => scrollTo(0, 0));
+
+  // Tipos de escala e base de compensação.
+  await marcar(page, [
+    { sel: "#tabs-tipo", n: 1 },
+    { sel: "#tipo-desc", n: 2 },
+    { sel: "#regime-jornada", n: 3 },
+    { sel: "#instrumento-compensacao", n: 4 },
+    { sel: "#instrumento-detalhes > summary", n: 5 },
+    { sel: "#regime-alerta", n: 6 },
+  ]);
+  await foto(page, "tipo-de-escala");
+
+  // Guia: quando preencher o ACT/CCT.
+  await page.locator("#instrumento-detalhes > summary").click();
+  await page.waitForTimeout(300);
+  await topo("#instrumento-detalhes", 70);
+  await marcar(page, [
+    { sel: "[data-act-guia] > div:nth-child(1)", n: 1 },
+    { sel: "[data-act-guia] > div:nth-child(2)", n: 2 },
+  ]);
+  await foto(page, "act-quando-preencher");
+
+  // Condições do ACT/CCT.
+  await page.selectOption("#instrumento-compensacao", "act_cct");
+  await preencher("#act-identificacao", "CCT Comércio Exemplo 2026/2027");
+  await preencher("#act-inicio", "2026-05-01");
+  await preencher("#act-fim", "2027-04-30");
+  await page.locator("#act-compativel").check();
+  await page.locator("#act-diaria").check();
+  await preencher("#act-limite", "9");
+  await page.locator("#act-domingo-igual").check();
+  await preencher("#act-domingo-semanas", "4");
+  await page.locator("#act-intervalo-reduzido").check();
+  await preencher("#act-intervalo-min", "30");
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.setViewportSize({ width: 1440, height: 1250 });
+  await topo("#act-identificacao", 140);
+  await marcar(page, [
+    { sel: "#act-identificacao", n: 1 },
+    { sel: "#act-inicio", n: 2 },
+    { sel: "#act-fim", n: 3 },
+    { sel: "#act-compativel", n: 4, pad: 6 },
+    { sel: "#act-diaria", n: 5, pad: 6 },
+    { sel: "#act-limite", n: 6 },
+  ]);
+  await foto(page, "act-compensacao-diaria");
+  await topo("#act-domingo-igual", 260);
+  await marcar(page, [
+    { sel: "#act-domingo-igual", n: 1, pad: 6 },
+    { sel: "#act-domingo-semanas", n: 2 },
+    { sel: "#act-intervalo-reduzido", n: 3, pad: 6 },
+    { sel: "#act-intervalo-min", n: 4 },
+  ]);
+  await foto(page, "act-domingo-intervalo");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Acordo individual.
+  await page.selectOption("#instrumento-compensacao", "acordo_individual");
+  await page.locator("#acordo-compensacao").check();
+  await preencher("#acordo-limite", "9.5");
+  await page.evaluate(() => document.activeElement?.blur());
+  await topo("#instrumento-compensacao", 160);
+  await marcar(page, [
+    { sel: "#instrumento-compensacao", n: 1 },
+    { sel: "#acordo-individual > p", n: 2 },
+    { sel: "#acordo-compensacao", n: 3, pad: 6 },
+    { sel: "#acordo-limite", n: 4 },
+  ]);
+  await foto(page, "acordo-individual");
+  await page.selectOption("#instrumento-compensacao", "nenhuma");
+
+  // Feriados.
+  await page.locator('[data-etapa-link="sec-feriados"]').click();
+  await page.waitForTimeout(500);
+  await page.fill("#fer-dia", "20");
+  await page.fill("#fer-nome", "Aniversário da cidade (exemplo)");
+  await page.locator("#btn-add-feriado").click();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => scrollTo(0, 0));
+  const linhaLocal = "#feriados-list > div:last-child";
+  await marcar(page, [
+    { sel: "#politica-feriados", n: 1 },
+    { sel: "#feriados-list > div", n: 2, nth: 1 },
+    { sel: `${linhaLocal} [data-feriado-trabalhado]`, n: 3, pad: 6 },
+    { sel: `${linhaLocal} [data-remove-feriado]`, n: 4, lado: "dir" },
+    { sel: "#feriado-contexto", n: 5 },
+    { sel: "#fer-dia", n: 6 },
+    { sel: "#btn-add-feriado", n: 7, lado: "dir" },
+  ]);
+  await foto(page, "feriados");
+
+  // Abono de feriado no resumo semanal da escala atual.
+  await page.locator('[data-etapa-link="sec-gerar"]').click();
+  await page.waitForTimeout(500);
+  await page.locator("#escala-atual-previa > summary").click();
+  await page.locator("#btn-gerar").click();
+  await page.locator("#resultado-gerar table").first().waitFor({ timeout: 60000 });
+  await page.waitForTimeout(800);
+  const abono = await page.evaluate(() => {
+    const el = [...document.querySelectorAll("#resultado-gerar div")].find((d) => d.children.length === 0 && /^Abono de feriado/.test(d.textContent.trim()));
+    if (!el) return false;
+    el.dataset.ajudaAbono = "";
+    el.scrollIntoView({ block: "center" });
+    return true;
+  });
+  if (abono) {
+    await page.waitForTimeout(400);
+    await marcar(page, [{ sel: "[data-ajuda-abono]", n: null, pad: 4 }]);
+    await foto(page, "abono-feriado");
+  } else console.log("aviso: abono de feriado não encontrado");
   await ctx.close();
 }
