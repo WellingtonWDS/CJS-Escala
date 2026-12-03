@@ -2,7 +2,7 @@ import { planejamento5x2 } from "./janelas-planejamento.js";
 import { semanaComSabadoQuinzenal } from "./revezamento-quinzenal.js";
 import { habilitadoPara, funcaoDoDia, validarAlocacoesFuncao } from "./funcoes.js";
 import { contextoModelo, escalaFixa, colaboradorRecorrente, periodosNoPadraoFixo } from "./modelo-escala.js";
-import { validarRestricoesEscala, ausenciaProgramada } from "./restricoes.js";
+import { validarRestricoesEscala, ausenciaProgramada, bloqueioNaData } from "./restricoes.js";
 import { politicaPlantaoDeclarada, temTrabalhoNoturno } from "./computo-cct.js";
 import { apurarCompensacaoHoras } from "./compensacao-horas.js";
 import { createDomain } from "./index.js";
@@ -345,6 +345,39 @@ export function createValidacao(state, jornada, feriados) {
     );
   }
 
+  /** Explica o domingo sem repouso quando, em todas as semanas da sequência, os repousos
+   * do modelo já estão ocupados por restrições individuais e dias sem expediente. */
+  function conflitoDomingo(colab, domingo, semanas, completos) {
+    const NOMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+    const abertos = state.diasEmpresa || state.diasTrabalho || [];
+    const porData = new Map(completos.map((d) => [d.data, d]));
+    const repousosModelo = state.tipoEscala === "6x1" ? 1 : 2;
+    const restricao = new Set(), fechado = new Set();
+    for (let k = 0; k < semanas; k++) {
+      const fim = dateFromKey(domingo.data);
+      fim.setDate(fim.getDate() - 7 * k);
+      let ocupados = 0;
+      for (let i = 1; i <= 6; i++) {
+        const dt = new Date(fim);
+        dt.setDate(dt.getDate() - i);
+        const data = isoDate(dt.getFullYear(), dt.getMonth(), dt.getDate());
+        const d = porData.get(data);
+        const wd = dt.getDay();
+        if (d && ["T", "FE"].includes(d.status)) continue;
+        if (!abertos.includes(wd)) { ocupados++; fechado.add(wd); continue; }
+        const b = bloqueioNaData(colab, data);
+        if (d?.status === "I" || (b && ["folga", "indisponivel"].includes(b.tipo))) { ocupados++; restricao.add(wd); }
+      }
+      if (ocupados < repousosModelo) return "";
+    }
+    const lista = (dias) => [...dias].sort((a, b) => a - b).map((d) => NOMES[d]).join(" e ");
+    const partes = [
+      restricao.size ? `a restrição individual (${lista(restricao)})` : "",
+      fechado.size ? `o dia sem expediente (${lista(fechado)})` : "",
+    ].filter(Boolean);
+    return ` Conflito: nessas semanas, os ${repousosModelo} repousos do modelo ${(state.tipoEscala || "5x2").replace("x", "×")} já ficam com ${partes.join(" e ")}, e não sobra folga para o domingo. Para cumprir a lei, revise a restrição ou, na edição manual, dê um dia a mais de descanso na semana do domingo (com carga menor nessa semana).`;
+  }
+
   function validarDomingos(colab, dias, completos = dias) {
     const out = [];
     const trabalhados = domingosTrabalhados(dias);
@@ -376,7 +409,7 @@ export function createValidacao(state, jornada, feriados) {
         issue(
           regra.tipo,
           regra.severidade,
-          `${dia.data}: ${regra.semanas} domingos seguidos trabalhados; ${regra.texto} (${regra.fundamento}).`,
+          `${dia.data}: ${regra.semanas} domingos seguidos trabalhados; ${regra.texto} (${regra.fundamento}).${conflitoDomingo(colab, dia, regra.semanas, completos)}`,
           dia.data,
         ),
       );

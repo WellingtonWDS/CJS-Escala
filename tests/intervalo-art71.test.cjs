@@ -139,5 +139,8 @@ test("dia encurtado na proposta não deixa o intervalo encostado na saída (cont
       assert.equal(invalidos.length, 0, `${folgas}/${ajusteCarga}: ${invalidos.length} dias com horário inválido`);
       for (const d of eg.resultado[2].dias.filter((d) => d.status === "T" && d.intervaloMin > 0))
         assert.ok(d.intervaloInicioMin > d.entradaMin && d.intervaloFimMin < d.saidaMin, `${folgas}/${ajusteCarga} ${d.data}`);
+      // Dia de até 4h: horário corrido, sem herdar o almoço da empresa (06h–10h).
+      for (const d of eg.resultado[2].dias.filter((d) => d.status === "T" && d.horas <= 4))
+        assert.deepEqual([d.intervaloMin, d.entradaMin, d.saidaMin], [0, 360, 360 + d.horas * 60], `${folgas}/${ajusteCarga} ${d.data}`);
     }
 });

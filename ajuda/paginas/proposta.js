@@ -55,6 +55,7 @@ ${OPCOES}
 <h2>O que a proposta respeita</h2>
 <ul>
   <li>Os <strong>horários de hoje</strong> servem de referência: a proposta pode ratear a carga e sugerir novas saídas, respeitando intervalos, descansos e restrições individuais.</li>
+  <li>Dias de <strong>até 4h de trabalho</strong> ficam com horário corrido, sem intervalo (a CLT não exige pausa até 4h), mesmo que o horário de referência tenha almoço.</li>
   <li>O <strong>horário de funcionamento</strong> e as atividades fora do horário de cada pessoa.</li>
   <li>Os <strong>dias permitidos para folga</strong>. Quando a empresa abre aos domingos, há preferência pelo repouso nesse dia, sem prejudicar jornada ou cobertura. A escala 5×2 não fecha a empresa aos sábados.</li>
   <li>A meta de cada pessoa: o menor valor entre o contrato e o limite da fase.</li>

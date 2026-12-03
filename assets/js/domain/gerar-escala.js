@@ -493,6 +493,9 @@ export function createGerador(state, jornada, feriados, validacao) {
         ? state.jornada
         : obterJornadaDoDia(d.weekday));
     let pausa = Math.max(0, intervaloMin(j) || 0);
+    // Proposta: dia de até 4h de trabalho fica com horário corrido (sem intervalo, art.
+    // 71, § 1º, da CLT), em vez de herdar o almoço do horário de referência.
+    if (state.aplicarProposta5x2 && !d.ajusteManual && d.horas > 0 && d.horas * 60 <= 240) pausa = 0;
     d.entradaMin = timeToMin(d.turno === "B" && !state.aplicarProposta5x2 ? state.entradaTurnoB : j.entrada) + (d.ajusteDescansoMin || 0);
     delete d.intervaloReduzido;
     if (state.aplicarProposta5x2 && d.jornadaAplicada && pausa > intervaloMinimo(state, d.data) && d.horas > 0) {

@@ -101,6 +101,7 @@ ${legenda([
 <ul>
   <li><strong>Dias não operacionais</strong> (empresa fechada) e <strong>feriados não trabalhados</strong> já contam como folga.</li>
   <li>As folgas restantes alternam <strong>só entre os dias selecionados</strong>, inclusive na proposta 5×2 e na busca de ajustes, e também para quem tem horário importado.</li>
+  <li>Para quem tem <strong>horário importado</strong>, a folga de hoje só continua na proposta 5×2 quando cai num dia selecionado, e mesmo assim como preferência: ela cede, por exemplo, ao domingo de repouso previsto em lei. Fora dos dias selecionados, esse dia passa a ser trabalhado, com o horário mais frequente da pessoa.</li>
   <li>Se os dias selecionados não bastarem para cobrir a operação, o horário fica descoberto: <strong>a folga não vai para outro dia</strong>.</li>
   <li><strong>Única exceção:</strong> o domingo de repouso previsto em lei (comércio a cada 3 semanas, empregadas a cada 2, demais a cada 4). Ele é garantido mesmo que o domingo não esteja marcado (veja ${ver("folgas/domingo-lei", "Domingo de repouso previsto em lei")}).</li>
 </ul>
@@ -143,6 +144,7 @@ ${legenda([
   <li>Férias, afastamentos e dias anteriores à admissão interrompem a contagem de domingos seguidos.</li>
   <li>Na <strong>escala fixa</strong>, um domingo trabalhado se repete em todas as semanas; a validação aponta quando isso descumpre a regra.</li>
   <li>Se a empresa não funciona aos domingos, todos folgam no domingo e a regra já está cumprida.</li>
+  <li>Quando restrições individuais e dias sem expediente já ocupam os dois repousos da semana (ex.: sábado indisponível e segunda fechada), não sobra folga para o domingo. O erro continua e explica o conflito: <em>“Conflito: nessas semanas, os 2 repousos do modelo 5×2 já ficam com a restrição individual (sábado) e o dia sem expediente (segunda)…”</em>. Para cumprir a lei, revise a restrição ou, na edição manual, dê um dia a mais de descanso na semana do domingo (com carga menor nessa semana).</li>
 </ul>
 ${VISAO}
 ${dica(`Quando a escala descumpre a regra, a validação indica a pessoa e o domingo em que a sequência de domingos trabalhados ultrapassou o limite. Veja ${ver("legislacao/pendencias", "Pendências e pontos de atenção")}.`)}`,

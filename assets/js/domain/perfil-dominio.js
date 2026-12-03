@@ -49,6 +49,25 @@ export function limitarJornada(fonte, limite) {
     saida: minToTime(fim),
   };
 }
+/** Dias de folga atual (horário semanal importado) que a proposta 5×2 pode ocupar, com o
+ * horário mais frequente da pessoa para trabalhar neles. Fora dos dias permitidos para
+ * folga, a folga atual não é mantida; num dia permitido, é só preferência do plano
+ * (planosPossiveis em conversao.js) e cede, por exemplo, ao domingo de repouso legal. */
+export function folgasLiberadas(config, c) {
+  const p = c?.quadroDominio;
+  if (!perfilAtivo(c) || p.tipo !== "semanal" || p.preservarRegime || !config?.aplicarProposta5x2 || !Array.isArray(config.diasFolgaProposta)) return null;
+  const abertos = config.diasEmpresa || config.diasTrabalho || [];
+  const dias = [0, 1, 2, 3, 4, 5, 6].filter((d) => abertos.includes(d) && p.semana?.[d]?.status === "folga");
+  if (!dias.length) return null;
+  const contagem = new Map();
+  for (const [d, h] of Object.entries(p.semana))
+    if (h.status === "trabalho" && normalizarJornada(h.jornada)) {
+      const chave = JSON.stringify(h.jornada);
+      contagem.set(chave, (contagem.get(chave) || 0) + (Number(d) === 6 ? 0.5 : 1));
+    }
+  const maisFrequente = [...contagem].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return maisFrequente ? { dias, jornada: JSON.parse(maisFrequente) } : null;
+}
 export function configDoPerfil(state, c) {
   if (!perfilAtivo(c) || state.perfilDominioId === c.id) return null;
   const p = c.quadroDominio,
@@ -70,6 +89,8 @@ export function configDoPerfil(state, c) {
   const config = {
     ...state,
     perfilDominioId: c.id,
+    // Dias de funcionamento da empresa (o perfil troca diasTrabalho pelos dias da pessoa).
+    diasEmpresa: state.diasEmpresa || state.diasTrabalho,
     funcionamentoEmpresa: state.funcionamentoEmpresa || { jornada: state.jornada, jornadaPorDia: state.jornadaPorDia, horarioPorDia: state.horarioPorDia, funcionamento24h: !!state.funcionamento24h },
     tipoEscala: tipo,
     jornada: fonte,
@@ -102,6 +123,14 @@ export function configDoPerfil(state, c) {
       (h.status === "compensado" && jornadaValidaEstrutural(h.jornada))
     )
       config.jornadaPorDia[d] = h.jornada;
+  // Folga atual na proposta: o dia passa a poder ser trabalhado, com o horário mais
+  // frequente da pessoa, e as folgas da 5×2 saem dos dias permitidos (aba Folgas). A folga
+  // atual num dia permitido continua como preferência (ver folgasLiberadas).
+  const liberadas = proposta ? folgasLiberadas(state, c) : null;
+  if (liberadas) {
+    for (const d of liberadas.dias) config.jornadaPorDia[d] = { ...liberadas.jornada };
+    config.diasTrabalho = [...config.diasTrabalho, ...liberadas.dias].sort((a, b) => a - b);
+  }
   // Revezamento quinzenal na proposta: sábado sem intervalo ganha 15 min para permitir
   // até 6h de trabalho dentro do funcionamento (ver revezamento-quinzenal.js).
   if (proposta && (state.folgasQuinzenal || state.sabadoComPausa) && config.jornadaPorDia[6])

@@ -2,6 +2,7 @@ import { limiteDiarioPlanejado, referenciaDia, intervaloMinimo } from "./ec141.j
 import { normalizarJornada, timeToMin } from "./datas-horas.js";
 import { janelaPermitida } from "./restricoes.js";
 import { habilitadoPara } from "./funcoes.js";
+import { folgasLiberadas } from "./perfil-dominio.js";
 
 export const planejamento5x2 = c => !!c.aplicarProposta5x2;
 
@@ -25,7 +26,11 @@ export function funcionamentoDoDia(config, weekday, colaborador = null) {
       const q = c.quadroDominio;
       if (!q || q.ativo === false || q.tipo === "ciclo") continue;
       const dia = q.semana?.[weekday];
-      const j = dia?.status === "trabalho" ? normalizarJornada(dia.jornada) : null;
+      // Folga atual fora dos dias permitidos, liberada na proposta: o dia usa o turno
+      // que o perfil atribuiu, não só o horário da empresa (ver folgasLiberadas).
+      const lib = dia?.status === "trabalho" ? null : folgasLiberadas(config, c);
+      const liberado = lib?.dias.includes(weekday) ? lib.jornada : null;
+      const j = dia?.status === "trabalho" ? normalizarJornada(dia.jornada) : liberado ? normalizarJornada(liberado) : null;
       if (!j) continue;
       entrada = entrada == null ? j.entrada : Math.min(entrada, j.entrada);
       saida = saida == null ? j.saida : Math.max(saida, j.saida);

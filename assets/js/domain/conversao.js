@@ -175,7 +175,9 @@ function planosPossiveis(config, empresa, colaborador) {
     operacionais.includes(d),
   );
   const atuaisPerfil = (origem.folgaDiasPermitidos || []).filter((d) => operacionais.includes(d));
-  const atuais = atuaisPerfil.length ? atuaisPerfil : operacionais;
+  // Folga atual só é mantida (como preferência) quando está entre os dias permitidos.
+  const atuais = (atuaisPerfil.length ? atuaisPerfil : operacionais).filter((d) =>
+    !Array.isArray(config.diasFolgaProposta) || config.diasFolgaProposta.includes(d));
   // Na folga fixa, os dias marcados descrevem o repouso atual. Se não bastam para as
   // folgas da 5×2 (ex.: só o domingo), o novo repouso pode ir para qualquer dia de
   // funcionamento; se bastam (ex.: domingo, quarta e sábado marcados), a proposta usa

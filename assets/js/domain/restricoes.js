@@ -289,8 +289,9 @@ export function validarRestricoesEscala(c, dias, config) {
           ? alvoModelo
           : Math.max(alvoModelo, referenciaSemana(config, semana, c).folgas);
     const semAusencias = !semana.some(ausenciaProgramada);
+    // Feriado não trabalhado é descanso a mais na semana, não exigência da restrição.
     const repousos = semana.filter((d) =>
-      ["F", "FC", "I"].includes(d.status),
+      ["F", "FC", "I"].includes(d.status) && !(d.feriado && !d.feriado.trabalhado),
     ).length;
     if (alvoFolgas && semAusencias && repousos > alvoFolgas)
       add(
