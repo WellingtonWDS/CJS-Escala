@@ -115,3 +115,29 @@ test('proposta sem demanda operacional reposiciona almoço cedo/tarde e preserva
   assert.deepEqual(s,snapshot);
  }
 });
+
+test("dia encurtado na proposta não deixa o intervalo encostado na saída (contrato parcial)", async () => {
+  const { createDefaultState } = await import("../assets/js/state/store.js");
+  const { converterEscala } = await import("../assets/js/domain/conversao.js");
+  const { calcularPausaEfetiva } = await import("../assets/js/domain/cobertura.js");
+  // Almoço da empresa 4h depois da entrada; o dia de 4h termina junto com ele.
+  const empresa = { entrada: "06:00", intInicio: "10:00", intFim: "11:00", saida: "15:00" };
+  const p = calcularPausaEfetiva({ entradaMin: 360, saidaMin: 660, intervaloMin: 60 }, empresa, { centralizar: true });
+  assert.ok(p.inicio > 360 && p.fim < 660, `intervalo ${p.inicio}–${p.fim} precisa ter trabalho antes e depois`);
+  // Quando cabe, o intervalo segue a posição do horário da empresa.
+  assert.deepEqual(calcularPausaEfetiva({ entradaMin: 360, saidaMin: 900, intervaloMin: 60 }, empresa, { centralizar: true }), { inicio: 600, fim: 660 });
+  // Escala atual: mantém a posição do almoço padrão.
+  assert.deepEqual(calcularPausaEfetiva({ entradaMin: 360, saidaMin: 660, intervaloMin: 60 }, empresa), { inicio: 600, fim: 660 });
+  for (const folgas of ["distribuir", "quinzenal"])
+    for (const ajusteCarga of ["jornada", "manter"]) {
+      const s = createDefaultState(new Date(2026, 10, 1));
+      Object.assign(s, { diasTrabalho: [1, 2, 3, 4, 5, 6], folgaDiasPermitidos: [2, 4, 6], jornada: empresa, coberturaAtiva: false });
+      s.colaboradores = [1, 2, 3].map((id) => ({ id, nome: `Pessoa ${id}`, cargo: "Atendente", sexo: "masculino", horasSemana: id === 3 ? 20 : 44 }));
+      s.proximoId = 4;
+      const eg = converterEscala(s, { periodo: "2027-05", fase: "automatico", folgas, ajusteCarga }).proposta.config.escalaGerada;
+      const invalidos = eg.validacoes.flatMap((v) => v.issues.filter((i) => i.tipo === "HORARIO_INVALIDO"));
+      assert.equal(invalidos.length, 0, `${folgas}/${ajusteCarga}: ${invalidos.length} dias com horário inválido`);
+      for (const d of eg.resultado[2].dias.filter((d) => d.status === "T" && d.intervaloMin > 0))
+        assert.ok(d.intervaloInicioMin > d.entradaMin && d.intervaloFimMin < d.saidaMin, `${folgas}/${ajusteCarga} ${d.data}`);
+    }
+});

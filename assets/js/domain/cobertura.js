@@ -40,7 +40,7 @@ export function validarDemanda(demanda) {
 
 // A pausa mantém a distância relativa à entrada configurada, inclusive no Turno B.
 // Se a jornada individual for menor, a pausa é antecipada para caber no plantão.
-export function calcularPausaEfetiva(dia, jornada) {
+export function calcularPausaEfetiva(dia, jornada, { centralizar = false } = {}) {
   const pausa = Number(dia.intervaloMin);
   if (!Number.isFinite(pausa) || pausa <= 0) return null;
   const distancia =
@@ -48,10 +48,17 @@ export function calcularPausaEfetiva(dia, jornada) {
       DIA) %
     DIA;
   if (!Number.isFinite(distancia)) return null;
-  const inicio = Math.max(
+  let inicio = Math.max(
     dia.entradaMin,
     Math.min(dia.entradaMin + distancia, dia.saidaMin - pausa),
   );
+  // Proposta com dia encurtado (ex.: contrato parcial de 4h com o almoço da empresa 4h
+  // depois da entrada): a posição original deixaria a pausa encostada na entrada ou na
+  // saída, sem trabalho de um dos lados. Nesse caso, a pausa fica no meio do trabalho.
+  // Na escala atual, a posição é mantida (mostra a lacuna no horário do almoço padrão).
+  const trabalho = dia.saidaMin - dia.entradaMin - pausa;
+  if (centralizar && trabalho > 0 && (inicio <= dia.entradaMin || inicio + pausa >= dia.saidaMin))
+    inicio = dia.entradaMin + Math.max(5, Math.round(trabalho / 2 / 5) * 5);
   return { inicio, fim: inicio + pausa };
 }
 

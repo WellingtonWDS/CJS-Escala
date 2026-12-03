@@ -507,7 +507,7 @@ export function createGerador(state, jornada, feriados, validacao) {
     }
     d.intervaloMin = pausa;
     d.saidaMin = d.entradaMin + d.horas * 60 + pausa;
-    const intervalo = calcularPausaEfetiva(d, j);
+    const intervalo = calcularPausaEfetiva(d, j, { centralizar: !!state.aplicarProposta5x2 });
     d.intervaloInicioMin = intervalo?.inicio ?? null;
     d.intervaloFimMin = intervalo?.fim ?? null;
     Object.assign(d, apurarComputoCCT(state, d));
