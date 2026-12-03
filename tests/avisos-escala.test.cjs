@@ -28,5 +28,9 @@ test("avisos agrupam datas mantendo textos, pessoas e todas as ocorrências", as
   assert.match(renderAvisosEscala(rows), /Confira ACT\/CCT/);
   assert.equal(renderAvisosEscala([], { erros: true }), "");
   const { datasBR } = await import("../assets/js/shared/formatacao.js");
+  const { renderDiagnosticoEquipe } = await import("../assets/js/ui/diagnostico-equipe.js");
+  const diag = renderDiagnosticoEquipe({ status: "capacidade_insuficiente", avisos: [], grupos: [], limitacoes: [],
+    provas: [{ mensagem: "Semana de 2027-01-04: demanda de 87:00 h-pessoa" }] });
+  assert.match(diag, /Semana de 04\/01\/2027: demanda/);
   assert.equal(datasBR("2026-12-28: semana de 2026-12-28 a 2027-01-03; v1.2026-1"), "28/12/2026: semana de 28/12/2026 a 03/01/2027; v1.2026-1");
 });

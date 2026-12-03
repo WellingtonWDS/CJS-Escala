@@ -1758,6 +1758,11 @@ async function capturasResultado() {
     await topo('[data-conv-secao="equipe"]', 100);
     await marcar(page, [{ sel: '[data-conv-secao="equipe"] > summary', n: 1 }, { sel: '[data-conv-secao="equipe"] .conv-secao-corpo', n: 2, pad: 2 }]);
     await foto(page, "analise");
+    if (process.env.AJUDA_DEPURAR) {
+      await page.evaluate(() => document.querySelectorAll("#conv-painel-analise details").forEach((d) => (d.open = true)));
+      const iso = await page.evaluate(() => (document.getElementById("conv-painel-analise").innerText.match(/.{0,40}\b\d{4}-\d{2}-\d{2}\b.{0,20}/g) || []).slice(0, 8));
+      console.log("datas aaaa-mm-dd na Análise:", iso.length ? iso.join(" | ") : "nenhuma");
+    }
   });
 
   // Simular contratação.

@@ -1,4 +1,6 @@
-import { escapeHtml as e } from "../shared/formatacao.js";
+import { escapeHtml, datasBR } from "../shared/formatacao.js";
+// Textos da análise com datas internas (aaaa-mm-dd) são exibidos em dd/mm/aaaa.
+const e = (v) => escapeHtml(datasBR(v));
 import { fmtHoras, minToTime, formatDateBR, dateFromKey } from "../domain/datas-horas.js";
 import { escalaFixa, explicacaoSemanaFixa } from "../domain/modelo-escala.js";
 import { renderDiagnosticoEquipe } from "./diagnostico-equipe.js";

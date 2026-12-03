@@ -1,4 +1,6 @@
-import { escapeHtml } from "../shared/formatacao.js";
+import { escapeHtml as esc, datasBR } from "../shared/formatacao.js";
+// Textos com datas internas (aaaa-mm-dd) são exibidos em dd/mm/aaaa.
+const escapeHtml = (v) => esc(datasBR(v));
 import { dateFromKey, formatDateBR, horarioComDia } from "../domain/datas-horas.js";
 import { TITULOS_DIAGNOSTICO as titulos, CAUSAS_DIAGNOSTICO as causas } from "../domain/diagnostico-equipe.js";
 export function renderDiagnosticoEquipe(d) {
