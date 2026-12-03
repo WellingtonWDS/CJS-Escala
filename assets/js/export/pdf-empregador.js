@@ -6,6 +6,7 @@ import {
   agruparLacunas,
 } from "./resumo-empregador.js";
 import { ordenarQuadro } from "./pdf-quadro.js";
+import { datasBR } from "../shared/formatacao.js";
 import { fmtHoras, minToTime } from "../domain/datas-horas.js";
 import { janelasAlmoco } from "../domain/politica-intervalo.js";
 import { tituloResultado, baseResultado, proximoPasso, textoContratacao, textoSugestaoContratacao, cargaHoras, textoRegimesPreservados } from "../shared/resultado-proposta.js";
@@ -428,7 +429,7 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
       ["Nível", "Conferência necessária", "Colaboradores / referências"],
       conferencias.map((g) => [
         `${niveis[g.severidade] || g.severidade}\n${g.ocorrencias} ocorrência(s)`,
-        g.mensagem + (g.acao ? `\nAção: ${g.acao}` : ""),
+        datasBR(g.mensagem) + (g.acao ? `\nAção: ${g.acao}` : ""),
         referenciasConferencia(g, pessoas.length),
       ]),
       {

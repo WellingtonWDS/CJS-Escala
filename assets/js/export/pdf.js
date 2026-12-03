@@ -2,6 +2,7 @@ import { VERSAO_REGRAS, referenciaDia } from "../domain/ec141.js";
 import { renderPdfEmpregador, DESTAQUE_CONTRATAR } from "./pdf-empregador.js";
 import { renderPdfQuadro } from "./pdf-quadro.js";
 import { temaPdf, caixaLogo } from "./marca-pdf.js";
+import { datasBR } from "../shared/formatacao.js";
 export async function criarPdf(
   rel,
   pessoas,
@@ -166,7 +167,7 @@ export async function criarPdf(
         y = texto(`Conferências • ${p.nome}`, 49, 13);
         tabela(
           ["Nível", "Conferência necessária"],
-          p.ocorrencias.map((i) => [i.severidade, i.mensagem]),
+          p.ocorrencias.map((i) => [i.severidade, datasBR(i.mensagem)]),
           y,
         );
       }

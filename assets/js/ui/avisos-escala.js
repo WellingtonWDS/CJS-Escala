@@ -1,4 +1,4 @@
-import { escapeHtml as h } from "../shared/formatacao.js";
+import { escapeHtml as h, datasBR } from "../shared/formatacao.js";
 
 const severidades = {
   erro: { nome: "Correção necessária", acao: "Corrija esta condição antes de utilizar a escala." },
@@ -24,7 +24,7 @@ export function agruparAvisos(validacoes, incluir = () => true) {
   return [...grupos.values()].map((g) => ({ ...g, pessoas: g.pessoas.size }));
 }
 
-export function renderAvisosEscala(validacoes, { erros = false, transformar = (s) => s } = {}) {
+export function renderAvisosEscala(validacoes, { erros = false, transformar = datasBR } = {}) {
   const grupos = agruparAvisos(validacoes, (i) => erros ? i.severidade === "erro" : i.severidade !== "erro");
   const total = grupos.reduce((s, g) => s + g.ocorrencias.length, 0);
   if (!grupos.length && erros) return "";

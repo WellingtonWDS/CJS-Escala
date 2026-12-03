@@ -21,9 +21,12 @@ test("avisos agrupam datas mantendo textos, pessoas e todas as ocorrências", as
   const erros = renderAvisosEscala(rows, { erros: true });
   assert.match(erros, /data-erros-escala open/);
   assert.match(erros, /4 incompatibilidade/);
-  assert.match(erros, /2026-10-03: 10:00/);
+  assert.match(erros, /03\/10\/2026: 10:00/);
+  assert.doesNotMatch(erros, /\d{4}-\d{2}-\d{2}/, "datas exibidas em dd/mm/aaaa");
   assert.match(erros, /Pessoa &lt;A&gt;/);
   assert.doesNotMatch(erros, /Confira ACT\/CCT/);
   assert.match(renderAvisosEscala(rows), /Confira ACT\/CCT/);
   assert.equal(renderAvisosEscala([], { erros: true }), "");
+  const { datasBR } = await import("../assets/js/shared/formatacao.js");
+  assert.equal(datasBR("2026-12-28: semana de 2026-12-28 a 2027-01-03; v1.2026-1"), "28/12/2026: semana de 28/12/2026 a 03/01/2027; v1.2026-1");
 });
