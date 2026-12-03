@@ -385,6 +385,7 @@ try {
  if (rodar("folgas")) await capturasFolgas();
  if (rodar("cobertura")) await capturasCobertura();
  if (rodar("legislacao")) await capturasLegislacao();
+ if (rodar("proposta")) await capturasProposta();
 } finally {
   await browser.close();
   servidor.close();
@@ -1541,4 +1542,154 @@ async function capturasLegislacao() {
   ]);
   await foto(page, "pontos-atencao");
   await ctx.close();
+}
+
+// ── Módulo "Proposta 5×2" ──────────────────────────────────────────────────
+async function capturasProposta() {
+  await pasta("proposta");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 0);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const etapa = async (id) => { await page.locator(`[data-etapa-link="${id}"]`).click(); await page.waitForTimeout(500); await page.evaluate(() => scrollTo(0, 0)); };
+  const gerar = async () => {
+    await page.locator("#btn-converter").click();
+    await page.waitForFunction(() => !/Gerando/.test(document.getElementById("btn-converter").textContent) && document.querySelector(".diagnostico-executivo"), null, { timeout: 180000 });
+    await page.waitForTimeout(1200);
+  };
+  await etapa("sec-gerar");
+
+  // Opções da proposta.
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await topo("#sec-gerar > h2", 30);
+  await marcar(page, [
+    { sel: "#conversao-periodo", n: 1 },
+    { sel: "#conversao-fase", n: 2 },
+    { sel: "#conversao-folgas", n: 3 },
+    { sel: "#conversao-consecutiva", n: 4 },
+    { sel: "#conversao-ajuste-carga", n: 5 },
+    { sel: "#conversao-prioridade", n: 6 },
+    { sel: "#btn-converter", n: 7 },
+  ]);
+  await foto(page, "opcoes");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Completar a carga diária e prioridade: textos de ajuda.
+  await page.selectOption("#conversao-ajuste-carga", "manter");
+  await page.selectOption("#conversao-prioridade", "cobertura");
+  await page.waitForTimeout(300);
+  await topo("#conversao-ajuste-carga", 120);
+  await marcar(page, [
+    { sel: "#conversao-ajuste-carga", n: 1 },
+    { sel: "#conversao-ajuste-carga-ajuda", n: 2 },
+    { sel: "#conversao-prioridade", n: 3 },
+    { sel: "#conversao-prioridade-ajuda", n: 4 },
+  ]);
+  await foto(page, "carga-prioridade");
+  await page.selectOption("#conversao-ajuste-carga", "jornada");
+  await page.selectOption("#conversao-prioridade", "carga");
+
+  // Gerar e ler o resultado.
+  await gerar();
+  await topo("#conversao-resultados", 70);
+  await marcar(page, [
+    { sel: ".diagnostico-executivo", n: 1 },
+    { sel: "#conversao-resultados [data-conv-aba]", n: 2 },
+  ]);
+  await foto(page, "resultado");
+  await page.locator("#conv-aba-escala").click();
+  await page.waitForTimeout(400);
+  await topo("#conv-painel-escala", 60);
+  await foto(page, "escala-proposta");
+
+  // Proposta desatualizada após mudar uma opção.
+  await page.selectOption("#conversao-prioridade", "cobertura");
+  await page.waitForTimeout(500);
+  await topo(".diagnostico-executivo", 100);
+  await marcar(page, [{ sel: ".diagnostico-etiqueta", n: 1 }, { sel: ".diagnostico-executivo h3", n: 2 }, { sel: ".diagnostico-proximo", n: 3 }]);
+  await foto(page, "desatualizada");
+  await page.selectOption("#conversao-prioridade", "carga");
+
+  // Folga consecutiva a cada 2 meses.
+  await page.selectOption("#conversao-consecutiva", "2");
+  await page.waitForTimeout(300);
+  await topo("#conversao-consecutiva", 160);
+  await marcar(page, [{ sel: "#conversao-consecutiva", n: 1 }, { sel: "#conversao-consecutiva-ajuda", n: 2 }]);
+  await foto(page, "consecutiva-opcao");
+  await gerar();
+  await page.locator("#conv-aba-analise").click();
+  await page.waitForTimeout(500);
+  const secao = '[data-conv-secao="consecutiva"]';
+  if (await page.locator(secao).count()) {
+    await page.locator(secao).evaluate((d) => (d.open = true));
+    await page.waitForTimeout(400);
+    await topo(secao, 80);
+    await marcar(page, [
+      { sel: `${secao} > summary`, n: 1 },
+      { sel: `${secao} [data-folga-consecutiva] > p`, n: 2 },
+      { sel: `${secao} [data-ciclo-consecutiva]`, n: 3 },
+      { sel: `${secao} [data-conv-gerar-mes]`, n: 4, lado: "dir" },
+    ]);
+    await foto(page, "consecutiva-ciclo");
+  } else console.log("aviso: seção da folga consecutiva não encontrada");
+  await ctx.close();
+
+  // Remanejamento de habilitados: atendentes habilitados como padeiro, com dois padeiros exigidos.
+  const ctx2 = await novoContexto();
+  const p2 = await ctx2.newPage();
+  await p2.goto(base + "/");
+  await pronto(p2);
+  await p2.locator("[data-company-card]").first().waitFor();
+  await p2.locator("[data-company-card]").nth(3).click();
+  await p2.locator("[data-open-draft]").nth(0).click();
+  await p2.waitForFunction(() => location.hash.startsWith("#sec-") && !document.querySelector("[aria-busy=true]"), null, { timeout: 30000 });
+  await p2.waitForTimeout(800);
+  await p2.locator('[data-etapa-link="sec-cobertura"]').click();
+  await p2.waitForTimeout(500);
+  const faixas = p2.locator("#cobertura-lista > div");
+  for (let i = 0; i < (await faixas.count()); i++) {
+    if (!/Padeiro/.test(await faixas.nth(i).innerText())) continue;
+    await faixas.nth(i).locator("[data-cobertura-editar]").click();
+    await p2.fill("#cobertura-minimo", "2");
+    await p2.locator("#cobertura-salvar").click();
+    await p2.waitForTimeout(400);
+    break;
+  }
+  await p2.locator('[data-etapa-link="sec-config"]').click();
+  await p2.waitForTimeout(500);
+  const cartoes = await p2.locator("#colab-list > div").count();
+  for (let i = 1; i <= cartoes; i++) {
+    const cargo = await p2.locator(`#colab-list > div:nth-child(${i}) [data-field=cargo]`).inputValue();
+    if (!/atendente/i.test(cargo)) continue;
+    await p2.locator(`#colab-list > div:nth-child(${i}) [data-habilitacoes] > summary`).click();
+    const marca = p2.locator(`#colab-list > div:nth-child(${i}) [data-habilitacao]`).first();
+    if (await marca.count()) await marca.check();
+    await p2.waitForTimeout(200);
+  }
+  await p2.locator('[data-etapa-link="sec-gerar"]').click();
+  await p2.waitForTimeout(500);
+  await p2.locator("#btn-converter").click();
+  await p2.waitForFunction(() => !/Gerando/.test(document.getElementById("btn-converter").textContent) && document.querySelector(".diagnostico-executivo"), null, { timeout: 180000 });
+  await p2.waitForTimeout(1200);
+  const achou = await p2.evaluate(() => {
+    const el = [...document.querySelectorAll("#conv-painel-escala .escala-colaborador-detalhe")].find((d) => /^Função:/.test(d.textContent.trim()));
+    if (!el) return false;
+    el.closest("button").dataset.ajudaHabilitado = "";
+    el.dataset.ajudaFuncao = "";
+    el.closest("button").scrollIntoView({ block: "center" });
+    return true;
+  });
+  if (achou) {
+    await p2.waitForTimeout(400);
+    await marcar(p2, [{ sel: "[data-ajuda-habilitado]", n: 1, pad: 4 }, { sel: "[data-ajuda-funcao]", n: 2, lado: "dir" }]);
+    await foto(p2, "habilitado-grade");
+  } else console.log("aviso: nenhum remanejamento de habilitado na grade");
+  await ctx2.close();
 }

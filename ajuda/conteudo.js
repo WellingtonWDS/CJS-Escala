@@ -117,12 +117,12 @@ export const MODULOS = [
     titulo: "Proposta 5×2",
     descricao: "As opções de geração e o que cada uma faz.",
     assuntos: [
-      ["gerar", "Gerar a proposta e comparar", "Escolher mês e fase e ler o resumo da comparação."],
-      ["distribuicao", "Distribuição das folgas", "Rodízio, quinzenal e sábado e domingo fixos na proposta."],
-      ["folga-consecutiva", "Folga consecutiva periódica", "A cada 2 ou 3 meses e a tabela do ciclo."],
-      ["carga-diaria", "Completar a carga diária", "Estender a jornada, reduzir o almoço ou manter o horário de hoje."],
-      ["prioridade", "Prioridade: carga × cobertura", "Quando priorizar a carga semanal ou o funcionamento."],
-      ["habilitados", "Remanejamento de habilitados", "Como pessoas habilitadas cobrem outras funções."],
+      ["gerar", "Gerar a proposta e comparar", "Escolher mês e fase e ler o resumo da comparação.", true],
+      ["distribuicao", "Distribuição das folgas", "Rodízio, quinzenal e sábado e domingo fixos na proposta.", true],
+      ["folga-consecutiva", "Folga consecutiva periódica", "A cada 2 ou 3 meses e a tabela do ciclo.", true],
+      ["carga-diaria", "Completar a carga diária", "Estender a jornada, reduzir o almoço ou manter o horário de hoje.", true],
+      ["prioridade", "Prioridade: carga × cobertura", "Quando priorizar a carga semanal ou o funcionamento.", true],
+      ["habilitados", "Remanejamento de habilitados", "Como pessoas habilitadas cobrem outras funções.", true],
     ],
   },
   {
