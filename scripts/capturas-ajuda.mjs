@@ -388,6 +388,7 @@ try {
  if (rodar("proposta")) await capturasProposta();
  if (rodar("resultado")) await capturasResultado();
  if (rodar("documentos")) await capturasDocumentos();
+ if (rodar("duvidas")) await capturasDuvidas();
 } finally {
   await browser.close();
   servidor.close();
@@ -1960,4 +1961,115 @@ async function capturasDocumentos() {
   await marcar(page, [{ sel: '#escala-atual-previa [data-export-pdf="empregador"]', n: 1 }, { sel: '#escala-atual-previa [data-export-pdf="quadro"]', n: 2 }, { sel: '#escala-atual-previa [data-export-pdf="colaboradores"]', n: 3, lado: "dir" }]);
   await foto(page, "documentos-atual");
   await ctx.close();
+}
+
+// ── Módulo "Dúvidas frequentes" ────────────────────────────────────────────
+async function capturasDuvidas() {
+  await pasta("duvidas");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const tentar = async (nome, fn) => { try { await fn(); } catch (e) { console.log(`aviso: ${nome} — ${e.message.split("\n")[0]}`); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close())).catch(() => {}); } };
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 2);
+  await page.locator('[data-etapa-link="sec-gerar"]').click();
+  await page.waitForTimeout(500);
+  await page.locator("#btn-converter").click();
+  await page.waitForFunction(() => !/Gerando/.test(document.getElementById("btn-converter").textContent) && document.querySelector(".diagnostico-executivo"), null, { timeout: 180000 });
+  await page.waitForTimeout(1200);
+
+  // Equipe insuficiente: resumo e simulação de contratação.
+  await topo(".diagnostico-executivo", 100);
+  await marcar(page, [
+    { sel: ".diagnostico-executivo h3", n: 1 },
+    { sel: ".diagnostico-indicadores", n: 2 },
+    { sel: ".diagnostico-proximo", n: 3 },
+    { sel: "[data-conv-contratar]", n: 4 },
+  ]);
+  await foto(page, "equipe-insuficiente");
+  await tentar("diagnóstico da equipe", async () => {
+    await page.locator("#conv-aba-analise").click();
+    await page.waitForTimeout(500);
+    await page.locator('[data-conv-secao="equipe"]').evaluate((d) => (d.open = true));
+    await page.waitForTimeout(400);
+    await topo('[data-conv-secao="equipe"]', 100);
+    await foto(page, "diagnostico-equipe");
+    await page.locator("#conv-aba-escala").click();
+  });
+
+  // Busca de ajustes: resultado e "Entenda a busca".
+  await tentar("busca", async () => {
+    const buscar = page.locator("[data-ajuste-buscar]:visible").first();
+    await buscar.scrollIntoViewIfNeeded();
+    await buscar.click();
+    await page.waitForFunction(() => !document.querySelector("[data-ajuste-progresso]:not([hidden])"), null, { timeout: 300000 });
+    await page.waitForTimeout(1000);
+    const ver = page.locator("dialog[open] button", { hasText: /Ver resultado/ });
+    if (await ver.count()) await ver.click();
+    await page.waitForTimeout(800);
+    const det = page.locator("details", { has: page.locator("summary", { hasText: "Entenda a busca" }) }).first();
+    await det.evaluate((d) => (d.open = true));
+    await page.waitForTimeout(400);
+    await det.scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollBy(0, -120));
+    await page.evaluate(() => { const s = [...document.querySelectorAll("summary")].find((x) => /Entenda a busca/.test(x.textContent)); if (s) s.dataset.ajudaEntenda = ""; });
+    await marcar(page, [{ sel: "[data-ajuda-entenda]", n: 1 }]);
+    await foto(page, "entenda-a-busca");
+  });
+  await ctx.close();
+
+  // Domingo fora dos dias permitidos e dados salvos.
+  const ctx2 = await novoContexto();
+  const p2 = await ctx2.newPage();
+  await p2.goto(base + "/");
+  await pronto(p2);
+  await p2.locator("[data-company-card]").first().waitFor();
+  await p2.locator("[data-company-card]").nth(3).click();
+  await p2.locator("[data-open-draft]").first().click();
+  await p2.waitForFunction(() => location.hash.startsWith("#sec-") && !document.querySelector("[aria-busy=true]"), null, { timeout: 30000 });
+  await p2.waitForTimeout(800);
+  await p2.locator('[data-etapa-link="sec-folgas"]').click();
+  await p2.waitForTimeout(500);
+  await p2.selectOption("#folga-tipo", "rotativa");
+  const dom = p2.locator('#folga-dias-permitidos [data-day="0"][aria-pressed="true"]');
+  if (await dom.count()) await dom.click();
+  await p2.waitForTimeout(300);
+  await p2.locator("#folga-dias-wrap").scrollIntoViewIfNeeded();
+  await p2.evaluate(() => scrollBy(0, -120));
+  await marcar(p2, [
+    { sel: '#folga-dias-permitidos [data-day="0"]', n: 1 },
+    { sel: "#folga-modelo-explicacao", n: 2 },
+    { sel: "#domingos-config > p", n: 3 },
+  ]);
+  await foto(p2, "domingo-fora");
+
+  // Dados: painel de salvamento e recuperação.
+  await p2.evaluate(() => scrollTo(0, 0));
+  await p2.locator("#btn-workspace-fab").click();
+  await p2.waitForTimeout(500);
+  await marcar(p2, [
+    { sel: "#current-workspace [data-current-company]", n: 1 },
+    { sel: "#current-workspace [data-current-status]", n: 2 },
+    { sel: "#current-workspace [data-remote-save]", n: 3 },
+  ]);
+  await foto(p2, "dados-painel");
+  await p2.locator("#current-workspace .workspace-minimize").click();
+  await p2.locator("#btn-remote-workspace").click();
+  await p2.locator("#remote-workspace[open]").waitFor();
+  await p2.locator("#remote-workspace .workspace-recovery").evaluate((d) => (d.open = true));
+  await p2.waitForTimeout(600);
+  await marcar(p2, [
+    { sel: "#remote-workspace [data-company-trigger]", n: 1 },
+    { sel: "#remote-workspace [data-remote-draft]", n: 2 },
+    { sel: "#remote-workspace [data-remote-restore]", n: 3 },
+    { sel: "#remote-workspace [data-remote-import]", n: 4 },
+  ]);
+  await foto(p2, "dados-recuperacao");
+  await ctx2.close();
 }
