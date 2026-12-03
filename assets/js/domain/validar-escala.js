@@ -452,7 +452,7 @@ export function createValidacao(state, jornada, feriados) {
       if (semana.filter(d => ["T", "FE"].includes(d.status)).length > 5 &&
           semana.some(d => distribuicaoTransitoria42(state, d.data, colab) && d.horas > 8.001))
         out.push(issue("DISTRIBUICAO_TRANSITORIA_42", "erro",
-          `${key}: a distribuição sem ACT/CCT de até 8h24 exige cinco dias de trabalho e dois repousos. Foram encontrados mais de cinco dias trabalhados nesta semana.`));
+          `${semana[0].data}: a distribuição sem ACT/CCT de até 8h24 exige cinco dias de trabalho e dois repousos. Foram encontrados mais de cinco dias trabalhados nesta semana.`, semana[0].data));
       const referencia = referenciaSemana(state, semana, colab);
       const referenciaLegal = referencia.horas;
       const total =

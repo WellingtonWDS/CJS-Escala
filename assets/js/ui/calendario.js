@@ -2,6 +2,7 @@ import { marcasCard, legendaMarcas } from "./marcas-card.js";
 import { descricaoFuncoes, descricaoFuncoesCurta } from "../shared/funcoes-horarios.js";
 import { configurarFiltroFuncao } from "./filtro-funcao.js";
 import { renderAvisosEscala } from "./avisos-escala.js";
+import { datasBR } from "../shared/formatacao.js";
 import { bindArrasteEscala } from "./arrastar-escala.js";
 import { editarHorario } from "./horario-manual.js";
 import { aplicarHorarioManual, desfazerHorarioRecorrente } from "../domain/horario-manual.js";
@@ -155,7 +156,7 @@ export function createCalendarioUI({
       try {
         state.escalaGerada = aplicarHorarioManual(state, colaborador.id, obj.data, status, jornada);
       } catch (error) {
-        await alert(error.message);
+        await alert(datasBR(error.message));
         return;
       }
       // Replicar o horário editado para outros dias de trabalho, se o usuário quiser.
@@ -171,7 +172,7 @@ export function createCalendarioUI({
             await alert([
               `Horário replicado em ${resultado.aplicados.length} dia(s).`,
               resultado.ajustados.length ? `Encaixado no funcionamento reduzido em ${resultado.ajustados.length}:\n${resultado.ajustados.slice(0, 5).map((x) => `• ${quando(x.dia)} (${DIAS_SEMANA[x.dia.weekday]}): ${x.horario.entrada}–${x.horario.saida}${x.horario.intInicio ? `, intervalo ${x.horario.intInicio}–${x.horario.intFim}` : ", sem intervalo"}`).join("\n")}${resultado.ajustados.length > 5 ? "\n…" : ""}` : "",
-              resultado.ignorados.length ? `Não aplicado em ${resultado.ignorados.length}:\n${resultado.ignorados.slice(0, 5).map((x) => `• ${quando(x.dia)}: ${x.motivo}`).join("\n")}` : "",
+              resultado.ignorados.length ? `Não aplicado em ${resultado.ignorados.length}:\n${resultado.ignorados.slice(0, 5).map((x) => `• ${quando(x.dia)}: ${datasBR(x.motivo)}`).join("\n")}` : "",
             ].filter(Boolean).join("\n\n"), { title: "Replicação do horário" });
         }
       }
@@ -252,7 +253,7 @@ export function createCalendarioUI({
         try {
           state.escalaGerada = desfazerHorarioRecorrente(state);
           renderEscalaGerada(); onEscalaChange(); saveState();
-        } catch (error) { await alert(error.message); }
+        } catch (error) { await alert(datasBR(error.message)); }
       });
       return;
     }

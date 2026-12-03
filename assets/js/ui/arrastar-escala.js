@@ -1,5 +1,6 @@
 import { trocarDias, desfazerTroca } from "../domain/troca-dias.js";
 import { assinaturaAjustes } from "../domain/ajustes-cobertura.js";
+import { datasBR } from "../shared/formatacao.js";
 import { DIAS_SEMANA } from "../config/regras-jornada.js";
 import { fmtHoras, formatDateBR, dateFromKey } from "../domain/datas-horas.js";
 export function bindArrasteEscala({
@@ -83,7 +84,7 @@ export function bindArrasteEscala({
       alterou();
       salvar();
     } catch (e) {
-      await env.alert(e.message);
+      await env.alert(datasBR(e.message));
     } finally {
       ocupado = false;
       selecionado = null;
@@ -105,7 +106,7 @@ export function bindArrasteEscala({
         alterou();
         salvar();
       } catch (e) {
-        await env.alert(e.message);
+        await env.alert(datasBR(e.message));
       }
     });
   for (const button of buttons) {

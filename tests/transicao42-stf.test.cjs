@@ -102,7 +102,11 @@ test('edição manual não pode ultrapassar 8h24 nem utilizar a exceção em sei
   assert(createDomain(config).validarJornadaDiaria(r.colaborador, dias).some(i => i.tipo === 'JORNADA_DIARIA' && i.severidade === 'erro'));
   dias[0].horas = 8.4;
   Object.assign(dias[5], { ...dias[0], data: dias[5].data, weekday: 6 });
-  assert(createDomain(config).validarJornadaSemanal(r.colaborador, dias).some(i => i.tipo === 'DISTRIBUICAO_TRANSITORIA_42' && i.severidade === 'erro'));
+  const issue = createDomain(config).validarJornadaSemanal(r.colaborador, dias).find(i => i.tipo === 'DISTRIBUICAO_TRANSITORIA_42' && i.severidade === 'erro');
+  assert(issue);
+  // A mensagem e a data indicam a semana (antes aparecia o número interno da semana).
+  assert.equal(issue.data, '2027-02-08');
+  assert.match(issue.mensagem, /^2027-02-08: a distribuição sem ACT\/CCT/);
 });
 test('meses de fronteira calculam o teto por data; não prolongam a exceção em simulação', () => {
   for (const periodo of ['2026-12', '2027-12']) {

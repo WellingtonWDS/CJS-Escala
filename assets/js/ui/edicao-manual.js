@@ -4,7 +4,7 @@ import {
   desfazerUltimaEdicaoManual,
 } from "../domain/edicao-manual.js";
 import { assinaturaAjustes } from "../domain/ajustes-cobertura.js";
-import { escapeHtml as h } from "../shared/formatacao.js";
+import { escapeHtml as h, datasBR } from "../shared/formatacao.js";
 import {
   fmtHoras,
   horarioComDia,
@@ -31,7 +31,7 @@ export function createEdicaoManualUI({
   const raiz = () => env.document.getElementById(id),
     campo = (k) => raiz()?.querySelector(`[data-manual-${k}]`);
   const mensagem = (t) => {
-    if (campo("mensagem")) campo("mensagem").textContent = t;
+    if (campo("mensagem")) campo("mensagem").textContent = datasBR(t);
   };
   function parar() {
     worker?.terminate();

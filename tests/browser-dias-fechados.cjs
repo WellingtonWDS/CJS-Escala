@@ -89,6 +89,22 @@ module.exports = async ({ browser, baseURL }) => {
         await form.locator("[data-dialog-accept]").click();
         await bloqueado(/funcionamento da empresa.*08:00–12:00/);
       }
+      if (!fixa) {
+        // Troca recusada pela validação: a mensagem mostra a data em dd/mm/aaaa, nunca o
+        // número interno da semana nem aaaa-mm-dd.
+        const seg2 = dias.find(d => d.weekday === 1 && d.status === "T" && d.data > sab.data);
+        const sab2 = dias.find(d => d.weekday === 6 && d.status === "F" && Date.parse(d.data) - Date.parse(seg2.data) > 7 * 864e5);
+        await panel.locator("[data-troca-selecionar]").click();
+        await card(seg2).click();
+        await card(sab2).click();
+        await alert.waitFor();
+        const texto = await alert.textContent();
+        assert.match(texto, /A troca não pode ser aplicada: \d{2}\/\d{2}\/\d{4}: a distribuição sem ACT\/CCT/);
+        assert.doesNotMatch(texto, /\d{4}-\d{2}-\d{2}|\d{13}/);
+        await alert.locator("[data-dialog-accept]").click();
+        await alert.waitFor({ state: "hidden" });
+        assert.deepEqual(await saved(), snapshot, "troca recusada não altera a escala");
+      }
       assert.deepEqual(errors, []);
       console.log(`OK: ${fixa ? "fixa" : "dinâmica"} bloqueia domingo fechado, ajusta a troca ao sábado de 08–12 após confirmação e bloqueia horário fora do funcionamento no formulário.`);
     } finally { await ctx.close(); }
