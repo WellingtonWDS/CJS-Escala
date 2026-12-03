@@ -184,8 +184,12 @@ function planosPossiveis(config, empresa, colaborador) {
     !permitidos.length || (empresa.folgaTipo === "fixa" && permitidos.length < quantidade)
       ? operacionais
       : permitidos;
-  const obrigatorias =
-    origem.folgaTipo === "fixa"
+  // Pessoa a contratar com horário sugerido: as folgas vão primeiro para os dias fora
+  // da sugestão (nesses dias ela não trabalha; ver gerarEscalaColaborador).
+  const sugeridos = colaborador.aContratar ? (colaborador.restricoes?.horariosPermitidos || []).map((h) => h.dia) : [];
+  const obrigatorias = sugeridos.length
+    ? operacionais.filter((d) => !sugeridos.includes(d)).slice(0, quantidade)
+    : origem.folgaTipo === "fixa"
       ? atuais.slice(0, Math.max(0, operacionais.length - 6))
       : [];
   const planos = [];
@@ -471,22 +475,6 @@ export function converterEscala(state, opcoes = {}) {
   // da proposta (ver configDoPerfil) e a busca de ajustes não as altera.
   config.regimesPreservados = regimesPreservados;
   for (const c of config.colaboradores) if (preservados.has(c.id)) c.quadroDominio.preservarRegime = true;
-  // Contratações simuladas: pessoas "a contratar" entram só na proposta, com a carga
-  // da fase (42h ou 40h) e horário e folgas definidos pela própria busca.
-  const contratacoes = (opcoes.contratacoes || []).filter((x) => String(x?.funcao || "").trim()).slice(0, 30);
-  if (contratacoes.length) {
-    const numericos = config.colaboradores.every((c) => Number.isInteger(c.id));
-    let proximo = numericos ? Math.max(0, ...config.colaboradores.map((c) => c.id)) + 1 : 1;
-    contratacoes.forEach((x, i) => config.colaboradores.push({
-      id: numericos ? proximo++ : `a-contratar-${i + 1}`,
-      nome: `A contratar ${i + 1} — ${String(x.funcao).trim()}`,
-      cargo: String(x.funcao).trim(),
-      horasSemana: Math.min(44, Math.max(1, Number(x.horasSemana) || 40)),
-      aContratar: true,
-      // Sugestão do sistema: horário por dia da semana onde a função fica descoberta.
-      ...(Array.isArray(x.horarios) && x.horarios.length ? { restricoes: { horariosPermitidos: x.horarios.map((h) => ({ dia: h.dia, entrada: h.entrada, saida: h.saida })) } } : {}),
-    }));
-  }
   config.ano = ano;
   config.mes = mes - 1;
   config.diaInicio = 1;
@@ -502,6 +490,23 @@ export function converterEscala(state, opcoes = {}) {
   ];
   createDomain(config).inicializarFeriadosDoMes();
   const referencia = gerarReferenciaAtual(config);
+  // Contratações simuladas: pessoas "a contratar" entram só na proposta (depois da
+  // referência, que descreve a escala atual sem elas), com a carga
+  // da fase (42h ou 40h) e horário e folgas definidos pela própria busca.
+  const contratacoes = (opcoes.contratacoes || []).filter((x) => String(x?.funcao || "").trim()).slice(0, 30);
+  if (contratacoes.length) {
+    const numericos = config.colaboradores.every((c) => Number.isInteger(c.id));
+    let proximo = numericos ? Math.max(0, ...config.colaboradores.map((c) => c.id)) + 1 : 1;
+    contratacoes.forEach((x, i) => config.colaboradores.push({
+      id: numericos ? proximo++ : `a-contratar-${i + 1}`,
+      nome: `A contratar ${i + 1} — ${String(x.funcao).trim()}`,
+      cargo: String(x.funcao).trim(),
+      horasSemana: Math.min(44, Math.max(1, Number(x.horasSemana) || 40)),
+      aContratar: true,
+      // Sugestão do sistema: horário por dia da semana onde a função fica descoberta.
+      ...(Array.isArray(x.horarios) && x.horarios.length ? { restricoes: { horariosPermitidos: x.horarios.map((h) => ({ dia: h.dia, entrada: h.entrada, saida: h.saida })) } } : {}),
+    }));
+  }
   config.horariosOrigemCobertura = {
     jornada: structuredClone(state.jornada),
     jornadaPorDia: structuredClone(state.jornadaPorDia),

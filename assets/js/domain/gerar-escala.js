@@ -276,6 +276,10 @@ export function createGerador(state, jornada, feriados, validacao) {
       }
 
       if (state.sabadoCompensado && weekday === 6) status = "F";
+      // Pessoa a contratar com horário sugerido: trabalha só nos dias sugeridos.
+      const foraDaSugestao = !!(state.aplicarProposta5x2 && colab.aContratar && colab.restricoes?.horariosPermitidos?.length &&
+          !colab.restricoes.horariosPermitidos.some((h) => h.dia === weekday));
+      if (foraDaSugestao) status = "F";
       const bloqueio = bloqueioNaData(colab, key);
       if (bloqueio && ["folga", "indisponivel"].includes(bloqueio.tipo))
         status = "F";
@@ -301,7 +305,7 @@ export function createGerador(state, jornada, feriados, validacao) {
         }
       }
       const previsto =
-        feriado && !feriado.trabalhado && plano
+        feriado && !feriado.trabalhado && plano && !foraDaSugestao
           ? !plano.base.includes(weekday)
           : status === "T";
       if (feriado) {

@@ -12,7 +12,11 @@ export function janelaDaProposta(config, colaborador, dia, fonte) {
   const sugerida = colaborador?.aContratar && planejamento5x2(config) ? janelaPermitida(colaborador, dia) : null;
   if (sugerida) {
     const total = sugerida.fim - sugerida.inicio;
-    const pausa = total > 375 ? 60 : total > 240 ? 15 : 0;
+    // Pausa pelo trabalho previsto no dia (carga repartida entre os dias sugeridos, até 5),
+    // não pelo tamanho da janela: um turno de 4h numa janela de 12h fica sem pausa.
+    const dias = Math.min(5, colaborador.restricoes.horariosPermitidos.length);
+    const previsto = Math.min(total, ((Number(colaborador.horasSemana) || 0) / Math.max(1, dias)) * 60 || total);
+    const pausa = previsto > 360 && total > 375 ? 60 : previsto > 240 && total > 255 ? 15 : 0;
     const meio = Math.round((sugerida.inicio + (total - pausa) / 2) / 15) * 15;
     fonte = { entrada: minToTime(sugerida.inicio), saida: minToTime(sugerida.fim % 1440),
       intInicio: pausa ? minToTime(meio) : "", intFim: pausa ? minToTime(meio + pausa) : "" };
