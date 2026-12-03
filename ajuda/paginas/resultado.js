@@ -210,7 +210,7 @@ ${legenda([
   "<strong>Escolha manual:</strong> função, carga semanal (1 a 44h) e quantidade (até 10), com <em>Incluir na proposta</em>.",
 ])}
 <ul>
-  <li>Para cada pessoa, o sistema sugere o horário de cada dia em que a função fica descoberta (turno mínimo de 4h, com a pausa legal) e a carga que cabe nesses horários em até cinco dias, limitada a 42h.</li>
+  <li>Para cada pessoa, o sistema sugere o horário de cada dia em que a função fica descoberta (turno mínimo de 4h, com a pausa legal) e a carga que cabe nesses horários em até cinco dias, limitada a 42h. Na empresa 24 horas, a noite descoberta vira um horário que atravessa a meia-noite (ex.: 22:00 às 07:00).</li>
   <li>Quando faltam várias pessoas ao mesmo tempo, cada contratação cobre uma camada.</li>
   <li>O pico de faltantes não é o total exato de contratações. Lacunas que a busca de ajustes consegue fechar não exigem contratação.</li>
 </ul>

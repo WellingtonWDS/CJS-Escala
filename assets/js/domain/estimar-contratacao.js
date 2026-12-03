@@ -12,6 +12,11 @@ const chave = (d) => isoDate(d.getFullYear(), d.getMonth(), d.getDate());
 const hhmm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 /** Turno mínimo considerado para quem será contratado (4h por dia trabalhado). */
 export const TURNO_MINIMO = 240;
+const unir = (lista) => lista.sort((a, b) => a[0] - b[0]).reduce((acc, t) => {
+  const u = acc.at(-1);
+  if (u && t[0] <= u[1]) u[1] = Math.max(u[1], t[1]); else acc.push([...t]);
+  return acc;
+}, []);
 
 export function estimarContratacao(lacunas, { carga = 44, limiteDiario = null, maxPessoas = 10, funcionamento = () => null } = {}) {
   const cargaMax = Math.min(44, carga || 44);
@@ -27,20 +32,44 @@ export function estimarContratacao(lacunas, { carga = 44, limiteDiario = null, m
   for (const { funcao, lacunas: ls } of porFuncao.values()) {
     const totalMin = ls.reduce((s, l) => s + (l.fimMin - l.inicioMin) * l.faltantes, 0);
     const pico = Math.max(...ls.map((l) => l.faltantes));
-    // Semana (segunda) → dia → camada k → minutos.
-    const semanas = new Map();
+    // Dia → camada k → trechos descobertos [início, fim) em minutos do dia.
+    const camadasMax = Math.min(pico, maxPessoas);
+    const trechos = new Map();
     for (const l of ls) {
-      const semana = chave(getMonday(dateFromKey(l.data)));
+      if (!trechos.has(l.data)) trechos.set(l.data, Array.from({ length: camadasMax }, () => []));
+      const camadas = trechos.get(l.data);
+      for (let k = 0; k < Math.min(l.faltantes, camadasMax); k++) camadas[k].push([l.inicioMin, l.fimMin]);
+    }
+    for (const camadas of trechos.values()) camadas.forEach((c, k) => { camadas[k] = unir(c); });
+    // Noite descoberta: onde o funcionamento atravessa a meia-noite, a madrugada (a partir
+    // de 00:00) continua o trecho que vai até a meia-noite do dia anterior. Os dois formam um só período, iniciado na véspera
+    // (ex.: 22h às 6h), e não se juntam à noite seguinte num turno do dia inteiro.
+    const datas = [...trechos.keys()].sort(), noturno = new Set();
+    for (const data of datas) {
+      const d = dateFromKey(data);
+      const anterior = trechos.get(chave(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1)));
+      // Só onde o funcionamento da véspera passa da meia-noite (ex.: empresa 24 horas).
+      const f = funcionamento((d.getDay() + 6) % 7), vira = !f || f.saida > 1440;
+      if (!anterior) continue;
+      trechos.get(data).forEach((c, k) => {
+        const cauda = anterior[k]?.at(-1), madrugada = c[0];
+        if (!cauda || !madrugada || cauda[1] !== 1440 || madrugada[0] !== 0 || cauda[0] === 0 || !vira) return;
+        cauda[1] = 1440 + madrugada[1];
+        c.shift();
+        noturno.add(k);
+      });
+    }
+    // A madrugada do 1º dia do período é o fim da noite anterior a ele: fica com quem
+    // cobre essa noite, sem formar com a noite do próprio dia um turno do dia inteiro.
+    trechos.get(datas[0])?.forEach((c, k) => { if (noturno.has(k) && c[0]?.[0] === 0 && c[0][1] < 1440) c.shift(); });
+    // Semana (segunda) → dia → camada k → minutos, primeiro e último minuto descoberto.
+    const semanas = new Map();
+    for (const [data, camadas] of trechos) {
+      const semana = chave(getMonday(dateFromKey(data)));
       if (!semanas.has(semana)) semanas.set(semana, new Map());
-      const dias = semanas.get(semana);
-      if (!dias.has(l.data)) dias.set(l.data, Array.from({ length: Math.min(pico, maxPessoas) }, () => ({ min: 0, ini: Infinity, fim: -Infinity })));
-      const camadas = dias.get(l.data);
-      for (let k = 0; k < Math.min(l.faltantes, camadas.length); k++) {
-        const c = camadas[k];
-        c.min += l.fimMin - l.inicioMin;
-        c.ini = Math.min(c.ini, l.inicioMin);
-        c.fim = Math.max(c.fim, l.fimMin);
-      }
+      semanas.get(semana).set(data, camadas.map((c) => c.length
+        ? { min: c.reduce((s, [a, b]) => s + b - a, 0), ini: c[0][0], fim: c.at(-1)[1] }
+        : { min: 0, ini: Infinity, fim: -Infinity }));
     }
     const pessoas = [];
     for (let k = 0; k < Math.min(pico, maxPessoas); k++) {
@@ -53,13 +82,19 @@ export function estimarContratacao(lacunas, { carga = 44, limiteDiario = null, m
       }
       if (pior < 120) continue;
       // Horário sugerido por dia da semana: onde a camada fica descoberta.
+      // Janelas que se sobrepõem se unem; dias com janelas separadas (ex.: a madrugada do
+      // 1º dia sem a noite anterior no período) ficam com a janela mais frequente.
       const porSemana = new Map();
       for (const dias of semanas.values())
         for (const [data, c] of dias) {
           if (!c[k]?.min) continue;
-          const wd = dateFromKey(data).getDay(), atual = porSemana.get(wd);
-          porSemana.set(wd, atual ? { ini: Math.min(atual.ini, c[k].ini), fim: Math.max(atual.fim, c[k].fim) } : { ini: c[k].ini, fim: c[k].fim });
+          const wd = dateFromKey(data).getDay(), janelas = porSemana.get(wd) || [];
+          const j = janelas.find((x) => c[k].ini < x.fim && x.ini < c[k].fim);
+          if (j) Object.assign(j, { ini: Math.min(j.ini, c[k].ini), fim: Math.max(j.fim, c[k].fim), min: j.min + c[k].min });
+          else janelas.push({ ini: c[k].ini, fim: c[k].fim, min: c[k].min });
+          porSemana.set(wd, janelas);
         }
+      for (const [wd, janelas] of porSemana) porSemana.set(wd, janelas.sort((x, y) => y.min - x.min)[0]);
       const horarios = [...porSemana].sort((a, b) => a[0] - b[0]).map(([dia, { ini, fim }]) => {
         let a = ini, b = fim;
         if (b - a < TURNO_MINIMO) { const falta = TURNO_MINIMO - (b - a); a -= Math.floor(falta / 2 / 15) * 15; b = a + TURNO_MINIMO; }
@@ -71,6 +106,9 @@ export function estimarContratacao(lacunas, { carga = 44, limiteDiario = null, m
           if (a < f.entrada) { b = Math.min(f.saida, b + (f.entrada - a)); a = f.entrada; }
         }
         a = Math.max(0, a);
+        // Janela de no máximo 23h45: com 24h ou mais, a saída daria a volta no relógio
+        // (ex.: 00:00 às 25:00 viraria 00:00 às 01:00) e a entrada igual à saída é inválida.
+        b = Math.min(b, a + 1425);
         const pausa = b - a > 375 ? 60 : b - a > 240 ? 15 : 0;
         return { dia, entrada: hhmm(a), saida: hhmm(b), trabalho: Math.min(limite, b - a - pausa) };
       });
@@ -80,8 +118,12 @@ export function estimarContratacao(lacunas, { carga = 44, limiteDiario = null, m
       if (horas < 2) continue;
       pessoas.push({ horas, horarios: horarios.map(({ trabalho, ...h }) => h) });
     }
-    const piorSemanaMin = Math.max(0, ...[...semanas.values()].map((dias) =>
-      [...dias.values()].reduce((s, c) => s + c.reduce((a, b) => a + b.min, 0), 0)));
+    const porSemanaMin = new Map();
+    for (const l of ls) {
+      const semana = chave(getMonday(dateFromKey(l.data)));
+      porSemanaMin.set(semana, (porSemanaMin.get(semana) || 0) + (l.fimMin - l.inicioMin) * l.faltantes);
+    }
+    const piorSemanaMin = Math.max(0, ...porSemanaMin.values());
     resultado.push({ funcao, horasDescobertas: totalMin / 60, piorSemana: piorSemanaMin / 60, pico, pessoas });
   }
   return resultado.sort((a, b) => b.horasDescobertas - a.horasDescobertas);
