@@ -387,6 +387,7 @@ try {
  if (rodar("legislacao")) await capturasLegislacao();
  if (rodar("proposta")) await capturasProposta();
  if (rodar("resultado")) await capturasResultado();
+ if (rodar("documentos")) await capturasDocumentos();
 } finally {
   await browser.close();
   servidor.close();
@@ -1860,4 +1861,103 @@ async function capturasResultado() {
 
   await ctx.close();
   }
+}
+
+// ── Módulo "Documentos e exportação" ───────────────────────────────────────
+// As páginas dos PDFs são convertidas em imagem com o pdftoppm (poppler-utils);
+// sem ele, só os prints da tela são gerados.
+async function capturasDocumentos() {
+  await pasta("documentos");
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtemp } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const temp = await mkdtemp(join(tmpdir(), "ajuda-pdf-"));
+  const paginaPdf = (arquivo, nome, pagina = 1) => {
+    try {
+      execFileSync("pdftoppm", ["-jpeg", "-jpegopt", "quality=82", "-r", "110", "-f", String(pagina), "-l", String(pagina), "-singlefile", arquivo, join(saida, nome)]);
+      console.log("print:", nome);
+    } catch (e) { console.log(`aviso: ${nome} — pdftoppm indisponível (${e.message.split("\n")[0]})`); }
+  };
+  const ctx = await novoContexto({ acceptDownloads: true });
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 0);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const baixar = async (acao, nome) => {
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 120000 }), acao()]);
+    const destino = join(temp, nome);
+    await download.saveAs(destino);
+    return destino;
+  };
+  await page.locator('[data-etapa-link="sec-gerar"]').click();
+  await page.waitForTimeout(500);
+  await page.locator("#btn-converter").click();
+  await page.waitForFunction(() => !/Gerando/.test(document.getElementById("btn-converter").textContent) && document.querySelector(".diagnostico-executivo"), null, { timeout: 180000 });
+  await page.waitForTimeout(1200);
+
+  // Documentos da proposta.
+  const docs = "[data-termo-aditivo]";
+  await page.locator(`${docs} details`).last().evaluate((d) => (d.open = true));
+  await topo(docs, 80);
+  await marcar(page, [
+    { sel: `${docs} [data-export-pdf="empregador"]`, n: 1 },
+    { sel: `${docs} [data-export-pdf="quadro"]`, n: 2, lado: "dir" },
+    { sel: `${docs} [data-export-pdf="colaboradores"]`, n: 3 },
+    { sel: `${docs} [data-termo-abrir]`, n: 4, lado: "dir" },
+    { sel: `${docs} [data-termo-previa] > summary`, n: 5 },
+    { sel: `${docs} details:last-of-type`, n: 6 },
+  ]);
+  await foto(page, "documentos-proposta");
+
+  // PDF do empregador.
+  const empregador = await baixar(() => page.locator(`${docs} [data-export-pdf="empregador"]`).click(), "empregador.pdf");
+  paginaPdf(empregador, "pdf-empregador", 1);
+  paginaPdf(empregador, "pdf-empregador-p2", 2);
+
+  // Quadro: ordem dos colaboradores.
+  await page.locator(`${docs} [data-export-pdf="quadro"]`).click();
+  await page.locator('dialog[data-app-dialog="ordem-quadro"][open]').waitFor();
+  await page.waitForTimeout(400);
+  await foto(page, "ordem-quadro");
+  const quadro = await baixar(() => page.locator('dialog[data-app-dialog="ordem-quadro"][open] button', { hasText: "Gerar quadro" }).click(), "quadro.pdf");
+  paginaPdf(quadro, "pdf-quadro", 1);
+
+  // PDFs individuais (ZIP): só confere o download.
+  await baixar(() => page.locator(`${docs} [data-export-pdf="colaboradores"]`).click(), "colaboradores.zip");
+
+  // Termo aditivo.
+  await page.setViewportSize({ width: 1440, height: 1300 });
+  await page.locator(`${docs} [data-termo-abrir]`).click();
+  await page.locator("dialog[open]").waitFor();
+  await page.waitForTimeout(500);
+  await foto(page, "termo-clausulas");
+  const termo = await baixar(() => page.evaluate(() => [...document.querySelectorAll("dialog[open] button")].find((b) => /Baixar PDF/.test(b.textContent)).click()), "termos.zip");
+  try {
+    execFileSync("unzip", ["-o", "-q", termo, "-d", join(temp, "termos")]);
+    const { readdirSync } = await import("node:fs");
+    const primeiro = readdirSync(join(temp, "termos")).find((f) => f.endsWith(".pdf"));
+    if (primeiro) paginaPdf(join(temp, "termos", primeiro), "pdf-termo", 1);
+  } catch (e) { console.log("aviso: termo —", e.message.split("\n")[0]); }
+  await page.waitForTimeout(800);
+  await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
+  await page.waitForTimeout(400);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator(`${docs} [data-termo-previa]`).evaluate((d) => (d.open = true));
+  await page.waitForTimeout(600);
+  await topo(`${docs} [data-termo-previa]`, 80);
+  await foto(page, "termo-previa");
+
+  // Documentos da escala atual.
+  await page.locator("#escala-atual-previa > summary").click();
+  await page.waitForTimeout(300);
+  await topo('#escala-atual-previa [data-export-pdf="empregador"]', 160);
+  await marcar(page, [{ sel: '#escala-atual-previa [data-export-pdf="empregador"]', n: 1 }, { sel: '#escala-atual-previa [data-export-pdf="quadro"]', n: 2 }, { sel: '#escala-atual-previa [data-export-pdf="colaboradores"]', n: 3, lado: "dir" }]);
+  await foto(page, "documentos-atual");
+  await ctx.close();
 }
