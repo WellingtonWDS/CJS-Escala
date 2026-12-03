@@ -156,10 +156,10 @@ export const MODULOS = [
     titulo: "Dúvidas frequentes",
     descricao: "Situações comuns e como resolvê-las.",
     assuntos: [
-      ["busca-manual", "A busca não chegou à minha solução manual", "Por que acontece e como orientar o sistema."],
-      ["equipe-insuficiente", "A equipe é insuficiente: e agora?", "Ajustes possíveis e a simulação de contratação."],
-      ["domingo-fora", "Domingo fora dos dias permitidos", "A exceção do repouso dominical previsto em lei."],
-      ["dados-perdidos", "Não encontro meus dados", "Recuperar o rascunho e conferir a empresa aberta."],
+      ["busca-manual", "A busca não chegou à minha solução manual", "Por que acontece e como orientar o sistema.", true],
+      ["equipe-insuficiente", "A equipe é insuficiente: e agora?", "Ajustes possíveis e a simulação de contratação.", true],
+      ["domingo-fora", "Domingo fora dos dias permitidos", "A exceção do repouso dominical previsto em lei.", true],
+      ["dados-perdidos", "Não encontro meus dados", "Recuperar o rascunho e conferir a empresa aberta.", true],
     ],
   },
 ];
