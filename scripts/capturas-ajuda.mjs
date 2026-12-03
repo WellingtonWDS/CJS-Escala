@@ -386,6 +386,7 @@ try {
  if (rodar("cobertura")) await capturasCobertura();
  if (rodar("legislacao")) await capturasLegislacao();
  if (rodar("proposta")) await capturasProposta();
+ if (rodar("resultado")) await capturasResultado();
 } finally {
   await browser.close();
   servidor.close();
@@ -1692,4 +1693,171 @@ async function capturasProposta() {
     await foto(p2, "habilitado-grade");
   } else console.log("aviso: nenhum remanejamento de habilitado na grade");
   await ctx2.close();
+}
+
+// ── Módulo "Resultado e ajustes" ───────────────────────────────────────────
+async function capturasResultado() {
+  await pasta("resultado");
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 2);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const tentar = async (nome, fn) => { try { await fn(); } catch (e) { console.log(`aviso: ${nome} — ${e.message.split("\n")[0]}`); await page.keyboard.press("Escape").catch(() => {}); } };
+  await page.locator('[data-etapa-link="sec-gerar"]').click();
+  await page.waitForTimeout(500);
+  const gerar = async () => {
+    await page.locator("#btn-converter").click();
+    await page.waitForFunction(() => !/Gerando/.test(document.getElementById("btn-converter").textContent) && document.querySelector(".diagnostico-executivo"), null, { timeout: 180000 });
+    await page.waitForTimeout(1200);
+  };
+  await gerar();
+
+  // Abas do resultado.
+  await topo("#conversao-resultados [data-conv-aba]", 420);
+  await marcar(page, [
+    { sel: "#conv-aba-escala", n: 1 },
+    { sel: "#conv-aba-atencao", n: 2 },
+    { sel: "#conv-aba-analise", n: 3 },
+    { sel: "#conv-aba-diagnostico", n: 4 },
+  ]);
+  await foto(page, "abas");
+
+  // Marcas dos cards e legenda.
+  await tentar("marcas", async () => {
+    const tem = await page.evaluate(() => {
+      const m = document.querySelector("#conv-painel-escala .escala-colaborador-marcas");
+      if (!m) return false;
+      m.closest("button").dataset.ajudaMarca = "";
+      m.closest("button").scrollIntoView({ block: "center" });
+      return true;
+    });
+    if (!tem) throw Error("nenhuma marca na grade");
+    await page.waitForTimeout(400);
+    await marcar(page, [{ sel: "[data-ajuda-marca] .escala-colaborador-marcas", n: 1, lado: "dir" }, { sel: "[data-ajuda-marca]", n: null, pad: 3 }]);
+    await foto(page, "marcas");
+    await topo("#conv-painel-escala [data-legenda-marcas]", 300);
+    await marcar(page, [{ sel: "#conv-painel-escala [data-legenda-marcas]", n: 1 }]);
+    await foto(page, "legenda-marcas");
+  });
+
+  // Análise da equipe, com o diagnóstico aberto.
+  await tentar("analise", async () => {
+    await page.locator("#conv-aba-analise").click();
+    await page.waitForTimeout(500);
+    await page.locator('[data-conv-secao="equipe"]').evaluate((d) => (d.open = true));
+    await page.waitForTimeout(400);
+    await topo('[data-conv-secao="equipe"]', 100);
+    await marcar(page, [{ sel: '[data-conv-secao="equipe"] > summary', n: 1 }, { sel: '[data-conv-secao="equipe"] .conv-secao-corpo', n: 2, pad: 2 }]);
+    await foto(page, "analise");
+  });
+
+  // Simular contratação.
+  await tentar("contratação", async () => {
+    await topo(".diagnostico-executivo", 100);
+    const det = page.locator(".diagnostico-executivo details").first();
+    await det.evaluate((d) => (d.open = true));
+    await page.waitForTimeout(400);
+    await det.scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollBy(0, -80));
+    await marcar(page, [
+      { sel: "[data-conv-contratar]", n: 1 },
+      { sel: ".diagnostico-executivo details table", n: 2 },
+      { sel: "[data-conv-simular-sugestao]", n: 3, lado: "dir" },
+      { sel: "[data-conv-simular-contratacao]", n: 4 },
+    ]);
+    await foto(page, "contratacao");
+    // Simulação manual: um atendente de 40h.
+    await page.selectOption("[data-conv-simular-funcao]", { label: "Atendente" }).catch(() => {});
+    await page.fill("[data-conv-simular-horas]", "40");
+    await page.fill("[data-conv-simular-quantidade]", "1");
+    await page.locator("[data-conv-simular-incluir]").click();
+    await page.waitForFunction(() => !/Gerando/.test(document.getElementById("btn-converter").textContent) && document.querySelector("[data-a-contratar]"), null, { timeout: 180000 });
+    await page.waitForTimeout(1200);
+    const numeros = await page.locator(".diagnostico-indicadores").innerText();
+    console.log("indicadores com contratação:", numeros.replace(/\s+/g, " "));
+    if (process.env.AJUDA_DEPURAR) console.log("incompatibilidades:", (await page.locator("#conv-painel-atencao .aviso-escala-resumo").allInnerTexts()).slice(0, 4).join(" | "));
+    await topo(".diagnostico-executivo", 100);
+    await page.locator("#conv-aba-escala").click();
+    await page.evaluate(() => {
+      const card = [...document.querySelectorAll("#conv-painel-escala button[data-a-contratar]")].find((b) => b.offsetParent && /trabalhadas/.test(b.textContent));
+      if (card) { card.dataset.ajudaContratar = ""; card.scrollIntoView({ block: "center" }); }
+    });
+    await page.waitForTimeout(400);
+    await marcar(page, [{ sel: "[data-ajuda-contratar]", n: 1, pad: 4 }]);
+    await foto(page, "a-contratar");
+  });
+  await ctx.close();
+
+  // Segundo contexto: edição manual, replicação e busca de ajustes.
+  {
+  const ctx = await novoContexto();
+  const page = await ctx.newPage();
+  await page.goto(base + "/");
+  await pronto(page);
+  await page.locator("[data-company-card]").first().waitFor();
+  await abrirEmpresa(page, 3, 2);
+  const topo = async (sel, folga = 90) => {
+    await page.locator(sel).first().scrollIntoViewIfNeeded();
+    await page.evaluate(([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollBy(0, r.top - f); }, [sel, folga]);
+    await page.waitForTimeout(300);
+  };
+  const tentar = async (nome, fn) => { try { await fn(); } catch (e) { console.log(`aviso: ${nome} — ${e.message.split("\n")[0]}`); await page.keyboard.press("Escape").catch(() => {}); } };
+  await page.locator('[data-etapa-link="sec-gerar"]').click();
+  await page.waitForTimeout(500);
+  await page.locator("#btn-converter").click();
+  await page.waitForFunction(() => !/Gerando/.test(document.getElementById("btn-converter").textContent) && document.querySelector(".diagnostico-executivo"), null, { timeout: 180000 });
+  await page.waitForTimeout(1200);
+  // Editar um dia na grade.
+  await tentar("editar dia", async () => {
+    const card = page.locator("#conv-painel-escala button.escala-colaborador").filter({ hasText: "trabalhadas" }).nth(2);
+    await card.scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollBy(0, 120));
+    await card.click();
+    await page.locator("dialog[open]").waitFor();
+    await page.waitForTimeout(400);
+    await foto(page, "editar-status");
+    await page.locator("dialog[open] [data-dialog-accept]").click();
+    await page.waitForTimeout(600);
+    await page.locator("dialog[open]").waitFor();
+    await foto(page, "editar-horario");
+    const saida = page.locator("dialog[open] input[type=time]").nth(1);
+    await page.locator("dialog[open] [data-dialog-cancel]").click();
+    await page.waitForTimeout(800);
+    if (await page.locator("dialog[open]").count()) {
+      await foto(page, "replicar");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+    }
+  });
+
+  // Busca de ajustes de cobertura.
+  await tentar("busca", async () => {
+    const buscar = page.locator("#conversao-resultados [data-ajuste-buscar]:visible, [data-ajuste-buscar]:visible").first();
+    await buscar.scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollBy(0, 200));
+    await buscar.click();
+    await page.waitForTimeout(1500);
+    if (await page.locator("[data-ajuste-progresso]:not([hidden])").count()) await foto(page, "busca-progresso");
+    await page.waitForFunction(() => !document.querySelector("[data-ajuste-progresso]:not([hidden])"), null, { timeout: 300000 });
+    await page.waitForTimeout(1000);
+    const dlg = await page.locator("dialog[open]").count();
+    if (dlg) {
+      await foto(page, "busca-resultado");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+    } else {
+      await page.locator("[data-ajustes-resultado]:visible").first().scrollIntoViewIfNeeded();
+      await foto(page, "busca-resultado");
+    }
+  });
+
+  await ctx.close();
+  }
 }
