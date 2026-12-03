@@ -4,6 +4,10 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Correções — 03/12/2026
+
+- **Sábado com pausa e turno da madrugada:** quando a proposta prevê 15 min de pausa no sábado (revezamento quinzenal ou cobertura no sábado), um horário individual sem intervalo era levado para o expediente da empresa. Para um turno da madrugada (ex.: 23h–04h com a loja aberta das 9h às 17h20), isso colocava a entrada de sábado às 9h, 5h depois da saída de sexta, abaixo das 11h de interjornada (art. 66 da CLT). Agora o expediente da empresa só serve de referência quando o turno individual tem algum trecho em comum com ele; caso contrário, a pausa entra no próprio turno (`sabadoComIntervalo` em `domain/revezamento-quinzenal.js`).
+
 ## Função principal, restrições replicadas, relatórios e revezamento quinzenal — 02/12/2026
 
 - **Afastamento e férias no padrão fixo:** antes, o padrão fixo descartava todos os períodos e escalava a pessoa afastada. Agora, férias, afastamentos e bloqueios que alcançam a semana de referência deixam a pessoa ausente nesses dias da semana em todo o padrão (fora da cobertura, inclusive na proposta); períodos fora dessa semana não alteram o padrão. Em ambos os casos há um aviso nos pontos de atenção (`PERIODO_PADRAO_FIXO`). Na escala dinâmica, na proposta, na busca de ajustes e nas edições manuais, o afastamento já era respeitado.

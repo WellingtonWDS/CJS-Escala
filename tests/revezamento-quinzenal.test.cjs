@@ -76,3 +76,34 @@ test("plano quinzenal escolhe as folgas pela paridade da semana; sábado longo r
   assert.deepEqual(sabadoComIntervalo({ entrada: "08:00", intInicio: "", intFim: "", saida: "14:00" }), { entrada: "08:00", saida: "14:00", intInicio: "10:55", intFim: "11:10" });
   assert.deepEqual(sabadoComIntervalo({ entrada: "08:00", intInicio: "", intFim: "", saida: "12:00" }), { entrada: "08:00", intInicio: "", intFim: "", saida: "12:00" });
 });
+
+test("sábado com pausa: turno noturno individual fora do expediente não é levado para o dia (interjornada)", async () => {
+  const empresa = { entrada: "09:00", intInicio: "", intFim: "", saida: "17:20" };
+  // Turno individual dentro do expediente: amplia para o funcionamento (comportamento anterior).
+  assert.equal(sabadoComIntervalo({ entrada: "10:00", intInicio: "", intFim: "", saida: "14:00" }, empresa).entrada, "09:00");
+  // Turno da madrugada, sem nada em comum com o expediente: mantém o próprio horário.
+  const noite = sabadoComIntervalo({ entrada: "23:00", intInicio: "", intFim: "", saida: "04:00" }, empresa);
+  assert.deepEqual([noite.entrada, noite.saida], ["23:00", "04:00"]);
+  assert.ok(noite.intInicio, "5h de turno recebe os 15 min de pausa");
+  // Cenário completo: cobertura no sábado (sábado com pausa) e uma pessoa da madrugada.
+  const { createDefaultState } = await import("../assets/js/state/store.js");
+  const { atualizarPerfilDominio } = await import("../assets/js/import/dominio.js");
+  const s = createDefaultState(new Date(2026, 10, 1));
+  Object.assign(s, { diasTrabalho: [0, 1, 2, 3, 4, 5, 6], folgaDiasPermitidos: [0, 1, 2, 6], jornada: { entrada: "09:00", intInicio: "12:40", intFim: "13:40", saida: "17:20" },
+    coberturaAtiva: true, demandasCobertura: [{ id: 1, funcao: "Caixa", inicio: "09:00", fim: "17:00", minimo: 1, diasSemana: [0, 1, 2, 3, 4, 5, 6], incluirFeriados: false }] });
+  s.colaboradores = [1, 2, 3].map((id) => ({ id, nome: `Pessoa ${id}`, cargo: "Caixa", sexo: "masculino", horasSemana: 44 }));
+  const c = s.colaboradores[2];
+  c.horasSemana = 40;
+  c.quadroDominio = { origem: "manual", codigo: "N1", ativo: true, tipo: "semanal", cargaConfirmada: true, ciclo: {}, pendencias: [], linhasOriginais: [],
+    semana: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, d === 3 ? { status: "folga" } : { status: "trabalho", jornada: { entrada: "23:00", intInicio: "", intFim: "", saida: "04:00" } }])) };
+  atualizarPerfilDominio(c, s);
+  s.proximoId = 4;
+  const conv = converter(s, { periodo: "2027-07", fase: "automatico", folgas: "distribuir", ajusteCarga: "intervalo" });
+  const eg = conv.proposta.config.escalaGerada;
+  const dias = eg.resultado.find((r) => r.colaborador.id === 3).dias.filter(trabalha);
+  for (let i = 1; i < dias.length; i++) {
+    const gap = (Date.parse(dias[i].data) - Date.parse(dias[i - 1].data)) / 60000 + dias[i].entradaMin - dias[i - 1].saidaMin;
+    assert.ok(gap >= 660, `${dias[i - 1].data} → ${dias[i].data}: ${gap / 60}h de descanso`);
+  }
+  assert.ok(!eg.validacoes.some((v) => v.issues.some((i) => i.tipo === "INTERJORNADA")));
+});
