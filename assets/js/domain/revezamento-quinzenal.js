@@ -46,15 +46,16 @@ export const semanaDe = (data) => getMonday(dateFromKey(data));
 export function sabadoComIntervalo(jornada, empresa = null) {
   if (!jornada || jornada.intInicio) return jornada;
   // Perfil individual (ex.: 10h–14h): o período de referência é o funcionamento da empresa.
-  // Um turno sem nada em comum com esse período (ex.: 23h–04h com a loja aberta das 9h
-  // às 17h) mantém o próprio horário: levá-lo para o dia quebraria a interjornada.
+  // Só quando o turno cabe inteiro nesse período: um turno que começa antes ou termina
+  // depois (ex.: 23h–04h ou 14h–19h com a loja aberta das 6h às 15h30) mantém o próprio
+  // horário, porque levá-lo para a abertura quebraria a interjornada.
   const periodo = (j) => {
     const a = timeToMin(j?.entrada), b = timeToMin(j?.saida);
     return Number.isFinite(a) && Number.isFinite(b) ? [a, b <= a ? b + 1440 : b] : null;
   };
   const doTurno = periodo(jornada), daEmpresa = periodo(empresa);
-  const emComum = doTurno && daEmpresa && [-1440, 0, 1440].some((k) => doTurno[0] + k < daEmpresa[1] && daEmpresa[0] < doTurno[1] + k);
-  const base = empresa?.entrada && empresa?.saida && emComum ? empresa : jornada;
+  const dentro = doTurno && daEmpresa && [-1440, 0, 1440].some((k) => doTurno[0] + k >= daEmpresa[0] && doTurno[1] + k <= daEmpresa[1]);
+  const base = empresa?.entrada && empresa?.saida && dentro ? empresa : jornada;
   const entrada = timeToMin(base.entrada);
   let saida = timeToMin(base.saida);
   if (!Number.isFinite(entrada) || !Number.isFinite(saida)) return jornada;

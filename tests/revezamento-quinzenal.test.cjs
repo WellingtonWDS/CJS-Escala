@@ -107,3 +107,28 @@ test("sábado com pausa: turno noturno individual fora do expediente não é lev
   }
   assert.ok(!eg.validacoes.some((v) => v.issues.some((i) => i.tipo === "INTERJORNADA")));
 });
+
+test("sábado com pausa: turno que passa do expediente ou empresa 24h mantém o próprio horário", async () => {
+  // Parte do turno fora do expediente (14h–19h com a loja das 6h às 15h30): não vai para a abertura.
+  const tarde = sabadoComIntervalo({ entrada: "14:00", intInicio: "", intFim: "", saida: "19:00" }, { entrada: "06:00", intInicio: "", intFim: "", saida: "15:30" });
+  assert.deepEqual([tarde.entrada, tarde.saida], ["14:00", "19:00"]);
+  // Empresa 24h com cobertura no sábado: o horário da Jornada é só o turno padrão.
+  const { createDefaultState } = await import("../assets/js/state/store.js");
+  const { atualizarPerfilDominio } = await import("../assets/js/import/dominio.js");
+  const s = createDefaultState(new Date(2026, 10, 1));
+  Object.assign(s, { funcionamento24h: true, atividadeComercio: true, diasTrabalho: [0, 1, 2, 3, 4, 5, 6], folgaDiasPermitidos: [1, 2, 3, 4, 5, 6],
+    jornada: { entrada: "06:00", intInicio: "10:00", intFim: "11:30", saida: "15:30" }, coberturaAtiva: true,
+    demandasCobertura: [{ id: 1, funcao: "Portaria", inicio: "00:00", fim: "00:00", minimo: 1, diasSemana: [0, 1, 2, 3, 4, 5, 6], incluirFeriados: true }] });
+  s.colaboradores = [1, 2, 3, 4].map((id) => ({ id, nome: `Pessoa ${id}`, cargo: "Portaria", sexo: "feminino", horasSemana: 44 }));
+  const c = s.colaboradores[0];
+  c.quadroDominio = { origem: "manual", codigo: "T1", ativo: true, tipo: "semanal", cargaConfirmada: true, ciclo: {}, pendencias: [], linhasOriginais: [],
+    semana: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, d === 2 ? { status: "folga" } : { status: "trabalho", jornada: { entrada: "14:00", intInicio: "", intFim: "", saida: "19:00" } }])) };
+  atualizarPerfilDominio(c, s);
+  s.proximoId = 5;
+  const eg = converter(s, { periodo: "2028-01", fase: "automatico", folgas: "distribuir" }).proposta.config.escalaGerada;
+  const dias = eg.resultado[0].dias.filter(trabalha);
+  for (let i = 1; i < dias.length; i++) {
+    const gap = (Date.parse(dias[i].data) - Date.parse(dias[i - 1].data)) / 60000 + dias[i].entradaMin - dias[i - 1].saidaMin;
+    assert.ok(gap >= 660, `${dias[i - 1].data} → ${dias[i].data}: ${gap / 60}h de descanso`);
+  }
+});
