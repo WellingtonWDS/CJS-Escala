@@ -193,6 +193,18 @@ export function createConversaoUI({
           el("btn-converter").click();
           return;
         }
+        const folguista = e.target.closest?.("[data-conv-folguista-incluir]");
+        if (folguista) {
+          const caixa = folguista.closest("[data-conv-folguista]");
+          const funcoes = [...caixa.querySelectorAll("[data-conv-folguista-funcao]:checked")].map((x) => x.value);
+          if (!funcoes.length) { caixa.querySelector("[data-conv-folguista-erro]").textContent = "Marque ao menos uma função que o folguista pode cobrir."; return; }
+          const horas = Math.round(Math.min(44, Math.max(1, Number(caixa.querySelector("[data-conv-folguista-horas]").value) || 40)) * 4) / 4;
+          const quantidade = Math.round(Math.min(5, Math.max(1, Number(caixa.querySelector("[data-conv-folguista-quantidade]").value) || 1)));
+          state.destinoConversao = { ...(state.destinoConversao || {}), contratacoes: [...(state.destinoConversao?.contratacoes || []),
+            ...Array.from({ length: quantidade }, () => ({ funcao: "Folguista", folguista: true, funcoes, horasSemana: horas }))] };
+          el("btn-converter").click();
+          return;
+        }
         const incluir = e.target.closest?.("[data-conv-contratar]"), remover = e.target.closest?.("[data-conv-sem-contratacao]");
         if (!incluir && !remover) return;
         const atuais = state.destinoConversao?.contratacoes || [];

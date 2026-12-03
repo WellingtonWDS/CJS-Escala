@@ -53,11 +53,16 @@ export function proximoPasso(c) {
   return "Confira a grade e os intervalos antes de salvar e compartilhar.";
 }
 
+/** "A contratar 1 — Folguista (40h, cobre Caixa e Repositor nas folgas)". */
+export const descricaoContratado = (x) => x.folguista
+  ? `${x.nome} (${cargaHoras(x.horasSemana)}, cobre ${(x.funcoes || []).join(", ") || "as funções da equipe"} nas folgas)`
+  : `${x.nome} (${cargaHoras(x.horasSemana)})`;
+
 /** Pessoas a contratar já incluídas e sugestão restante, em texto corrido. */
 export function textoContratacao(m) {
   const incluidos = m.contratados || [], sugestao = m.contratacaoSugerida || [];
   if (incluidos.length)
-    return `Inclui ${incluidos.length} pessoa(s) a contratar: ${incluidos.map((x) => `${x.nome} (${cargaHoras(x.horasSemana)})`).join(", ")}. Os horários e folgas estão na escala.${sugestao.length ? ` Ainda falta capacidade: sugestão de mais ${sugestao.map((x) => `${x.quantidade} ${x.funcao}`).join(", ")}.` : ""}`;
+    return `Inclui ${incluidos.length} pessoa(s) a contratar: ${incluidos.map(descricaoContratado).join(", ")}. Os horários e folgas estão na escala.${sugestao.length ? ` Ainda falta capacidade: sugestão de mais ${sugestao.map((x) => `${x.quantidade} ${x.funcao}`).join(", ")}.` : ""}`;
   if (sugestao.length)
     return `Contratação sugerida: ${sugestao.map((x) => `${x.quantidade} ${x.funcao} (${cargaHoras(x.horasSemana)})`).join(", ")}, com carga e horário calculados a partir dos horários descobertos.`;
   return "";

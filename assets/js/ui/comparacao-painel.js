@@ -1,13 +1,14 @@
 import { escapeHtml, datasBR } from "../shared/formatacao.js";
 // Textos da análise com datas internas (aaaa-mm-dd) são exibidos em dd/mm/aaaa.
 const e = (v) => escapeHtml(datasBR(v));
+import { botoesSelecao } from "./selecao-em-massa.js";
 import { fmtHoras, minToTime, formatDateBR, dateFromKey } from "../domain/datas-horas.js";
 import { escalaFixa, explicacaoSemanaFixa } from "../domain/modelo-escala.js";
 import { renderDiagnosticoEquipe } from "./diagnostico-equipe.js";
 import { analisarRateioSemanal } from "../domain/rateio-semanal.js";
 import { consecutivosNoMes } from "../domain/folga-consecutiva.js";
 import { janelasAlmoco } from "../domain/politica-intervalo.js";
-import { TITULOS_RESULTADO, cargaHoras as carga, horariosTexto, textoSugestaoContratacao, tituloResultado, baseResultado, proximoPasso, gruposRegimesPreservados, TITULO_REGIMES_PRESERVADOS, EXPLICACAO_REGIMES_PRESERVADOS } from "../shared/resultado-proposta.js";
+import { TITULOS_RESULTADO, cargaHoras as carga, horariosTexto, textoSugestaoContratacao, tituloResultado, baseResultado, proximoPasso, descricaoContratado, gruposRegimesPreservados, TITULO_REGIMES_PRESERVADOS, EXPLICACAO_REGIMES_PRESERVADOS } from "../shared/resultado-proposta.js";
 
 const titulos = TITULOS_RESULTADO;
 const motivosRateio = {
@@ -28,7 +29,7 @@ function contratacao(m) {
   const incluidos = m.contratados || [], sugestao = m.contratacaoSugerida || [];
   let bloco = "";
   if (incluidos.length)
-    bloco = `<div class="conv-contratacao" data-conv-contratados><p><b>Inclui ${incluidos.length} pessoa(s) a contratar:</b> ${incluidos.map((x) => `${e(x.nome)} (${carga(x.horasSemana)})`).join(", ")}. Os horários e folgas estão na grade.${sugestao.length ? ` Ainda falta capacidade: sugestão de mais ${sugestao.map((x) => `${x.quantidade} ${e(x.funcao)}`).join(", ")}.` : ""}</p><div class="conv-botoes">${sugestao.length ? `<button type="button" class="conv-btn conv-btn-pri" data-conv-contratar>Incluir mais na proposta</button>` : ""}<button type="button" class="conv-btn" data-conv-sem-contratacao>Remover contratações</button></div></div>`;
+    bloco = `<div class="conv-contratacao" data-conv-contratados><p><b>Inclui ${incluidos.length} pessoa(s) a contratar:</b> ${incluidos.map((x) => e(descricaoContratado(x))).join(", ")}. Os horários e folgas estão na grade.${sugestao.length ? ` Ainda falta capacidade: sugestão de mais ${sugestao.map((x) => `${x.quantidade} ${e(x.funcao)}`).join(", ")}.` : ""}</p><div class="conv-botoes">${sugestao.length ? `<button type="button" class="conv-btn conv-btn-pri" data-conv-contratar>Incluir mais na proposta</button>` : ""}<button type="button" class="conv-btn" data-conv-sem-contratacao>Remover contratações</button></div></div>`;
   else if (sugestao.length)
     bloco = `<div class="conv-contratacao" data-conv-sugestao-contratacao><p><b>Contratação sugerida:</b> ${sugestao.map((x) => `${x.quantidade} ${e(x.funcao)} (${carga(x.horasSemana)})`).join(", ")}, com carga e horário calculados a partir dos horários descobertos. Inclua na proposta para ver o horário e as folgas de quem será contratado.</p><div class="conv-botoes"><button type="button" class="conv-btn conv-btn-pri" data-conv-contratar>Incluir na proposta</button></div></div>`;
   const funcoes = m.funcoesContratacao || [];
@@ -48,7 +49,18 @@ function contratacao(m) {
     <label>Função<select data-conv-simular-funcao>${funcoes.map((f) => `<option value="${e(f)}"${f === funcaoPadrao ? " selected" : ""}>${e(f)}</option>`).join("")}</select></label>
     <label>Carga semanal (h)<input type="number" data-conv-simular-horas min="1" max="44" step="1" value="${horasPadrao}"></label>
     <label>Quantidade<input type="number" data-conv-simular-quantidade min="1" max="10" step="1" value="1"></label>
-    <button type="button" class="conv-btn" data-conv-simular-incluir>Incluir na proposta</button></div></details>`;
+    <button type="button" class="conv-btn" data-conv-simular-incluir>Incluir na proposta</button></div>
+    <div class="conv-folguista" data-conv-folguista>
+      <h4>Folguista (coringa)</h4>
+      <p>Pessoa contratada para cobrir as folgas e as pausas da equipe, sem função fixa: a cada dia, ela assume, entre as funções marcadas, a que está descoberta, e pode trocar de função no mesmo dia (ex.: cobre o almoço de uma função e depois o de outra). As folgas dela caem nos dias em que a equipe está completa, e os almoços são coordenados dentro das regras de intervalo.${m.baseCobertura === "escala_atual" ? " Com a cobertura operacional cadastrada, a alocação fica mais precisa." : ""}</p>
+      <fieldset class="conv-folguista-funcoes"><legend>Funções que pode cobrir</legend>${funcoes.length > 1 ? botoesSelecao("[data-conv-folguista] [data-conv-folguista-funcao]", "funções do folguista") : ""}${funcoes.map((f) => `<label><input type="checkbox" data-conv-folguista-funcao value="${e(f)}" checked> ${e(f)}</label>`).join("")}</fieldset>
+      <div class="conv-simular-campos">
+        <label>Carga semanal (h)<input type="number" data-conv-folguista-horas min="1" max="44" step="1" value="${m.cargaContratacao || 40}"></label>
+        <label>Quantidade<input type="number" data-conv-folguista-quantidade min="1" max="5" step="1" value="1"></label>
+        <button type="button" class="conv-btn" data-conv-folguista-incluir>Incluir folguista na proposta</button>
+      </div>
+      <p class="conv-simular-nota" data-conv-folguista-erro role="alert"></p>
+    </div></details>`;
 }
 function tabela(titulo, colunas, linhas) {
   return `<details class="diagnostico-detalhes"><summary>${titulo}</summary><div class="diagnostico-tabela-scroll" tabindex="0" role="region" aria-label="${titulo}"><table class="comparacao-tabela"><thead><tr>${colunas.map(t => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table></div></details>`;

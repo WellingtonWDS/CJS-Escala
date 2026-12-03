@@ -1,5 +1,6 @@
 import { equilibrarIntervalos } from "./equilibrio-intervalos.js";
 import { realocarHabilitados } from "./realocar-habilitados.js";
+import { alocarFolguistas, colaboradorFolguista, coordenarIntervalosFolguistas } from "./folguista.js";
 import { estimarContratacao, agruparSugestao } from "./estimar-contratacao.js";
 import { funcionamentoDoDia } from "./janelas-planejamento.js";
 import { recomendacoesJornadaCurta } from "./otimizador-cobertura.js";
@@ -232,10 +233,14 @@ function gerarPessoa(config, escala, indice, feriados) {
   };
 }
 function pontuacao(config, escala, cache, alvoDomingo = null) {
+  // Folguistas assumem, a cada dia, a função com mais horas descobertas.
+  alocarFolguistas(config, escala);
   const cobertura = analisarCobertura(config, escala.resultado);
   const faltantes = cobertura.lacunas.reduce((s, l) => s + (l.fimMin - l.inicioMin) * l.faltantes, 0);
   const domain = createDomain(config);
-  let erros = 0, deficit = 0;
+  // A carga do folguista vem depois da cobertura: ele existe para cobrir as folgas, e um
+  // dia trabalhado com falta (ex.: sábado mais curto) vale mais que completar a meta.
+  let erros = 0, deficit = 0, deficitFolguista = 0;
   for (const r of escala.resultado) {
     let valor = cache.get(r);
     if (!valor) {
@@ -246,7 +251,8 @@ function pontuacao(config, escala, cache, alvoDomingo = null) {
         .reduce((s, a) => s + Math.max(0, Math.round((a.alvo - a.computadas) * 60)), 0)];
       cache.set(r, valor);
     }
-    erros += valor[0]; deficit += valor[1];
+    erros += valor[0];
+    if (r.colaborador.folguista) deficitFolguista += valor[1]; else deficit += valor[1];
   }
   // Cobrir uma faixa não autoriza deixar horas contratuais sem distribuição
   // quando existe um plano legal que completa a meta semanal. Primeiro mantém
@@ -255,8 +261,8 @@ function pontuacao(config, escala, cache, alvoDomingo = null) {
   // carga: a pessoa pode ficar abaixo do alvo semanal, sem redução salarial.
   const equilibrio = criteriosQuinzenais(config, escala);
   if (config.prioridadeProposta === "cobertura")
-    return [erros, faltantes, deficit, ...criteriosDominicais(config, escala, alvoDomingo), ...equilibrio];
-  return [erros, deficit, faltantes, ...criteriosDominicais(config, escala, alvoDomingo), ...equilibrio];
+    return [erros, faltantes, deficit + deficitFolguista, ...criteriosDominicais(config, escala, alvoDomingo), ...equilibrio];
+  return [erros, deficit, faltantes, deficitFolguista, ...criteriosDominicais(config, escala, alvoDomingo), ...equilibrio];
 }
 
 /* Revezamento quinzenal do sábado: depois da legalidade, da carga e da cobertura, a
@@ -499,7 +505,14 @@ export function converterEscala(state, opcoes = {}) {
   if (contratacoes.length) {
     const numericos = config.colaboradores.every((c) => Number.isInteger(c.id));
     let proximo = numericos ? Math.max(0, ...config.colaboradores.map((c) => c.id)) + 1 : 1;
-    contratacoes.forEach((x, i) => config.colaboradores.push({
+    // Funções existentes (cargos da equipe) que um folguista pode cobrir.
+    const funcoesEquipe = new Map(config.colaboradores.filter((c) => !c.aContratar && String(c.cargo || "").trim())
+      .map((c) => [normalizarFuncao(c.cargo), String(c.cargo).trim()]));
+    contratacoes.forEach((x, i) => config.colaboradores.push(x.folguista ? colaboradorFolguista({
+      id: numericos ? proximo++ : `a-contratar-${i + 1}`, indice: i + 1, horasSemana: x.horasSemana,
+      funcoes: (Array.isArray(x.funcoes) && x.funcoes.length ? x.funcoes : [...funcoesEquipe.values()])
+        .map((f) => funcoesEquipe.get(normalizarFuncao(f))).filter(Boolean),
+    }) : {
       id: numericos ? proximo++ : `a-contratar-${i + 1}`,
       nome: `A contratar ${i + 1} — ${String(x.funcao).trim()}`,
       cargo: String(x.funcao).trim(),
@@ -640,9 +653,12 @@ export function converterEscala(state, opcoes = {}) {
     )
       break;
   }
+  alocarFolguistas(config, escala);
   escala = realocarHabilitados(config, escala);
   // Intervalos equilibrados por função e dia (cobertura, função sem ninguém, pausas simultâneas).
   escala = equilibrarIntervalos(config, escala);
+  // Folguistas: almoços coordenados para cobrir as pausas da equipe.
+  escala = coordenarIntervalosFolguistas(config, escala);
   config.escalaGerada = recalcular(config, escala);
   const conversao = {
     versaoRegras: VERSAO_REGRAS,
@@ -758,7 +774,8 @@ export function compararConversao(conversao) {
     cargaContratacao: Math.min(44, cargaContratacao || 40),
     funcoesContratacao: [...new Map(config.colaboradores.filter((c) => !c.aContratar && String(c.cargo || "").trim())
       .map((c) => [String(c.cargo).trim().toLocaleLowerCase("pt-BR"), String(c.cargo).trim()])).values()],
-    contratados: config.colaboradores.filter((c) => c.aContratar).map((c) => ({ id: c.id, nome: c.nome, funcao: c.cargo, horasSemana: c.horasSemana })),
+    contratados: config.colaboradores.filter((c) => c.aContratar).map((c) => ({ id: c.id, nome: c.nome, funcao: c.cargo, horasSemana: c.horasSemana,
+      ...(c.folguista ? { folguista: true, funcoes: [...(c.funcoesHabilitadas || [])] } : {}) })),
     jornadaCurta: recomendacoesJornadaCurta(config, escala, cobertura.lacunas),
     domingo: {
       antes: resumoDominical(config, conversao.referencia.escala.resultado),

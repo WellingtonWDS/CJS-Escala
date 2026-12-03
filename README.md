@@ -131,6 +131,13 @@ Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a esc
 - A aba **Análise** da proposta mostra seções recolhidas, cada uma com um contador e um resumo de uma linha: **Rodízio da folga consecutiva** (no topo, com os botões “Gerar mês”), **Diagnóstico da equipe e contratação**, **Folgas e repousos**, **Ajustes e premissas da proposta**, **Distribuição da carga semanal** e **Tabelas detalhadas**. A borda e o contador ficam em laranja quando há algo a conferir (ex.: horários descobertos, janelas de almoço não preenchidas).
 - **Expandir tudo / Recolher tudo** no topo; as seções abertas continuam abertas ao gerar outro mês. O indicador “Horas-pessoa descobertas” do resumo abre a análise já com o diagnóstico da equipe expandido. Na impressão, tudo aparece expandido.
 
+## Contratação de folguista (coringa) — 03/12/2026
+
+- **Onde:** Resultado da proposta › **Simular contratação** › bloco **Folguista (coringa)**. Marque as funções que ele pode cobrir (todas vêm marcadas), a carga semanal e a quantidade (até 5) e clique em **Incluir folguista na proposta**. Ele entra como “A contratar N — Folguista”, em destaque laranja nos relatórios, fora da escala atual e dos termos aditivos.
+- **Como trabalha** (`domain/folguista.js`): sem função fixa. A cada dia, o horário dele é dividido entre as funções marcadas conforme o que falta em cada momento (ex.: cobre o almoço do Atendente e depois o do Caixa); trechos com menos de 30 min não viram troca de função. As folgas dele são escolhidas pela mesma busca da proposta, medindo a cobertura com essa alocação, e por isso caem nos dias em que a equipe está completa. A carga semanal dele vem depois da cobertura na escolha das folgas (pode trabalhar um sábado mais curto; o alerta de horas abaixo do alvo aparece na validação).
+- **Almoços coordenados:** depois do equilíbrio dos intervalos, os almoços da equipe e do folguista são coordenados data a data para que ele cubra as pausas, só com horários de intervalo permitidos e só quando reduz a falta (não se aplica ao padrão fixo).
+- Funciona melhor com a **cobertura operacional cadastrada**; sem ela, o folguista fica na primeira função marcada.
+
 ## Sugestão de contratação por função, com carga e horário — 30/11/2026
 
 - **Resumo em “Simular contratação”:** tabela com as horas-pessoa descobertas por função no mês da proposta, a semana mais descoberta, quantas pessoas faltam ao mesmo tempo e a sugestão do sistema, com o botão **Incluir sugestão**. O painel abre sozinho quando há horas descobertas.
