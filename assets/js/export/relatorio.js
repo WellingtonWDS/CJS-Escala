@@ -1,4 +1,5 @@
 import { descricaoFuncoes } from "../shared/funcoes-horarios.js";
+import { resumoFolguista } from "../domain/folguista.js";
 import { configDaEscala } from "../domain/contexto-escala.js";
 import { diasDoModelo, ocorrenciasDoModelo } from "../domain/modelo-escala.js";
 import { createDomain } from "../domain/index.js";
@@ -45,14 +46,15 @@ export function prepararRelatorio(
     throw Error("Gere a escala antes de exportar.");
   const fixa = config.modeloEscala === "fixa",
     domain = createDomain(config);
+  const diasDoPeriodo = (r) => fixa
+    ? diasDoModelo(config, r.dias)
+    : r.dias.filter(
+        (d) =>
+          Number(d.data.slice(0, 4)) === config.ano &&
+          Number(d.data.slice(5, 7)) === config.mes + 1,
+      );
   const pessoas = config.escalaGerada.resultado.map((r) => {
-    const dias = fixa
-      ? diasDoModelo(config, r.dias)
-      : r.dias.filter(
-          (d) =>
-            Number(d.data.slice(0, 4)) === config.ano &&
-            Number(d.data.slice(5, 7)) === config.mes + 1,
-        );
+    const dias = diasDoPeriodo(r);
     const grupos = new Map();
     for (const d of fixa
       ? dias
@@ -151,6 +153,11 @@ export function prepararRelatorio(
         .join(" • ") ||
       "Empresa não informada",
     tipo: proposta ? "Proposta 5x2" : "Escala atual",
+    // Folguistas (contratação coringa): onde e quando cobrem a equipe.
+    folguistas: proposta
+      ? config.escalaGerada.resultado.filter((r) => r.colaborador.folguista)
+        .map((r) => resumoFolguista(config, config.escalaGerada.resultado, r, diasDoPeriodo(r)))
+      : [],
     // Resultado da proposta (o mesmo da tela Conversão e comparação).
     resultado: proposta ? { comparacao: structuredClone(state.conversao.comparacao), buscaParcial: !!state.conversao.buscaParcial, desatualizada: false } : null,
     periodo: fixa

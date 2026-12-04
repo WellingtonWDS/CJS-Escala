@@ -7,7 +7,8 @@ import {
 } from "./resumo-empregador.js";
 import { ordenarQuadro } from "./pdf-quadro.js";
 import { datasBR } from "../shared/formatacao.js";
-import { fmtHoras, minToTime } from "../domain/datas-horas.js";
+import { fmtHoras, minToTime, horarioComDia, formatDateBR, dateFromKey } from "../domain/datas-horas.js";
+import { DIAS_SEMANA } from "../config/regras-jornada.js";
 import { janelasAlmoco } from "../domain/politica-intervalo.js";
 import { tituloResultado, baseResultado, proximoPasso, textoContratacao, textoSugestaoContratacao, cargaHoras, textoRegimesPreservados } from "../shared/resultado-proposta.js";
 const NAVY_PADRAO = [15, 40, 68];
@@ -211,6 +212,44 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
       if (descricao) y = escrever(quebrar(descricao, 8.5, W), X, y, 8.5, cinza) + 2;
     };
     const tabelaLeve = (head, body, extra) => { if (!body.length) return; tabela(head, body, y, leve(extra)); y = doc.lastAutoTable.finalY + 8; };
+
+    // Folguista (coringa): onde e quando cobre a equipe, dia a dia.
+    for (const f of rel.folguistas || []) {
+      const horasFuncao = f.horasPorFuncao.map((x) => `${x.funcao} ${fmtHoras(x.minutos / 60)}`).join(" · ");
+      subtitulo(`${f.nome}: onde e quando cobre a equipe`,
+        `Contratação coringa de ${cargaHoras(f.horasSemana)}/semana, sem função fixa, para cobrir as folgas e as pausas de ${f.funcoes.join(", ")}. A cada dia, o horário é dividido entre as funções conforme o que falta; as folgas dele caem nos dias em que a equipe está completa. ${rel.fixa ? "Na semana recorrente" : "No mês"}: ${f.diasTrabalhados} dia(s) de trabalho${horasFuncao ? ` (${horasFuncao})` : ""} e ${f.diasSemTrabalho} sem trabalho.`, 40);
+      // Trechos da mesma função separados só pelo intervalo aparecem juntos.
+      const funcoesTexto = (d) => {
+        const juntos = [];
+        for (const t of d.trechos) {
+          const u = juntos.at(-1);
+          if (u && u.funcao === t.funcao) u.fimMin = t.fimMin; else juntos.push({ ...t });
+        }
+        return juntos.length > 1 ? juntos.map((t) => `${horarioComDia(t.inicioMin)}–${horarioComDia(t.fimMin)} ${t.funcao}`).join("\n") : (juntos[0]?.funcao || "—");
+      };
+      // Dias com o mesmo horário, as mesmas funções e a mesma cobertura ficam numa linha.
+      const linhas = new Map();
+      for (const d of f.dias) {
+        const celulas = [
+          `${horarioComDia(d.entradaMin)}–${horarioComDia(d.saidaMin)}${d.intervalo ? `\nInt. ${horarioComDia(d.intervalo[0])}–${horarioComDia(d.intervalo[1])}` : ""}`,
+          funcoesTexto(d),
+          d.cobre.length ? d.cobre.join("; ") : "Reforço: ninguém da função ausente neste dia",
+        ];
+        const k = celulas.join("|");
+        if (!linhas.has(k)) linhas.set(k, { dias: [], celulas });
+        linhas.get(k).dias.push(d);
+      }
+      const rotuloDias = (dias) => rel.fixa
+        ? dias.map((d) => DIAS_SEMANA[d.weekday]).join(", ")
+        : `${[...new Set(dias.map((d) => DIAS_SEMANA[d.weekday]))].join(", ")}\n${dias.map((d) => d.data.slice(8)).join(", ")}`;
+      tabelaLeve([rel.fixa ? "Dias" : "Dias da semana e do mês", "Horário", "Função em cada trecho", "Cobre"],
+        [...linhas.values()].map((l) => [rotuloDias(l.dias), ...l.celulas]),
+        { columnStyles: { 0: { cellWidth: 50, fontStyle: "bold" }, 1: { cellWidth: 34 }, 2: { cellWidth: 56 }, 3: { cellWidth: 131 } },
+          didParseCell(d) {
+            if (d.section === "body" && d.column.index === 0) d.cell.styles.textColor = DESTAQUE_CONTRATAR.text;
+            if (d.section === "body" && d.column.index === 3 && String(d.cell.raw).startsWith("Reforço")) d.cell.styles.textColor = [110, 125, 140];
+          } });
+    }
 
     const descoberto = (m.descobertoPorFuncao || []).filter((d) => d.horasDescobertas > 0);
     if (descoberto.length) {

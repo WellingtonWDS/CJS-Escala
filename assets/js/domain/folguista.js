@@ -229,6 +229,52 @@ export function coordenarIntervalosFolguistas(config, original) {
   return { ...escala, sugestoesIntervalos: [...(escala.sugestoesIntervalos || []), ...alteracoes] };
 }
 
+const SITUACAO = { F: "folga", FC: "folga compensada", VA: "férias", AF: "afastamento", I: "indisponível", NC: "não contratado" };
+
+/** Resumo de um folguista para relatórios: em cada dia trabalhado, o horário, a função
+ * de cada trecho e quem ele cobre (folga ou pausa de quem tem a função como principal). */
+export function resumoFolguista(config, resultado, r, dias) {
+  const c = r.colaborador;
+  const equipe = resultado.filter((x) => !ehFolguista(x.colaborador));
+  const porFuncao = new Map();
+  const linhas = [];
+  for (const d of dias) {
+    if (!trabalha(d)) continue;
+    const partes = segmentosTrabalho(d, d.jornadaAplicada || jornadaDoDia(config, d));
+    const trechos = partes ? alocacoesDoDia(c, d, partes) : [];
+    const cobre = [];
+    for (const t of trechos) {
+      porFuncao.set(t.funcao, (porFuncao.get(t.funcao) || 0) + t.fimMin - t.inicioMin);
+      for (const x of equipe) {
+        if (normalizarFuncao(x.colaborador.cargo) !== normalizarFuncao(t.funcao)) continue;
+        const dx = x.dias.find((y) => y.data === d.data);
+        if (!dx) continue;
+        const texto = !trabalha(dx)
+          ? `${SITUACAO[dx.status] || "ausência"} de ${x.colaborador.nome}`
+          : Number.isFinite(dx.intervaloInicioMin) && dx.intervaloInicioMin < t.fimMin && dx.intervaloFimMin > t.inicioMin
+            ? `almoço de ${x.colaborador.nome} (${minToTime(dx.intervaloInicioMin % DIA)}–${minToTime(dx.intervaloFimMin % DIA)})`
+            : null;
+        if (texto && !cobre.includes(texto)) cobre.push(texto);
+      }
+    }
+    linhas.push({
+      data: d.data, weekday: d.weekday, entradaMin: d.entradaMin, saidaMin: d.saidaMin,
+      intervalo: Number.isFinite(d.intervaloInicioMin) ? [d.intervaloInicioMin, d.intervaloFimMin] : null,
+      trechos: trechos.map((t) => ({ funcao: t.funcao, inicioMin: t.inicioMin, fimMin: t.fimMin })),
+      cobre,
+    });
+  }
+  return {
+    nome: c.nome,
+    horasSemana: c.horasSemana,
+    funcoes: funcoesHabilitadas(c).filter((f) => normalizarFuncao(f) !== normalizarFuncao(c.cargo)),
+    diasTrabalhados: linhas.length,
+    diasSemTrabalho: dias.filter((d) => !trabalha(d)).length,
+    horasPorFuncao: [...porFuncao].map(([funcao, minutos]) => ({ funcao, minutos })).sort((a, b) => b.minutos - a.minutos),
+    dias: linhas,
+  };
+}
+
 /** Monta a pessoa a contratar como folguista. */
 export function colaboradorFolguista({ id, indice, horasSemana, funcoes }) {
   return {

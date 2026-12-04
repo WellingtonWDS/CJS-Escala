@@ -90,3 +90,25 @@ test("folguista divide o dia entre funções para cobrir o almoço de cada uma, 
   // Folguista trabalha aos sábados, quando a equipe folga.
   assert.ok(r.dias.some((d) => d.weekday === 6 && trabalha(d)));
 });
+
+test("PDF do empregador: seção do folguista com dias, funções por trecho e quem ele cobre", async () => {
+  const { criarCenariosSegmentos } = await import("../database/demo/segmentos.mjs");
+  const { prepararRelatorio } = await import("../assets/js/export/relatorio.js");
+  const { criarPdf } = await import("../assets/js/export/pdf.js");
+  const { jsPDF } = await import("jspdf");
+  const { autoTable } = await import("jspdf-autotable");
+  const s = criarCenariosSegmentos()[0].drafts[2].state;
+  s.destinoConversao = { ...s.destinoConversao, contratacoes: [{ funcao: "Folguista", folguista: true, funcoes: ["Atendente", "Caixa"], horasSemana: 42 }] };
+  s.conversao = converter(s, s.destinoConversao);
+  const rel = prepararRelatorio(s, { proposta: true, empresa: "Empresa Exemplo" });
+  assert.equal(rel.folguistas.length, 1);
+  const f = rel.folguistas[0];
+  assert.ok(f.diasTrabalhados > 0 && f.horasPorFuncao.length === 2);
+  assert.ok(f.dias.some((d) => d.cobre.some((t) => /^almoço de /.test(t))));
+  assert.ok(f.dias.some((d) => d.cobre.some((t) => /^folga de /.test(t))));
+  const bytes = await criarPdf(rel, rel.pessoas, { libs: { jsPDF, autoTable }, empregador: true });
+  const t = [...Buffer.from(bytes).toString("latin1").matchAll(/\((.*?)\) Tj|\[\((.*?)\)\]/g)].map((m) => m[1] || m[2]).join(" | ");
+  assert.match(t, /onde e quando cobre a equipe/);
+  assert.match(t, /Fun\S+ em cada trecho/);
+  assert.match(t, /almo\S+o de Atendente Demo 01/);
+});

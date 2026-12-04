@@ -137,6 +137,7 @@ Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a esc
 - **Como trabalha** (`domain/folguista.js`): sem função fixa. A cada dia, o horário dele é dividido entre as funções marcadas conforme o que falta em cada momento (ex.: cobre o almoço do Atendente e depois o do Caixa); trechos com menos de 30 min não viram troca de função. As folgas dele são escolhidas pela mesma busca da proposta, medindo a cobertura com essa alocação, e por isso caem nos dias em que a equipe está completa. A carga semanal dele vem depois da cobertura na escolha das folgas (pode trabalhar um sábado mais curto; o alerta de horas abaixo do alvo aparece na validação).
 - **Almoços coordenados:** depois do equilíbrio dos intervalos, os almoços da equipe e do folguista são coordenados data a data para que ele cubra as pausas, só com horários de intervalo permitidos e só quando reduz a falta (não se aplica ao padrão fixo).
 - Funciona melhor com a **cobertura operacional cadastrada**; sem ela, o folguista fica na primeira função marcada.
+- **PDF do empregador:** logo após o resultado da proposta, a seção “A contratar N — Folguista: onde e quando cobre a equipe” mostra a carga, as horas por função no mês e uma tabela com os dias agrupados (mesmo horário, funções e cobertura), o horário, a função em cada trecho e quem ele cobre (folga ou almoço de cada colaborador da função). Montada por `resumoFolguista` (`domain/folguista.js`) em `rel.folguistas`.
 
 ## Sugestão de contratação por função, com carga e horário — 30/11/2026
 
