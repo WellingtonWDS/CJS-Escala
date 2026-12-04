@@ -53,9 +53,10 @@ export function proximoPasso(c) {
   return "Confira a grade e os intervalos antes de salvar e compartilhar.";
 }
 
-/** "A contratar 1 — Folguista (40h, cobre Caixa e Repositor nas folgas)". */
+/** "A contratar 1 — Folguista (intermitente, cobre Atendente e Caixa; 77h convocadas em 21 dias)". */
+const listaE = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs.at(-1)}` : xs[0] || "";
 export const descricaoContratado = (x) => x.folguista
-  ? `${x.nome} (${cargaHoras(x.horasSemana)}, cobre ${(x.funcoes || []).join(", ") || "as funções da equipe"} nas folgas)`
+  ? `${x.nome} (intermitente, cobre ${listaE(x.funcoes || []) || "as funções da equipe"}${Number.isFinite(x.horasConvocadas) ? `; ${cargaHoras(x.horasConvocadas)} convocadas em ${x.diasConvocados} dia${x.diasConvocados === 1 ? "" : "s"} no mês` : ""})`
   : `${x.nome} (${cargaHoras(x.horasSemana)})`;
 
 /** Pessoas a contratar já incluídas e sugestão restante, em texto corrido. */

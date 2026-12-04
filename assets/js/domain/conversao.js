@@ -1,6 +1,6 @@
 import { equilibrarIntervalos } from "./equilibrio-intervalos.js";
 import { realocarHabilitados } from "./realocar-habilitados.js";
-import { alocarFolguistas, colaboradorFolguista, coordenarIntervalosFolguistas } from "./folguista.js";
+import { alocarFolguistas, colaboradorFolguista, convocarFolguistas, dispensarFolguistas, coordenarAlmocosParaFolguistas } from "./folguista.js";
 import { estimarContratacao, agruparSugestao } from "./estimar-contratacao.js";
 import { funcionamentoDoDia } from "./janelas-planejamento.js";
 import { recomendacoesJornadaCurta } from "./otimizador-cobertura.js";
@@ -509,7 +509,7 @@ export function converterEscala(state, opcoes = {}) {
     const funcoesEquipe = new Map(config.colaboradores.filter((c) => !c.aContratar && String(c.cargo || "").trim())
       .map((c) => [normalizarFuncao(c.cargo), String(c.cargo).trim()]));
     contratacoes.forEach((x, i) => config.colaboradores.push(x.folguista ? colaboradorFolguista({
-      id: numericos ? proximo++ : `a-contratar-${i + 1}`, indice: i + 1, horasSemana: x.horasSemana,
+      id: numericos ? proximo++ : `a-contratar-${i + 1}`, indice: i + 1,
       funcoes: (Array.isArray(x.funcoes) && x.funcoes.length ? x.funcoes : [...funcoesEquipe.values()])
         .map((f) => funcoesEquipe.get(normalizarFuncao(f))).filter(Boolean),
     }) : {
@@ -608,7 +608,8 @@ export function converterEscala(state, opcoes = {}) {
     }
     config.planoFolgasConversao[c.id] = plano;
   });
-  let escala = createDomain(config).gerarDadosEscala();
+  // Folguistas entram sem dias: a convocação é feita depois, sobre as lacunas da equipe.
+  let escala = dispensarFolguistas(createDomain(config).gerarDadosEscala());
   const feriados = feriadosDaEscala(escala);
   const cache = new WeakMap();
   const alvoDomingo = alvoDominical(config, referencia.escala.resultado);
@@ -626,7 +627,7 @@ export function converterEscala(state, opcoes = {}) {
     ) {
       const c = config.colaboradores[i],
         anterior = escala.resultado[i];
-      if (preservados.has(c.id)) continue;
+      if (preservados.has(c.id) || c.folguista) continue;
       let escolhido = anterior,
         planoEscolhido = config.planoFolgasConversao[c.id];
       const planos = ordenarPlanos(planosPorPessoa[i], cotaPorPessoa);
@@ -657,8 +658,9 @@ export function converterEscala(state, opcoes = {}) {
   escala = realocarHabilitados(config, escala);
   // Intervalos equilibrados por função e dia (cobertura, função sem ninguém, pausas simultâneas).
   escala = equilibrarIntervalos(config, escala);
-  // Folguistas: almoços coordenados para cobrir as pausas da equipe.
-  escala = coordenarIntervalosFolguistas(config, escala);
+  // Folguistas (intermitentes): convocados só onde a equipe deixou lacunas.
+  escala = coordenarAlmocosParaFolguistas(config, escala);
+  escala = convocarFolguistas(config, escala, createDomain(config));
   config.escalaGerada = recalcular(config, escala);
   const conversao = {
     versaoRegras: VERSAO_REGRAS,
@@ -706,7 +708,8 @@ export function compararConversao(conversao) {
     const soma = (list) => list.reduce((s, d) => s + d.horas, 0);
     const trabalho = (list) =>
       list.filter((d) => ["T", "FE"].includes(d.status)).length;
-    const deficits = [...semanas(escalaFixa(config) ? dias : r.dias).values()]
+    // Intermitente (folguista): sem carga fixa, não há semana "abaixo do alvo".
+    const deficits = r.colaborador.intermitente ? [] : [...semanas(escalaFixa(config) ? dias : r.dias).values()]
       .filter((s) => !semanaComSabadoQuinzenal(config, s))
       .map((s) => apurarSemana(r.colaborador, s, config))
       .filter((s) => s.completa && s.estado === "abaixo");
@@ -775,7 +778,11 @@ export function compararConversao(conversao) {
     funcoesContratacao: [...new Map(config.colaboradores.filter((c) => !c.aContratar && String(c.cargo || "").trim())
       .map((c) => [String(c.cargo).trim().toLocaleLowerCase("pt-BR"), String(c.cargo).trim()])).values()],
     contratados: config.colaboradores.filter((c) => c.aContratar).map((c) => ({ id: c.id, nome: c.nome, funcao: c.cargo, horasSemana: c.horasSemana,
-      ...(c.folguista ? { folguista: true, funcoes: [...(c.funcoesHabilitadas || [])] } : {}) })),
+      ...(c.folguista ? (() => {
+        // Intermitente: horas e dias convocados no mês da proposta.
+        const dias = diasPeriodo(config, escala.resultado.find((r) => r.colaborador.id === c.id)?.dias || []).filter((d) => ["T", "FE"].includes(d.status));
+        return { folguista: true, intermitente: true, funcoes: [...(c.funcoesHabilitadas || [])], diasConvocados: dias.length, horasConvocadas: dias.reduce((t, d) => t + d.horas, 0) };
+      })() : {}) })),
     jornadaCurta: recomendacoesJornadaCurta(config, escala, cobertura.lacunas),
     domingo: {
       antes: resumoDominical(config, conversao.referencia.escala.resultado),

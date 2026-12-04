@@ -232,6 +232,8 @@ function inicios(config, c, base, modelo, lacuna) {
 function podeMudar(config, c, d) {
   return (
     !(c?.quadroDominio?.preservarRegime && c.quadroDominio.ativo !== false) &&
+    // Folguista intermitente: as convocações são montadas sobre as lacunas da proposta.
+    !c?.folguista &&
     (config.modeloEscala === "fixa" || noPeriodo(config, d)) &&
     !d.ajusteManual &&
     (!d.restricao || d.restricao.tipo === "horario") &&

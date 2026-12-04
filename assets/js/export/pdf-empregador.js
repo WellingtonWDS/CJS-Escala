@@ -216,8 +216,9 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
     // Folguista (coringa): onde e quando cobre a equipe, dia a dia.
     for (const f of rel.folguistas || []) {
       const horasFuncao = f.horasPorFuncao.map((x) => `${x.funcao} ${fmtHoras(x.minutos / 60)}`).join(" · ");
-      subtitulo(`${f.nome}: onde e quando cobre a equipe`,
-        `Contratação coringa de ${cargaHoras(f.horasSemana)}/semana, sem função fixa, para cobrir as folgas e as pausas de ${f.funcoes.join(", ")}. A cada dia, o horário é dividido entre as funções conforme o que falta; as folgas dele caem nos dias em que a equipe está completa. ${rel.fixa ? "Na semana recorrente" : "No mês"}: ${f.diasTrabalhados} dia(s) de trabalho${horasFuncao ? ` (${horasFuncao})` : ""} e ${f.diasSemTrabalho} sem trabalho.`, 40);
+      const totalHoras = f.dias.reduce((t, d) => t + (d.saidaMin - d.entradaMin - (d.intervalo ? d.intervalo[1] - d.intervalo[0] : 0)), 0) / 60;
+      subtitulo(`${f.nome}: convocações para cobrir a equipe`,
+        `Contrato intermitente (art. 452-A da CLT), sem carga semanal fixa, para cobrir as lacunas de ${f.funcoes.join(", ")}: convocado só nos dias e horários em que a equipe deixa a operação descoberta (folgas, almoços e faixas sem o mínimo). No mesmo turno pode passar de uma função para outra. Limites respeitados: até 10h de trabalho no dia (o que passar de 8h é hora extra), o limite semanal da fase, os repousos semanais e o intervalo legal. ${rel.fixa ? "Na semana recorrente" : "No mês"}: ${f.diasTrabalhados} convocação(ões), ${fmtHoras(totalHoras)} de trabalho${horasFuncao ? ` (${horasFuncao})` : ""}. A convocação deve ser feita com ao menos 3 dias corridos de antecedência (art. 452-A, § 1º).`, 40);
       // Trechos da mesma função separados só pelo intervalo aparecem juntos.
       const funcoesTexto = (d) => {
         const juntos = [];

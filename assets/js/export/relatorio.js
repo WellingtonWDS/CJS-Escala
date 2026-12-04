@@ -91,7 +91,7 @@ export function prepararRelatorio(
       // Quadro da escala: uma célula por dia (horário e intervalo, ou a situação).
       quadro: dias.map((d) => {
         const t = ["T", "FE"].includes(d.status);
-        const situacao = d.sabadoCompensado ? "Compensado" : d.restricao?.descricao
+        const situacao = d.naoConvocado ? "Não convocado" : d.sabadoCompensado ? "Compensado" : d.restricao?.descricao
           || (d.feriado && !t ? `Feriado${d.feriado.nome ? `\n${d.feriado.nome}` : ""}` : status[d.status] || d.status);
         return {
           data: d.data, weekday: d.weekday, trabalho: t,
@@ -106,7 +106,9 @@ export function prepararRelatorio(
           fixa
             ? DIAS_SEMANA[d.weekday]
             : `${formatDateBR(dateFromKey(d.data))} - ${DIAS_SEMANA[d.weekday]}`,
-          d.sabadoCompensado
+          d.naoConvocado
+            ? "Não convocado"
+            : d.sabadoCompensado
             ? "Compensado"
             : d.restricao?.descricao ||
               (d.feriado && !t

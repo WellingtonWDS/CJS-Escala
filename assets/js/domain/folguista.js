@@ -1,18 +1,21 @@
 import { demandasAbsolutas, segmentosTrabalho, jornadaDoDia } from "./cobertura.js";
 import { normalizarFuncao, funcoesHabilitadas, alocacoesDoDia } from "./funcoes.js";
 import { minToTime } from "./datas-horas.js";
+import { intervaloMinimo } from "./ec141.js";
 import { alternativasIntervalo } from "./intervalos-cobertura.js";
 
-/* Folguista (contratação "coringa"): pessoa a contratar sem função fixa, habilitada nas
- * funções escolhidas, para cobrir as folgas e as pausas da equipe.
+/* Folguista (contratação "coringa"): contrato intermitente (art. 452-A da CLT), sem
+ * carga semanal fixa e sem função fixa, habilitado nas funções escolhidas.
  *
- * A cada dia, o horário dela é dividido entre as funções marcadas conforme o que falta
- * em cada momento (ex.: cobre o almoço do Atendente e, em seguida, o do Caixa). Trechos
- * curtos demais não viram troca de função. Sem falta no dia, fica numa só função.
- * Como a escolha das folgas da proposta mede a cobertura com essa alocação, as folgas
- * do folguista tendem a cair nos dias em que a equipe está completa. Depois do
- * equilíbrio dos intervalos, os almoços da equipe e do folguista são coordenados para
- * que ele consiga cobrir as pausas, sempre dentro das regras de intervalo. */
+ * Ele é convocado só quando a equipe deixa lacunas: depois que a proposta da equipe está
+ * pronta (folgas, horários e almoços), o sistema monta, para cada dia, o turno que cobre
+ * as lacunas das funções marcadas (folgas, almoços, faixas descobertas). Limites: até 10h
+ * de trabalho no dia (8h normais + até 2h extras, art. 59), o limite semanal da fase da
+ * EC 141, ao menos um dia sem convocação por semana, intervalo legal (15 min acima de 4h,
+ * mínimo legal acima de 6h) e as demais regras da validação legal: um dia que gere erro
+ * legal deixa de ser convocado. Na semana com limite apertado, ficam os dias que cobrem
+ * mais. Dentro do turno, o horário é dividido entre as funções conforme o que falta em
+ * cada momento (ex.: cobre o almoço do Atendente e, em seguida, o do Caixa). */
 export const FUNCAO_FOLGUISTA = "Folguista";
 export const ehFolguista = (c) => !!c?.folguista;
 const trabalha = (d) => ["T", "FE"].includes(d.status);
@@ -149,84 +152,225 @@ export function alocarFolguistas(config, escala, datas = null) {
   return escala;
 }
 
-/** Coordena os almoços da equipe e dos folguistas, data a data, para que o folguista
- * cubra as pausas das funções em que atua. Só usa horários de intervalo permitidos e
- * só muda quando reduz a falta de cobertura. Não se aplica ao padrão fixo. */
-export function coordenarIntervalosFolguistas(config, original) {
+const MIN_CONVOCACAO = 120;   // turno mínimo de uma convocação (min)
+const MIN_UTIL = 30;          // só convoca se cobrir ao menos isto (min)
+const LIMITE_DIARIO = 600;    // 10h de trabalho efetivo no dia
+const CUSTO_OCIOSO = 0.5;     // peso de um minuto convocado sem lacuna para cobrir
+const semanaDe = (data) => Math.floor((minutoData(data) / DIA + 3) / 7);
+
+/** Dia sem convocação. */
+function naoConvocar(d) {
+  Object.assign(d, { status: "F", horas: 0, horasComputadasCCT: 0, naoConvocado: true });
+  delete d.convocado; delete d.funcaoAlocada; delete d.alocacoesFuncao;
+}
+/** Dia convocado: turno [a, b] (minutos do dia) com a pausa em [i, i + pausa]. */
+function convocar(d, { a, b, pausa, i }) {
+  const horas = (b - a - pausa) / 60;
+  Object.assign(d, {
+    status: d.feriado ? "FE" : "T", entradaMin: a, saidaMin: b, intervaloMin: pausa,
+    intervaloInicioMin: pausa ? i : null, intervaloFimMin: pausa ? i + pausa : null,
+    horas, horasPrevistas: horas, horasComputadasCCT: horas, creditoIntervaloCCT: 0, creditoNoturnoCCT: 0,
+    jornadaAplicada: { entrada: minToTime(a % DIA), intInicio: pausa ? minToTime(i % DIA) : "", intFim: pausa ? minToTime((i + pausa) % DIA) : "", saida: minToTime(b % DIA) },
+    convocado: true,
+  });
+  delete d.naoConvocado; delete d.intervaloReduzido; delete d.intervaloAjustadoPolitica; delete d.funcaoAlocada; delete d.alocacoesFuncao;
+}
+
+/** Na escala inicial da proposta, o folguista não tem dias: a convocação vem no fim. */
+export function dispensarFolguistas(escala) {
+  for (const r of escala.resultado)
+    if (ehFolguista(r.colaborador))
+      for (const d of new Set([...(r.diasContexto || []), ...r.dias, ...(r.diasApuracao || [])])) naoConvocar(d);
+  return escala;
+}
+
+const sobreposicao = (lista, x, y) => lista.reduce((t, [p, q]) => t + Math.max(0, Math.min(q, y) - Math.max(p, x)), 0);
+
+/** Melhor turno do dia para cobrir os minutos úteis (lacunas), em minutos do dia. */
+function melhorTurno(uteis, { limite, minimoPausa, janela }) {
+  let melhor = null;
+  for (let p = 0; p < uteis.length; p++)
+    for (let q = p; q < uteis.length; q++) {
+      const a = uteis[p][0], b = uteis[q][1], span = b - a;
+      const pausa = span <= 240 ? 0 : span - 15 <= 360 ? 15 : minimoPausa;
+      const trabalho = span - pausa;
+      if (trabalho > limite || trabalho <= 0) continue;
+      let i = null, perdido = 0;
+      if (pausa) {
+        // Pausa onde menos atrapalha, com ao menos 1h de trabalho antes e depois.
+        let menor = Infinity;
+        for (let x = a + 60; x + pausa <= b - 60; x += 5) {
+          const v = sobreposicao(uteis, x, x + pausa);
+          if (v < menor) { menor = v; i = x; }
+        }
+        if (i === null) continue;
+        perdido = menor;
+      }
+      const util = sobreposicao(uteis, a, b) - perdido;
+      if (util < MIN_UTIL) continue;
+      const nota = util - CUSTO_OCIOSO * (trabalho - util);
+      if (!melhor || nota > melhor.nota) melhor = { a, b, pausa, i, util, trabalho, nota };
+    }
+  if (!melhor) return null;
+  // Convocação mínima: completa o turno dentro da faixa com demanda (sem pausa).
+  if (melhor.trabalho < MIN_CONVOCACAO && !melhor.pausa) {
+    const falta = Math.min(MIN_CONVOCACAO, limite) - melhor.trabalho;
+    const depois = Math.max(0, Math.min(falta, janela[1] - melhor.b));
+    const antes = Math.max(0, Math.min(falta - depois, melhor.a - janela[0]));
+    melhor.b += depois; melhor.a -= antes; melhor.trabalho += depois + antes;
+  }
+  return melhor;
+}
+
+/** Minutos do dia (relativos à data) em que alguma das funções tem falta. */
+function lacunasDoDia(config, grupos, funcoes, regs, data) {
+  const base = minutoData(data);
+  const doDia = funcoes.flatMap((f) => (grupos.get(f)?.demandas || []).filter((x) => x.inicio < base + DIA && x.fim > base));
+  if (!doDia.length) return null;
+  const a0 = Math.min(...doDia.map((x) => x.inicio)), b0 = Math.max(...doDia.map((x) => x.fim));
+  // Ele cobre uma função de cada vez: basta que alguma tenha falta no minuto.
+  const faltas = funcoes.flatMap((f) => perfilFalta(grupos.get(f)?.demandas || [], regs.flatMap((x) => x.trechos.filter((t) => t.f === f)), a0, b0));
+  const uteis = [];
+  let total = 0;
+  for (const [x, y, n] of faltas.map(([x, y, n]) => [x - base, y - base, n]).sort((p, q) => p[0] - q[0])) {
+    total += (y - x) * n;
+    const u = uteis.at(-1);
+    if (u && x <= u[1]) u[1] = Math.max(u[1], y); else uteis.push([x, y]);
+  }
+  if (!uteis.length) return null;
+  return { uteis, total, opcoes: { minimoPausa: intervaloMinimo(config, data), janela: [a0 - base, b0 - base] } };
+}
+
+/** Antes da convocação, em cada data, os almoços da equipe nas funções dos folguistas
+ * podem mudar (só para horários permitidos) quando isso deixa as lacunas juntas o
+ * bastante para uma convocação cobrir mais, com menos horas convocadas. Não se aplica ao
+ * padrão fixo. Critério: falta que sobra depois do turno do folguista; depois, horas do
+ * turno; depois, menor deslocamento. */
+export function coordenarAlmocosParaFolguistas(config, original) {
   const folguistas = original.resultado.filter((r) => ehFolguista(r.colaborador));
   if (!folguistas.length || config.modeloEscala === "fixa" || config.coberturaAtiva === false || !(config.demandasCobertura || []).length) return original;
   const escala = structuredClone(original);
-  const { grupos } = demandasAbsolutas(config);
-  const funcoesFolg = new Set(escala.resultado.filter((r) => ehFolguista(r.colaborador)).flatMap((r) => funcoesHabilitadas(r.colaborador).map(normalizarFuncao)));
-  const datas = [...new Set(escala.resultado.filter((r) => ehFolguista(r.colaborador)).flatMap((r) => r.dias.filter(trabalha).map((d) => d.data)))];
+  const { grupos, inicio, fim } = demandasAbsolutas(config);
+  const funcoes = [...new Set(folguistas.flatMap((r) => funcoesHabilitadas(r.colaborador).filter((f) => normalizarFuncao(f) !== normalizarFuncao(r.colaborador.cargo)).map(normalizarFuncao)))];
   const alteracoes = [];
+  const datas = [...new Set(escala.resultado.flatMap((r) => r.dias.map((d) => d.data)))].filter((x) => minutoData(x) >= inicio && minutoData(x) < fim);
   for (const data of datas) {
-    const base = minutoData(data);
-    const regs = contextoData(config, escala, data);
+    const regs = contextoData(config, escala, data).filter((x) => !ehFolguista(x.r.colaborador));
     const avaliar = () => {
-      for (const reg of regs.filter((x) => ehFolguista(x.r.colaborador))) {
-        alocarDia(config, grupos, reg, regs);
-        reg.trechos = trechosDoDia(config, reg.r.colaborador, reg.d);
-      }
-      let falta = 0, concentracao = 0;
-      for (const f of funcoesFolg) {
-        const trechos = regs.flatMap((x) => x.trechos.filter((t) => t.f === f));
-        for (const [x, y, n] of perfilFalta(grupos.get(f)?.demandas || [], trechos, base, base + DIA)) { falta += n * (y - x); concentracao += n * n * (y - x); }
-      }
-      return [falta, concentracao];
+      const dia = lacunasDoDia(config, grupos, funcoes, regs, data);
+      if (!dia) return [0, 0];
+      const t = melhorTurno(dia.uteis, { ...dia.opcoes, limite: LIMITE_DIARIO });
+      // Falta que sobra: total menos o que o turno cobre (uma pessoa por minuto).
+      return [dia.total - (t?.util || 0), t?.trabalho || 0];
     };
     const moveis = regs.filter((x) => {
       const c = x.r.colaborador, d = x.d;
-      if (!Number.isFinite(d.intervaloInicioMin) || d.ajusteManual || c.quadroDominio?.preservarRegime || c.quadroDominio?.tipo === "ciclo") return false;
-      return ehFolguista(c) || x.trechos.some((t) => funcoesFolg.has(t.f));
+      return Number.isFinite(d.intervaloInicioMin) && !d.ajusteManual && !c.quadroDominio?.preservarRegime && c.quadroDominio?.tipo !== "ciclo" && x.trechos.some((t) => funcoes.includes(t.f));
     });
     if (!moveis.length) continue;
-    const original0 = new Map(moveis.map((x) => [x, x.d.intervaloInicioMin]));
-    const opcoes = new Map(moveis.map((x) => [x, [...new Set([...alternativasIntervalo(x.r.colaborador, x.d, config)]
-      .filter((v) => v.intervaloFimMin - v.intervaloInicioMin === x.d.intervaloFimMin - x.d.intervaloInicioMin)
-      .map((v) => v.intervaloInicioMin))]]));
-    const aplicar = (x, inicio) => {
-      const d = x.d, fim = inicio + (d.intervaloFimMin - d.intervaloInicioMin);
+    let atual = avaliar();
+    if (!atual[0]) continue;
+    const inicial = new Map(moveis.map((x) => [x, x.d.intervaloInicioMin]));
+    const aplicar = (x, ini) => {
+      const d = x.d, dur = d.intervaloFimMin - d.intervaloInicioMin;
       Object.assign(d, {
-        intervaloInicioMin: inicio, intervaloFimMin: fim,
-        jornadaAplicada: { ...(d.jornadaAplicada || {}), entrada: minToTime(d.entradaMin), intInicio: minToTime(inicio), intFim: minToTime(fim), saida: minToTime(d.saidaMin) },
+        intervaloInicioMin: ini, intervaloFimMin: ini + dur,
+        jornadaAplicada: { ...(d.jornadaAplicada || {}), entrada: minToTime(d.entradaMin % DIA), intInicio: minToTime(ini % DIA), intFim: minToTime((ini + dur) % DIA), saida: minToTime(d.saidaMin % DIA) },
       });
       x.trechos = trechosDoDia(config, x.r.colaborador, d);
     };
-    const melhor = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-    let atual = avaliar();
-    for (let rodada = 0; rodada < 3 && atual[0] > 0; rodada++) {
+    const opcoes = new Map(moveis.map((x) => [x, [...new Set([...alternativasIntervalo(x.r.colaborador, x.d, config)]
+      .filter((v) => v.intervaloFimMin - v.intervaloInicioMin === x.d.intervaloFimMin - x.d.intervaloInicioMin)
+      .map((v) => v.intervaloInicioMin))]]));
+    const melhor = (v, w) => v[0] < w[0] || (v[0] === w[0] && v[1] < w[1]);
+    for (let rodada = 0; rodada < 3; rodada++) {
       let mudou = false;
       for (const x of moveis) {
-        const inicial = x.d.intervaloInicioMin;
-        let escolha = { inicio: inicial, valor: atual };
-        for (const inicio of opcoes.get(x)) {
-          if (inicio === inicial) continue;
-          aplicar(x, inicio);
+        const de = x.d.intervaloInicioMin;
+        let escolha = { ini: de, v: atual };
+        for (const ini of opcoes.get(x)) {
+          if (ini === de) continue;
+          aplicar(x, ini);
           const v = avaliar();
-          if (melhor(v, escolha.valor) || (v[0] === escolha.valor[0] && v[1] === escolha.valor[1] && escolha.inicio !== inicial && Math.abs(inicio - original0.get(x)) < Math.abs(escolha.inicio - original0.get(x))))
-            escolha = { inicio, valor: v };
+          if (melhor(v, escolha.v) || (v[0] === escolha.v[0] && v[1] === escolha.v[1] && escolha.ini !== de && Math.abs(ini - inicial.get(x)) < Math.abs(escolha.ini - inicial.get(x))))
+            escolha = { ini, v };
         }
-        aplicar(x, escolha.inicio);
-        if (escolha.inicio !== inicial) { mudou = true; atual = avaliar(); } else avaliar();
+        aplicar(x, escolha.ini);
+        if (escolha.ini !== de) { mudou = true; atual = escolha.v; }
       }
       if (!mudou) break;
     }
     for (const x of moveis) {
-      const antes = original0.get(x);
+      const antes = inicial.get(x);
       if (x.d.intervaloInicioMin === antes) continue;
       x.d.intervaloSugerido = true;
-      alteracoes.push({ colaboradorId: x.r.colaborador.id, data, antes: [antes, antes + (x.d.intervaloFimMin - x.d.intervaloInicioMin)], depois: [x.d.intervaloInicioMin, x.d.intervaloFimMin] });
-      // Mesma data nas listas de contexto e apuração.
+      const dur = x.d.intervaloFimMin - x.d.intervaloInicioMin;
+      alteracoes.push({ colaboradorId: x.r.colaborador.id, data, antes: [antes, antes + dur], depois: [x.d.intervaloInicioMin, x.d.intervaloFimMin] });
       for (const k of ["diasContexto", "diasApuracao"]) {
         const outro = x.r[k]?.find((y) => y.data === data);
-        if (outro) Object.assign(outro, { intervaloInicioMin: x.d.intervaloInicioMin, intervaloFimMin: x.d.intervaloFimMin, intervaloSugerido: true, jornadaAplicada: structuredClone(x.d.jornadaAplicada) });
+        if (outro && outro !== x.d) Object.assign(outro, { intervaloInicioMin: x.d.intervaloInicioMin, intervaloFimMin: x.d.intervaloFimMin, intervaloSugerido: true, jornadaAplicada: structuredClone(x.d.jornadaAplicada) });
       }
     }
   }
-  alocarFolguistas(config, escala);
-  if (!alteracoes.length) return escala;
+  if (!alteracoes.length) return original;
   return { ...escala, sugestoesIntervalos: [...(escala.sugestoesIntervalos || []), ...alteracoes] };
+}
+
+/** Convoca os folguistas da escala (altera os dias). Use com a equipe já definida. */
+export function convocarFolguistas(config, escala, domain = null) {
+  const folguistas = escala.resultado.filter((r) => ehFolguista(r.colaborador));
+  if (!folguistas.length) return escala;
+  dispensarFolguistas(escala);
+  const demandas = config.coberturaAtiva !== false ? config.demandasCobertura || [] : [];
+  if (!demandas.length) return escala;
+  const { grupos, inicio, fim } = demandasAbsolutas(config);
+  for (const r of folguistas) {
+    const c = r.colaborador;
+    const funcoes = funcoesHabilitadas(c).filter((f) => normalizarFuncao(f) !== normalizarFuncao(c.cargo)).map(normalizarFuncao);
+    const candidatos = [];
+    for (const d of r.dias) {
+      const base = minutoData(d.data);
+      if (base < inicio || base >= fim) continue;
+      const dia = lacunasDoDia(config, grupos, funcoes, contextoData(config, escala, d.data), d.data);
+      if (!dia) continue;
+      const turno = melhorTurno(dia.uteis, { ...dia.opcoes, limite: LIMITE_DIARIO });
+      if (turno) candidatos.push({ d, uteis: dia.uteis, opcoes: dia.opcoes, turno });
+    }
+    // Os dias que mais cobrem primeiro, dentro do limite semanal e do repouso semanal.
+    // Repousos da escala da proposta (5×2: dois por semana) também valem para ele.
+    const maxDias = 7 - (config.tipoEscala === "6x1" ? 1 : 2);
+    const usado = new Map(), dias = new Map(), convocados = [];
+    for (const cand of candidatos.sort((x, y) => y.turno.nota - x.turno.nota)) {
+      const sem = semanaDe(cand.d.data);
+      const limiteSemana = 60 * (Number(cand.d.limiteSemanal) || 44);
+      if ((dias.get(sem) || 0) >= maxDias) continue;
+      const resta = Math.min(LIMITE_DIARIO, limiteSemana - (usado.get(sem) || 0));
+      if (resta < MIN_UTIL) continue;
+      const turno = cand.turno.trabalho <= resta ? cand.turno : melhorTurno(cand.uteis, { ...cand.opcoes, limite: resta });
+      if (!turno) continue;
+      convocar(cand.d, turno);
+      cand.turno = turno;
+      usado.set(sem, (usado.get(sem) || 0) + turno.trabalho);
+      dias.set(sem, (dias.get(sem) || 0) + 1);
+      convocados.push(cand);
+    }
+    // A lei vem antes: um dia que gere erro legal deixa de ser convocado.
+    if (domain)
+      for (let k = 0; k < 60; k++) {
+        const erros = domain.validarLegal(c, r.dias, r.diasContexto, r.diasApuracao).filter((x) => x.severidade === "erro");
+        if (!erros.length) break;
+        const data = erros.map((x) => x.data || String(x.mensagem).match(/\d{4}-\d{2}-\d{2}/)?.[0]).find(Boolean);
+        if (!data) break;
+        const ativos = convocados.filter((x) => trabalha(x.d));
+        const alvo = ativos.find((x) => x.d.data === data)
+          || ativos.filter((x) => semanaDe(x.d.data) === semanaDe(data)).sort((x, y) => x.turno.nota - y.turno.nota)[0];
+        if (!alvo) break;
+        naoConvocar(alvo.d);
+      }
+    // Funções do dia já definidas: o próximo folguista vê esta presença.
+    alocarFolguistas(config, escala);
+  }
+  return escala;
 }
 
 const SITUACAO = { F: "folga", FC: "folga compensada", VA: "férias", AF: "afastamento", I: "indisponível", NC: "não contratado" };
@@ -276,13 +420,15 @@ export function resumoFolguista(config, resultado, r, dias) {
 }
 
 /** Monta a pessoa a contratar como folguista. */
-export function colaboradorFolguista({ id, indice, horasSemana, funcoes }) {
+export function colaboradorFolguista({ id, indice, funcoes }) {
   return {
     id,
     nome: `A contratar ${indice} — ${FUNCAO_FOLGUISTA}`,
     cargo: FUNCAO_FOLGUISTA,
     funcoesHabilitadas: [...new Set(funcoes)],
-    horasSemana: Math.min(44, Math.max(1, Number(horasSemana) || 40)),
+    // Intermitente: sem carga fixa; 44h é só o teto contratual de referência.
+    horasSemana: 44,
+    intermitente: true,
     aContratar: true,
     folguista: true,
   };

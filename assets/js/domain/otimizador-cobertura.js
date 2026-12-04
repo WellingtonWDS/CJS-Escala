@@ -261,7 +261,7 @@ export function otimizarCobertura(config, escala, ctx) {
   // Estado: dias visíveis de cada colaborador (no fixo, somente a semana-modelo).
   const pessoas = escala.resultado.map((r) => {
     const c = r.colaborador, proprio = configDoPerfil(config, c) || config;
-    const especial = proprio.tipoEscala === "12x36" || proprio.cicloQuadro || proprio.regimePreservado;
+    const especial = proprio.tipoEscala === "12x36" || proprio.cicloQuadro || proprio.regimePreservado || !!c.folguista;
     const dias = r.dias.filter((d) => !periodo || (d.data >= periodo.inicio && d.data <= periodo.fim));
     return { r, c, especial, dias, original: dias.slice(), atual: dias.slice(),
       contexto: fixa ? [] : (r.diasContexto || []).filter((d) => d.data < (dias[0]?.data || "")) };

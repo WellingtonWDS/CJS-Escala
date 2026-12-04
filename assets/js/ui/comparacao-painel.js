@@ -51,11 +51,10 @@ function contratacao(m) {
     <label>Quantidade<input type="number" data-conv-simular-quantidade min="1" max="10" step="1" value="1"></label>
     <button type="button" class="conv-btn" data-conv-simular-incluir>Incluir na proposta</button></div>
     <div class="conv-folguista" data-conv-folguista>
-      <h4>Folguista (coringa)</h4>
-      <p>Pessoa contratada para cobrir as folgas e as pausas da equipe, sem função fixa: a cada dia, ela assume, entre as funções marcadas, a que está descoberta, e pode trocar de função no mesmo dia (ex.: cobre o almoço de uma função e depois o de outra). As folgas dela caem nos dias em que a equipe está completa, e os almoços são coordenados dentro das regras de intervalo.${m.baseCobertura === "escala_atual" ? " Com a cobertura operacional cadastrada, a alocação fica mais precisa." : ""}</p>
+      <h4>Folguista (coringa, contrato intermitente)</h4>
+      <p>Pessoa contratada no regime intermitente (art. 452-A da CLT), sem carga semanal fixa e sem função fixa: é convocada só nos dias e horários em que a equipe deixa lacunas (folgas, almoços, faixas descobertas) e, no mesmo turno, pode passar de uma função para outra. Limites: até 10h de trabalho no dia (as horas além de 8h são extras), o limite semanal da fase da EC 141, os repousos semanais e o intervalo legal.${m.baseCobertura === "escala_atual" ? " Com a cobertura operacional cadastrada, a convocação fica mais precisa." : ""}</p>
       <fieldset class="conv-folguista-funcoes"><legend>Funções que pode cobrir</legend>${funcoes.length > 1 ? botoesSelecao("[data-conv-folguista] [data-conv-folguista-funcao]", "funções do folguista") : ""}${funcoes.map((f) => `<label><input type="checkbox" data-conv-folguista-funcao value="${e(f)}" checked> ${e(f)}</label>`).join("")}</fieldset>
       <div class="conv-simular-campos">
-        <label>Carga semanal (h)<input type="number" data-conv-folguista-horas min="1" max="44" step="1" value="${m.cargaContratacao || 40}"></label>
         <label>Quantidade<input type="number" data-conv-folguista-quantidade min="1" max="5" step="1" value="1"></label>
         <button type="button" class="conv-btn" data-conv-folguista-incluir>Incluir folguista na proposta</button>
       </div>

@@ -121,7 +121,12 @@ export function createValidacao(state, jornada, feriados) {
             d.data,
           ),
         );
-      if (
+      // Intermitente (folguista convocado): até 10h no dia, com as horas além de 8h
+      // pagas como extras (art. 59 da CLT). Acima de 10h segue a regra geral (erro).
+      if (colab.intermitente && h > 8.001 && h <= 10.001 && !referenciaDia(state, d.data, colab).semLimiteJornada) {
+        out.push(issue("HORA_EXTRA_INTERMITENTE", "info",
+          `${d.data}: convocação de ${fmtHoras(h)} de trabalho efetivo — ${fmtHoras(h - 8)} além de 8h, pagas como horas extras com adicional mínimo de 50% (art. 59 da CLT; limite de 2h extras e 10h no dia).`, d.data));
+      } else if (
         !referenciaDia(state, d.data, colab).semLimiteJornada &&
         h >
           (state.tipoEscala === "12x36" ? 12 : limiteDiario(state, d.data, colab)) +
@@ -449,7 +454,7 @@ export function createValidacao(state, jornada, feriados) {
           ),
         );
       // A exceção de 8h24 pressupõe distribuição em até cinco dias de trabalho.
-      if (semana.filter(d => ["T", "FE"].includes(d.status)).length > 5 &&
+      if (!colab.intermitente && semana.filter(d => ["T", "FE"].includes(d.status)).length > 5 &&
           semana.some(d => distribuicaoTransitoria42(state, d.data, colab) && d.horas > 8.001))
         out.push(issue("DISTRIBUICAO_TRANSITORIA_42", "erro",
           `${semana[0].data}: a distribuição sem ACT/CCT de até 8h24 exige cinco dias de trabalho e dois repousos. Foram encontrados mais de cinco dias trabalhados nesta semana.`, semana[0].data));
@@ -472,6 +477,7 @@ export function createValidacao(state, jornada, feriados) {
         .slice()
         .sort((a, b) => a.data.localeCompare(b.data))[0]?.data;
       if (
+        !colab.intermitente &&
         apuracao.completa &&
         Number.isFinite(jornadaContratual) &&
         Math.abs(apuracao.computadas - apuracao.alvo) > 0.01

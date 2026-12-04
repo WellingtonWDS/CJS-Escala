@@ -61,16 +61,17 @@ module.exports = async ({ browser, baseURL }) => {
     assert.match(await folg.locator("[data-conv-folguista-erro]").innerText(), /Marque ao menos uma função/);
     await folg.locator('[data-conv-folguista-funcao][value="Caixa"]').check();
     await folg.locator('[data-conv-folguista-funcao][value="Atendente"]').check();
-    await folg.locator("[data-conv-folguista-horas]").fill("36");
     await clicarCalculo(page, "[data-conv-folguista-incluir]");
     await page.locator("[data-conv-contratados]").waitFor();
-    assert.match(await page.locator("[data-conv-contratados]").innerText(), /A contratar 1 — Folguista \(36h, cobre (Atendente, Caixa|Caixa, Atendente) nas folgas\)/);
+    assert.match(await page.locator("[data-conv-contratados]").innerText(), /A contratar 1 — Folguista \(intermitente, cobre (Atendente e Caixa|Caixa e Atendente); \d+h(\d\d)? convocadas em \d+ dias no mês\)/);
     salvo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")));
     assert.equal(salvo.destinoConversao.contratacoes.length, 1);
     assert.equal(salvo.destinoConversao.contratacoes[0].folguista, true);
-    assert.equal(salvo.destinoConversao.contratacoes[0].horasSemana, 36);
+    assert.equal(salvo.destinoConversao.contratacoes[0].horasSemana, undefined);
     const folguista = salvo.conversao.proposta.config.escalaGerada.resultado.find((r) => r.colaborador.folguista);
     assert.ok(folguista.dias.filter((d) => d.status === "T").every((d) => ["Caixa", "Atendente"].includes(d.funcaoAlocada)));
+    assert.ok(folguista.dias.some((d) => d.naoConvocado));
+    assert.match(await page.locator("[data-conv-folguista]").textContent(), /intermitente/);
     assert.deepEqual(errors, []);
     console.log("OK: contratação sugerida incluída na proposta com horário na grade e removida em seguida; simulação manual e sugestão por função (horas descobertas, carga e horário); folguista que cobre as folgas das funções marcadas");
   } finally {

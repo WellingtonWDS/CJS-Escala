@@ -407,7 +407,9 @@ export function createCalendarioUI({
                 const cls = trabalho
                   ? "bg-fintria-verdeBg text-fintria-verde border-fintria-verde"
                   : "bg-fintria-azulBg text-fintria-azul border-fintria-azul";
-                const status = x.obj.sabadoCompensado
+                const status = x.obj.naoConvocado
+                  ? "Não convocado (intermitente)"
+                  : x.obj.sabadoCompensado
                   ? "FC — Sábado compensado"
                   : x.obj.reposicaoSabado
                     ? "T — Reposição do sábado compensado"
