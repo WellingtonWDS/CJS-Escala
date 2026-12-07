@@ -1,5 +1,5 @@
 import { equilibrarIntervalos } from "./equilibrio-intervalos.js";
-import { realocarHabilitados } from "./realocar-habilitados.js";
+import { realocarHabilitados, faltaEstimadaComHabilitados } from "./realocar-habilitados.js";
 import { alocarFolguistas, colaboradorFolguista, convocarFolguistas, dispensarFolguistas, coordenarAlmocosParaFolguistas } from "./folguista.js";
 import { estimarContratacao, agruparSugestao } from "./estimar-contratacao.js";
 import { funcionamentoDoDia } from "./janelas-planejamento.js";
@@ -235,8 +235,8 @@ function gerarPessoa(config, escala, indice, feriados) {
 function pontuacao(config, escala, cache, alvoDomingo = null) {
   // Folguistas assumem, a cada dia, a função com mais horas descobertas.
   alocarFolguistas(config, escala);
-  const cobertura = analisarCobertura(config, escala.resultado);
-  const faltantes = cobertura.lacunas.reduce((s, l) => s + (l.fimMin - l.inicioMin) * l.faltantes, 0);
+  // Habilitados em outra função contam onde a realocação poderá usá-los (estimativa).
+  const faltantes = faltaEstimadaComHabilitados(config, escala.resultado);
   const domain = createDomain(config);
   // A carga do folguista vem depois da cobertura: ele existe para cobrir as folgas, e um
   // dia trabalhado com falta (ex.: sábado mais curto) vale mais que completar a meta.

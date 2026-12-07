@@ -55,8 +55,10 @@ export function createJornadaFolgasUI({
     const ativo = state.turnosRevezamento && state.tipoEscala !== "12x36";
     document.getElementById("turnos-config").hidden = !ativo;
     const resumo = document.getElementById("turnos-resumo");
+    const lista = document.getElementById("turnos-colaboradores");
     if (!ativo) {
       resumo.innerHTML = "";
+      if (lista) lista.innerHTML = "";
       return;
     }
     const inicio = new Date(state.ano, state.mes, state.diaInicio);
@@ -65,7 +67,7 @@ export function createJornadaFolgasUI({
         const grupos = ["A", "B"]
           .map((turno) => {
             const pessoas = state.colaboradores.filter(
-              (_, i) => domain.obterTurno(data, i) === turno,
+              (c, i) => domain.obterTurno(data, i, c) === turno,
             );
             return `<div class="rounded-lg border border-slate-200 bg-white px-3 py-2"><b>Turno ${turno} · entrada ${turno === "B" ? state.entradaTurnoB : state.horarioPorDia ? "por dia" : state.jornada.entrada}</b><div class="text-xs text-slate-500 mt-1">${pessoas.map((p) => escapeHtml(p.nome || "(sem nome)")).join(", ") || "Sem colaboradores neste grupo"}</div></div>`;
           })
@@ -73,6 +75,30 @@ export function createJornadaFolgasUI({
         return `<div><div class="text-xs font-semibold text-fintria-navySoft mb-2">${state.modeloEscala === "fixa" ? "Grupos fixos em todas as semanas" : `Semana que contém ${formatDateBR(data)}`}</div><div class="grid grid-cols-1 md:grid-cols-2 gap-2">${grupos}</div></div>`;
       })
       .join("");
+    if (!lista) return;
+    // Turno de cada colaborador: alterna toda semana (padrão) ou fica sempre no A ou no B.
+    const porFuncao = new Map();
+    state.colaboradores.forEach((c) => {
+      const f = String(c.cargo || "").trim() || "(sem função)";
+      if (!porFuncao.has(f)) porFuncao.set(f, []);
+      porFuncao.get(f).push(c);
+    });
+    const opcao = (c, valor, rotulo) => `<option value="${valor}"${(c.turnoFixo || "") === valor ? " selected" : ""}>${rotulo}</option>`;
+    lista.innerHTML = [...porFuncao.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
+      .map(([funcao, pessoas]) => `<div class="turnos-funcao"><div class="text-xs font-semibold text-fintria-navySoft mt-2 mb-1">${escapeHtml(funcao)}</div>${pessoas
+        .map((c) => `<label class="turno-colaborador flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 mb-1 text-sm"><span class="min-w-0 break-words">${escapeHtml(c.nome || "(sem nome)")}</span><select data-turno-colaborador="${escapeHtml(String(c.id))}" aria-label="Turno de ${escapeHtml(c.nome || "(sem nome)")}" class="px-2 py-1 border border-slate-300 rounded-md text-sm bg-white">${opcao(c, "", "Alterna toda semana")}${opcao(c, "A", "Sempre Turno A")}${opcao(c, "B", "Sempre Turno B")}</select></label>`)
+        .join("")}</div>`)
+      .join("");
+    lista.querySelectorAll("[data-turno-colaborador]").forEach((sel) => {
+      sel.onchange = () => {
+        const c = state.colaboradores.find((x) => String(x.id) === sel.dataset.turnoColaborador);
+        if (!c) return;
+        if (sel.value === "A" || sel.value === "B") c.turnoFixo = sel.value;
+        else delete c.turnoFixo;
+        aplicarTurnos();
+      };
+    });
   }
   function aplicarTurnos() {
     renderResumoTurnos();

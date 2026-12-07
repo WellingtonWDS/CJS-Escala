@@ -1,0 +1,129 @@
+const { test, before } = require("node:test");
+const assert = require("node:assert/strict");
+let converter, base, perfil, sabadoComIntervalo, createDomain, realocar, f;
+before(async () => {
+  ({ converterEscala: converter } = await import("../assets/js/domain/conversao.js"));
+  ({ createDefaultState: base } = await import("../assets/js/state/store.js"));
+  ({ atualizarPerfilDominio: perfil } = await import("../assets/js/import/dominio.js"));
+  ({ sabadoComIntervalo } = await import("../assets/js/domain/revezamento-quinzenal.js"));
+  ({ createDomain } = await import("../assets/js/domain/index.js"));
+  ({ realocarHabilitados: realocar } = await import("../assets/js/domain/realocar-habilitados.js"));
+  f = await import("../assets/js/domain/funcoes.js");
+});
+const trabalha = (d) => ["T", "FE"].includes(d.status);
+const semIntervalo = (entrada, saida) => ({ entrada, intInicio: saida, intFim: saida, saida });
+const op = { periodo: "2026-12", fase: "transicao42", folgas: "distribuir", prioridade: "cobertura", ajusteCarga: "jornada", consecutiva: 0 };
+
+/* Loja de segunda a sábado (7h30–18h; sábado 7h30–14h) com o horário importado da
+ * Domínio desatualizado: 8h–18h com 2h de almoço e sábado 8h–12h gravado como turno
+ * único (08:00/12:00/12:00/12:00). Acordo individual de compensação até 10h. */
+function loja({ turnos = null } = {}) {
+  const s = base(new Date(2026, 10, 1));
+  Object.assign(s, {
+    diasTrabalho: [1, 2, 3, 4, 5, 6], folgaTipo: "fixa", folgaDiasPermitidos: [1, 2, 3, 4, 5, 6], horarioPorDia: true,
+    jornada: semIntervalo("07:30", "18:00"),
+    jornadaPorDia: { 1: semIntervalo("07:30", "18:00"), 2: semIntervalo("07:30", "18:00"), 3: semIntervalo("07:30", "18:00"),
+      4: semIntervalo("07:30", "18:00"), 5: semIntervalo("07:30", "18:00"), 6: semIntervalo("07:30", "14:00") },
+    instrumentoCompensacao: "acordo_individual", acordoIndividual: { compensacao: true, limiteDiario: 10 },
+    coberturaAtiva: true, feriados: [],
+    demandasCobertura: [
+      { id: 1, funcao: "Vendas", inicio: "07:30", fim: "18:00", minimo: 1, diasSemana: [1, 2, 3, 4, 5], incluirFeriados: false },
+      { id: 2, funcao: "Vendas", inicio: "07:30", fim: "14:00", minimo: 1, diasSemana: [6], incluirFeriados: false },
+    ],
+  });
+  if (turnos) Object.assign(s, { turnosRevezamento: true, entradaTurnoB: "08:00" });
+  s.colaboradores = [1, 2].map((id) => ({ id, nome: `Vendedora ${id}`, sexo: "feminino", cargo: "Vendas", horasSemana: 44,
+    ...(turnos ? { turnoFixo: turnos[id - 1] } : {}) }));
+  for (const c of s.colaboradores) {
+    c.quadroDominio = { origem: "manual", codigo: `V${c.id}`, ativo: true, tipo: "semanal", cargaConfirmada: true, ciclo: {}, pendencias: [], linhasOriginais: [],
+      semana: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, d === 0 ? { status: "folga" }
+        : d === 6 ? { status: "trabalho", jornada: semIntervalo("08:00", "12:00") }
+          : { status: "trabalho", jornada: { entrada: "08:00", intInicio: "12:00", intFim: "14:00", saida: "18:00" } }])) };
+    perfil(c, s);
+  }
+  s.proximoId = 3;
+  return s;
+}
+const semanaCheia = (r) => r.dias.filter((d) => d.data >= "2026-12-07" && d.data <= "2026-12-13");
+
+test("sábado com pausa: turno único gravado com o intervalo na saída recebe os 15 min", () => {
+  // Antes, o 08:00/12:00/12:00/12:00 da Domínio era tratado como se já tivesse intervalo.
+  const j = sabadoComIntervalo(semIntervalo("08:00", "12:00"), semIntervalo("07:30", "14:00"));
+  assert.deepEqual([j.entrada, j.saida], ["07:30", "14:00"]);
+  assert.equal(new Date(`2000-01-01T${j.intFim}`) - new Date(`2000-01-01T${j.intInicio}`), 15 * 60000);
+  // Almoço do sábado informado no horário da empresa: usa esse intervalo.
+  const almoco = sabadoComIntervalo(semIntervalo("08:00", "12:00"), { entrada: "07:30", intInicio: "11:00", intFim: "12:00", saida: "14:00" });
+  assert.deepEqual([almoco.entrada, almoco.intInicio, almoco.intFim, almoco.saida], ["07:30", "11:00", "12:00", "14:00"]);
+});
+
+test("proposta 42h: quem trabalha no sábado completa a carga da semana (sábado de até 6h com pausa)", () => {
+  const e = converter(loja(), op).proposta.config.escalaGerada;
+  let comSabado = 0;
+  for (const r of e.resultado) {
+    const dias = semanaCheia(r).filter(trabalha);
+    assert.equal(dias.length, 5, r.colaborador.nome);
+    assert.ok(Math.abs(dias.reduce((t, d) => t + d.horas, 0) - 42) < 0.01, `${r.colaborador.nome}: 42h na semana`);
+    const sabado = dias.find((d) => d.weekday === 6);
+    if (!sabado) continue;
+    comSabado++;
+    assert.ok(sabado.horas > 4 && sabado.horas <= 6, `sábado com ${sabado.horas}h`);
+    assert.equal(sabado.intervaloMin, 15);
+  }
+  assert.ok(comSabado >= 1);
+});
+
+test("turno definido por colaborador: o mesmo em todas as semanas", () => {
+  const s = loja({ turnos: ["A", "B"] }), d = createDomain(s);
+  for (const data of [new Date(2026, 11, 7), new Date(2026, 11, 14)]) {
+    assert.equal(d.obterTurno(data, 0, s.colaboradores[0]), "A");
+    assert.equal(d.obterTurno(data, 0, s.colaboradores[1]), "B");
+  }
+  // Sem turno definido, continua alternando toda segunda-feira.
+  assert.notEqual(d.obterTurno(new Date(2026, 11, 7), 0, {}), d.obterTurno(new Date(2026, 11, 14), 0, {}));
+});
+
+test("proposta com turnos A/B escalonados: A abre, B fecha e ninguém passa do funcionamento", () => {
+  const e = converter(loja({ turnos: ["A", "B"] }), op).proposta.config.escalaGerada;
+  const [a, b] = e.resultado;
+  for (const r of e.resultado)
+    for (const d of r.dias.filter(trabalha)) {
+      const fecha = d.weekday === 6 ? 840 : 1080;
+      assert.ok(d.entradaMin >= 450 && d.saidaMin <= fecha, `${r.colaborador.nome} ${d.data}: ${d.entradaMin}–${d.saidaMin}`);
+      assert.equal(d.turno, r.colaborador.turnoFixo);
+    }
+  for (const d of a.dias.filter(trabalha)) assert.equal(d.entradaMin, 450, `Turno A entra na abertura (${d.data})`);
+  for (const d of b.dias.filter(trabalha)) assert.equal(d.saidaMin, d.weekday === 6 ? 840 : 1080, `Turno B sai no fechamento (${d.data})`);
+  for (const r of e.resultado)
+    assert.ok(Math.abs(semanaCheia(r).filter(trabalha).reduce((t, d) => t + d.horas, 0) - 42) < 0.01, `${r.colaborador.nome}: 42h`);
+});
+
+test("realocação de habilitados: vai para a função com mais falta, não para a primeira da lista", () => {
+  const s = base(new Date(2026, 10, 1));
+  s.jornada = { entrada: "08:00", intInicio: "12:00", intFim: "13:00", saida: "18:00" };
+  s.janelasAlmoco = [{ inicio: "11:00", fim: "14:00" }];
+  s.coberturaAtiva = true;
+  // Serviços precisa de 2 pessoas só das 8h às 10h (com um titular, falta 1 nesse trecho);
+  // o Caixa, de 1 o dia todo (no dia de folga da titular, falta o dia inteiro).
+  s.demandasCobertura = [
+    { id: 1, funcao: "Serviços", inicio: "08:00", fim: "10:00", minimo: 2, diasSemana: [1, 2, 3, 4, 5, 6], incluirFeriados: false },
+    { id: 2, funcao: "Serviços", inicio: "10:00", fim: "18:00", minimo: 1, diasSemana: [1, 2, 3, 4, 5, 6], incluirFeriados: false },
+    { id: 3, funcao: "Caixa", inicio: "08:00", fim: "18:00", minimo: 1, diasSemana: [1, 2, 3, 4, 5, 6], incluirFeriados: false },
+  ];
+  s.colaboradores = [
+    { id: 1, nome: "Serviços 1", sexo: "masculino", cargo: "Serviços", horasSemana: 44 },
+    { id: 2, nome: "Caixa 1", sexo: "feminino", cargo: "Caixa", horasSemana: 44 },
+    // Serviços vem antes do Caixa na lista de funções habilitadas.
+    { id: 3, nome: "Escritório 1", sexo: "feminino", cargo: "Escritório", horasSemana: 44, funcoesHabilitadas: ["Serviços", "Caixa"] },
+  ];
+  const config = converter(s, { periodo: "2027-02", fase: "automatico", folgas: "distribuir" }).proposta.config;
+  // Parte da escala sem realocações e realoca de novo.
+  const limpa = structuredClone(config.escalaGerada);
+  for (const r of limpa.resultado) for (const d of r.dias) delete d.funcaoAlocada;
+  const e = realocar(config, limpa);
+  const [servicos, caixa, escritorio] = e.resultado;
+  const dias = escritorio.dias.filter((d) => trabalha(d) && d.data.startsWith("2027-02"));
+  const caixaAusente = dias.filter((d) => !trabalha(caixa.dias.find((x) => x.data === d.data)) && trabalha(servicos.dias.find((x) => x.data === d.data)));
+  assert.ok(caixaAusente.length, "há dias com o caixa de folga e o escritório trabalhando");
+  for (const d of caixaAusente)
+    assert.equal(f.normalizarFuncao(f.funcaoDoDia(escritorio.colaborador, d)), f.normalizarFuncao("Caixa"), d.data);
+});

@@ -168,10 +168,13 @@ function horario(config, c, base, modelo, inicio, funcao, conferirJanela=true, p
     funcaoAlocada: funcao,
     previsto: true,
     horasPrevistas: modelo.horas,
+    // Turno definido para o colaborador (aba Jornada) continua o mesmo.
     turno:
-      config.turnosRevezamento && inicio === timeToMin(config.entradaTurnoB)
-        ? "B"
-        : "A",
+      config.turnosRevezamento && ["A", "B"].includes(c.turnoFixo)
+        ? c.turnoFixo
+        : config.turnosRevezamento && inicio === timeToMin(config.entradaTurnoB)
+          ? "B"
+          : "A",
     creditoIntervaloCCT: 0,
     creditoNoturnoCCT: 0,
     horasComputadasCCT: modelo.horas,

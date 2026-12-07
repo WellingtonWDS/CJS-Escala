@@ -3,7 +3,7 @@
  * folga em um dia útil. O sábado costuma ter funcionamento reduzido: a semana com
  * sábado fica abaixo do alvo semanal, sem redução salarial nem da carga contratual
  * (art. 2º da EC 141). Essa diferença não é tratada como falta a corrigir. */
-import { dateFromKey, getMonday, timeToMin, minToTime } from "./datas-horas.js";
+import { dateFromKey, getMonday, timeToMin, minToTime, normalizarJornada } from "./datas-horas.js";
 
 const trabalha = (d) => ["T", "FE"].includes(d.status);
 export const revezamentoQuinzenal = (config) => !!config?.folgasQuinzenal;
@@ -44,7 +44,11 @@ export const semanaDe = (data) => getMonday(dateFromKey(data));
 /** Sábado sem intervalo e com mais de 4h15 de funcionamento recebe 15 min de intervalo
  * no meio do período, para permitir até 6h de trabalho. */
 export function sabadoComIntervalo(jornada, empresa = null) {
-  if (!jornada || jornada.intInicio) return jornada;
+  // Sem intervalo: campos vazios ou turno único gravado com o intervalo na saída
+  // (ex.: 08:00/12:00/12:00/12:00, como no quadro da Domínio). Ambos ficariam limitados
+  // a 4h de trabalho (art. 71, § 1º, da CLT) sem a pausa de 15 min.
+  const normal = normalizarJornada(jornada);
+  if (!jornada || (jornada.intInicio && !normal?.turnoUnico)) return jornada;
   // Perfil individual (ex.: 10h–14h): o período de referência é o funcionamento da empresa.
   // Só quando o turno cabe inteiro nesse período: um turno que começa antes ou termina
   // depois (ex.: 23h–04h ou 14h–19h com a loja aberta das 6h às 15h30) mantém o próprio
@@ -61,6 +65,11 @@ export function sabadoComIntervalo(jornada, empresa = null) {
   if (!Number.isFinite(entrada) || !Number.isFinite(saida)) return jornada;
   if (saida <= entrada) saida += 1440;
   if (saida - entrada <= 255) return jornada;
+  // Almoço do sábado informado no horário da empresa (aba Jornada, ex.: 7h30–14h com 1h
+  // às 11h): quem trabalha no sábado usa esse intervalo e cobre todo o funcionamento.
+  const daBase = base === empresa ? normalizarJornada(empresa) : null;
+  if (daBase && !daBase.turnoUnico && daBase.intervalo >= 15)
+    return { ...jornada, entrada: base.entrada, saida: base.saida, intInicio: empresa.intInicio, intFim: empresa.intFim };
   const inicio = Math.round((entrada + (saida - entrada - 15) / 2) / 5) * 5;
   return { ...jornada, entrada: base.entrada, saida: base.saida, intInicio: minToTime(inicio), intFim: minToTime(inicio + 15) };
 }

@@ -101,7 +101,19 @@ export function janelaPlanejada(config, colaborador, dia, fonte, explorar = fals
       fim = Math.max(fim, inicio + precisa);
     } else
       fim = Math.max(fim, inicio + Math.round(limiteDiarioPlanejado(config, dia.data, colaborador) * 60) + j.intervalo);
-    const funcionamento = deslocamento ? null : funcionamentoDoDia(config, dia.weekday, colaborador);
+    // Com turno deslocado: o Turno A do horário importado começa na abertura e não passa
+    // do fechamento. O Turno B que entra na primeira metade do funcionamento é entrada
+    // escalonada da mesma operação (ex.: loja das 7h30 às 18h com B às 8h) e também fecha
+    // com a empresa; entrando na segunda metade (ex.: Jornada das 8h às 18h com B às 14h),
+    // é um segundo turno, que estende o funcionamento.
+    const doDia = funcionamentoDoDia(config, dia.weekday, colaborador);
+    const escalonado = doDia && dia.turno === "B" && inicio >= doDia.entrada &&
+      inicio - doDia.entrada < (doDia.saida - doDia.entrada) / 2;
+    const funcionamento = !deslocamento || (doDia && dia.turno === "A") || escalonado ? doDia : null;
+    // Turno B dentro do funcionamento: ele fecha a empresa (a saída fica no fim da janela,
+    // ver atualizarHorarioEfetivo). A janela começa na abertura para que a carga da semana
+    // caiba quando um dia é curto (ex.: sábado até 14h); a entrada só antecipa o necessário.
+    if (escalonado && deslocamento && config.turnosRevezamento) inicio = funcionamento.entrada;
     if (funcionamento) {
       // Jornada diária realmente necessária: carga da semana em cinco dias, até o limite diário.
       const semanal = Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas);

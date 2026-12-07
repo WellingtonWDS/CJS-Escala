@@ -6,8 +6,10 @@ import {
 } from "./datas-horas.js";
 import { referenciaDia } from "./ec141.js";
 export function createJornada(state) {
-  function obterTurno(date, indice) {
+  function obterTurno(date, indice, colaborador = null) {
     if (!state.turnosRevezamento || state.tipoEscala === "12x36") return "A";
+    // Turno definido para o colaborador (aba Jornada): o mesmo em todas as semanas.
+    if (["A", "B"].includes(colaborador?.turnoFixo)) return colaborador.turnoFixo;
     if (state.modeloEscala === "fixa") return indice % 2 === 0 ? "A" : "B";
     const segunda = new Date(
       date.getFullYear(),

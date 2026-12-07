@@ -1,4 +1,4 @@
-import { planejamento5x2, pausaMinimaPlanejada } from "./janelas-planejamento.js";
+import { planejamento5x2, pausaMinimaPlanejada, funcionamentoDoDia } from "./janelas-planejamento.js";
 import { analisarRateioSemanal } from "./rateio-semanal.js";
 import { ajustarIntervaloDaProposta } from "./politica-intervalo.js";
 import { apurarSemana } from "./resumo-semanal.js";
@@ -337,7 +337,7 @@ export function createGerador(state, jornada, feriados, validacao) {
                 !plano.base.includes(weekday) &&
                 !repousoSeguranca,
         repousoSeguranca,
-        turno: obterTurno(date, idx),
+        turno: obterTurno(date, idx, colab),
         ...(state.perfilDominioId
           ? {
               colaboradorId: colab.id,
@@ -510,6 +510,23 @@ export function createGerador(state, jornada, feriados, validacao) {
     }
     d.intervaloMin = pausa;
     d.saidaMin = d.entradaMin + d.horas * 60 + pausa;
+    // Proposta com dois turnos: o Turno B fecha a empresa. Quando a janela do dia é maior
+    // que o trabalho (ex.: sábado das 7h30 às 14h com 6h de trabalho), o B sai no fim da
+    // janela e o A, que entra na abertura, cobre o início.
+    // Só o B escalonado (janela que termina no fechamento); o B de segundo turno, que
+    // estende o funcionamento, mantém a entrada declarada.
+    if (state.aplicarProposta5x2 && state.turnosRevezamento && d.turno === "B" && d.jornadaAplicada &&
+        !d.ajusteManual && d.horas > 0 && !d.ajusteDescansoMin) {
+      const colaborador = state.colaboradores.find((c) => c.id === d.colaboradorId);
+      const funcionamento = funcionamentoDoDia(state, d.weekday, colaborador);
+      let fimJanela = timeToMin(d.jornadaAplicada.saida);
+      while (Number.isFinite(fimJanela) && fimJanela < d.entradaMin) fimJanela += 1440;
+      const sobra = fimJanela - d.saidaMin;
+      if (funcionamento && fimJanela % 1440 === funcionamento.saida % 1440 && sobra > 0) {
+        d.entradaMin += sobra;
+        d.saidaMin += sobra;
+      }
+    }
     const intervalo = calcularPausaEfetiva(d, j, { centralizar: !!state.aplicarProposta5x2 });
     d.intervaloInicioMin = intervalo?.inicio ?? null;
     d.intervaloFimMin = intervalo?.fim ?? null;
