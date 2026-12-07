@@ -5,6 +5,8 @@
  * documentos são trocados ou removidos, sem mudar nada que afete o cálculo. */
 import { closeDialog } from "./motion.js";
 import { VERSAO_REGRAS } from "../domain/ec141.js";
+import { validateSnapshot } from "../state/workspace.js";
+import { escapeHtml } from "../shared/formatacao.js";
 
 export const FORMATO_SUPORTE = "reescala-preenchimento";
 const CHAVES_PESSOAIS = new Set(["ctps", "serie", "cpf", "pis", "rg", "matricula", "linhasOriginais", "email", "telefone"]);
@@ -141,5 +143,122 @@ export function initExportarSuporte({ document, window, app, session, contexto =
     a.click();
     a.remove();
     window.setTimeout(() => window.URL.revokeObjectURL(url), 10000);
+  };
+}
+
+/* Importação do preenchimento (somente Admin): o caminho inverso da exportação. Aceita o
+ * pacote "reescala-preenchimento" (ex.: um cenário analisado pelo suporte) ou o estado
+ * puro salvo pelo sistema, e substitui o preenchimento aberto. */
+const LIMITE_IMPORTACAO = 40 * 1024 * 1024;
+
+/** Lê o arquivo e devolve o estado validado e um resumo; lança erro com a explicação. */
+export function lerPacoteImportacao(texto) {
+  if (typeof texto !== "string" || !texto.trim()) throw new Error("O arquivo está vazio.");
+  if (texto.length > LIMITE_IMPORTACAO) throw new Error("O arquivo passa de 40 MB.");
+  let dados;
+  try {
+    dados = JSON.parse(texto);
+  } catch {
+    throw new Error("O arquivo não é um JSON válido.");
+  }
+  const pacote = dados?.formato === FORMATO_SUPORTE;
+  if (dados?.formato && !pacote) throw new Error("Formato de arquivo não reconhecido.");
+  if (pacote && Number(dados.versaoFormato) > 1) throw new Error("O arquivo foi gerado por uma versão mais nova do sistema.");
+  let estado;
+  try {
+    estado = validateSnapshot(pacote ? dados.estado : dados);
+  } catch (e) {
+    throw new Error(`O arquivo não contém um preenchimento compatível. ${e.message}`);
+  }
+  const versao = estado.conversao?.versaoRegras || estado.escalaGerada?.versaoRegras || (pacote ? dados.versaoRegras : null);
+  return {
+    estado,
+    resumo: {
+      pacote,
+      anonimizado: pacote ? !!dados.anonimizado : null,
+      exportadoEm: pacote ? dados.exportadoEm || null : null,
+      empresa: String(estado.empresaDominio?.nome || (pacote ? dados.contexto?.empresa : "") || "").trim(),
+      colaboradores: estado.colaboradores.length,
+      periodo: `${String(estado.mes + 1).padStart(2, "0")}/${estado.ano}`,
+      proposta: estado.destinoConversao?.periodo || null,
+      temEscala: !!estado.escalaGerada,
+      temProposta: !!estado.conversao,
+      regrasAntigas: !!versao && versao !== VERSAO_REGRAS,
+    },
+  };
+}
+
+function confirmarImportacao(document, resumo, nomeArquivo) {
+  return new Promise((resolve) => {
+    const anterior = document.activeElement;
+    const dialog = document.createElement("dialog");
+    dialog.className = "app-dialog replicar-dialog no-print";
+    dialog.dataset.importarPreenchimento = "";
+    dialog.setAttribute("aria-labelledby", "importar-preenchimento-titulo");
+    const linhas = [
+      ["Arquivo", nomeArquivo],
+      ["Empresa", resumo.empresa || "(não informada)"],
+      ["Colaboradores", String(resumo.colaboradores)],
+      ["Escala atual", resumo.periodo],
+      ["Proposta 5×2", resumo.proposta ? resumo.proposta.split("-").reverse().join("/") : "(não definida)"],
+      ["Resultados", resumo.temProposta ? "escala atual e proposta incluídas" : resumo.temEscala ? "escala atual incluída" : "sem resultados (gere depois de importar)"],
+      ...(resumo.anonimizado === null ? [] : [["Dados", resumo.anonimizado ? "anonimizados" : "reais (confidencial)"]]),
+    ];
+    dialog.innerHTML = `<form method="dialog"><header><span class="app-dialog-symbol" aria-hidden="true">⇧</span><h2 id="importar-preenchimento-titulo">Importar preenchimento</h2></header>
+      <p>O preenchimento aberto será substituído pelo do arquivo: colaboradores, jornada, folgas, cobertura, regras e resultados.</p>
+      <dl class="importar-resumo">${linhas.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join("")}</dl>
+      ${resumo.regrasAntigas ? `<p class="replicar-nota">Os resultados do arquivo foram calculados com outra versão das regras: a escala será descartada e a proposta aparecerá como desatualizada. Gere novamente depois de importar.</p>` : ""}
+      <p class="replicar-nota">Para manter o preenchimento atual, salve uma cópia antes. Depois de importar, salve para gravar no servidor.</p>
+      <div class="app-dialog-actions"><button type="button" data-imp-cancelar>Cancelar</button><button type="submit" data-dialog-accept data-imp-confirmar>Substituir preenchimento</button></div></form>`;
+    let terminou = false;
+    const fim = async (valor) => {
+      if (terminou) return;
+      terminou = true;
+      await closeDialog(dialog, { remove: true });
+      if (anterior?.isConnected) anterior.focus({ preventScroll: true });
+      resolve(valor);
+    };
+    dialog.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); fim(true); });
+    dialog.querySelector("[data-imp-cancelar]").addEventListener("click", () => fim(false));
+    dialog.addEventListener("cancel", (e) => { e.preventDefault(); fim(false); });
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.querySelector("[data-imp-cancelar]").focus({ preventScroll: true });
+  });
+}
+
+/** Botão no cabeçalho, só para o Admin: escolhe o arquivo, confirma e aplica. */
+export function initImportarPreenchimento({ document, window, app, session, avisar = (m) => window.alert(m) }) {
+  const botao = document.getElementById("btn-importar-preenchimento");
+  const entrada = document.getElementById("arquivo-importar-preenchimento");
+  if (!botao || !entrada) return;
+  const admin = session?.user?.role === "admin";
+  botao.hidden = !admin;
+  if (!admin) return;
+  botao.onclick = () => {
+    entrada.value = "";
+    entrada.click();
+  };
+  entrada.onchange = async () => {
+    const arquivo = entrada.files?.[0];
+    if (!arquivo) return;
+    let lido;
+    try {
+      if (arquivo.size > LIMITE_IMPORTACAO) throw new Error("O arquivo passa de 40 MB.");
+      lido = lerPacoteImportacao(await arquivo.text());
+    } catch (e) {
+      avisar(`Não foi possível importar: ${e.message}`);
+      return;
+    } finally {
+      entrada.value = "";
+    }
+    if (!(await confirmarImportacao(document, lido.resumo, arquivo.name))) return;
+    // Mesmo caminho de abrir um preenchimento: grava no armazenamento do preenchimento
+    // aberto e recarrega a tela a partir dele (migrações e versão das regras incluídas).
+    for (const k of Object.keys(app.state)) delete app.state[k];
+    Object.assign(app.state, lido.estado);
+    if (!app.storage.saveState())
+      avisar("O preenchimento foi importado nesta aba, mas não coube na cópia local do navegador. Salve agora para gravá-lo no servidor.");
+    app.init({ preserveSavedPeriod: true, resetView: true });
   };
 }

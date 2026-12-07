@@ -35,6 +35,36 @@ module.exports = async function ({ browser, baseURL }) {
     assert.ok(!JSON.stringify(conteudo).includes("Joana"));
     assert.deepEqual(errors, []);
     console.log("OK: exportar para o suporte — só Admin, opções, anonimização e download do JSON");
+    // Importar preenchimento: só Admin; resumo, confirmação e troca do preenchimento salvo.
+    assert.equal(await page.locator("#btn-importar-preenchimento").isHidden(), true);
+    await page.evaluate(async () => {
+      const { initImportarPreenchimento } = await import("/assets/js/ui/exportar-suporte.js");
+      const app = { state: JSON.parse(localStorage.getItem("fintria-escala-dp-v2")), storage: { saveState: () => { localStorage.setItem("fintria-escala-dp-v2", JSON.stringify(app.state)); return true; } }, init: () => { window.__importou = app.state.colaboradores.map((c) => c.nome); } };
+      initImportarPreenchimento({ document, window, app, session: { user: { id: "x", role: "admin" } }, avisar: (m) => { window.__aviso = m; } });
+    });
+    assert.equal(await page.locator("#btn-importar-preenchimento").isHidden(), false);
+    const entrada = page.locator("#arquivo-importar-preenchimento");
+    await entrada.setInputFiles({ name: "ruim.json", mimeType: "application/json", buffer: Buffer.from("{x") });
+    await page.waitForFunction(() => window.__aviso);
+    assert.match(await page.evaluate(() => window.__aviso), /JSON válido/);
+    conteudo.estado.colaboradores[0].nome = "Pessoa Importada";
+    conteudo.estado.empresaDominio = { nome: "Empresa Importada" };
+    const arquivo = { name: "cenario.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(conteudo)) };
+    await entrada.setInputFiles(arquivo);
+    const imp = page.locator("dialog[data-importar-preenchimento][open]");
+    await imp.waitFor();
+    assert.match(await imp.textContent(), /Empresa Importada/);
+    await imp.locator("[data-imp-cancelar]").click();
+    await imp.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => window.__importou), undefined, "cancelar não importa");
+    await entrada.setInputFiles(arquivo);
+    await imp.waitFor();
+    await imp.locator("[data-imp-confirmar]").click();
+    await page.waitForFunction(() => window.__importou);
+    assert.deepEqual(await page.evaluate(() => window.__importou), ["Pessoa Importada"]);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")).empresaDominio.nome), "Empresa Importada");
+    assert.deepEqual(errors, []);
+    console.log("OK: importar preenchimento — só Admin, erro legível, resumo, cancelar e substituir");
   } finally {
     await context.close();
   }

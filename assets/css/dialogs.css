@@ -157,3 +157,10 @@ html[data-theme="dark"] .ordem-quadro-dialog fieldset small { color: #b1bfd2; }
 html[data-theme="dark"] .termos-dialog .termos-erro { color: #ffb4ab; }
 .termos-dialog a { color: #167455; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 html[data-theme="dark"] .termos-dialog a { color: #86e2bd; }
+
+/* Importar preenchimento: resumo do arquivo antes de substituir. */
+.importar-resumo { display: grid; gap: .35rem; margin: .75rem 0; font-size: .875rem; }
+.importar-resumo > div { display: grid; grid-template-columns: minmax(7rem, auto) 1fr; gap: .75rem; }
+.importar-resumo dt { color: var(--color-muted, #64748b); }
+.importar-resumo dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+html[data-theme="dark"] .importar-resumo dt { color: #b1bfd2; }
