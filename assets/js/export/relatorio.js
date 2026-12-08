@@ -1,5 +1,4 @@
-import { descricaoFuncoes, funcaoNoQuadro } from "../shared/funcoes-horarios.js";
-import { funcoesHabilitadas } from "../domain/funcoes.js";
+import { descricaoFuncoes, coberturaOutraFuncao } from "../shared/funcoes-horarios.js";
 import { resumoFolguista } from "../domain/folguista.js";
 import { configDaEscala } from "../domain/contexto-escala.js";
 import { diasDoModelo, ocorrenciasDoModelo } from "../domain/modelo-escala.js";
@@ -56,8 +55,6 @@ export function prepararRelatorio(
       );
   const pessoas = config.escalaGerada.resultado.map((r) => {
     const dias = diasDoPeriodo(r);
-    // Quem pode ocupar mais de uma função: a função de cada dia aparece no quadro.
-    const variasFuncoes = funcoesHabilitadas(r.colaborador).length > 1;
     const grupos = new Map();
     for (const d of fixa
       ? dias
@@ -90,7 +87,6 @@ export function prepararRelatorio(
       cargo: r.colaborador.cargo || "",
       // Pessoa fictícia incluída na simulação de contratação: destacada nos relatórios.
       aContratar: !!r.colaborador.aContratar,
-      variasFuncoes,
       semanas,
       // Quadro da escala: uma célula por dia (horário e intervalo, ou a situação).
       quadro: dias.map((d) => {
@@ -99,8 +95,10 @@ export function prepararRelatorio(
           || (d.feriado && !t ? `Feriado${d.feriado.nome ? `\n${d.feriado.nome}` : ""}` : status[d.status] || d.status);
         return {
           data: d.data, weekday: d.weekday, trabalho: t,
+          // Trechos em outra função (habilitação ou folguista): linha de cobertura no quadro.
+          cobertura: coberturaOutraFuncao(r.colaborador, d),
           texto: t
-            ? `${horarioComDia(d.entradaMin)}–${horarioComDia(d.saidaMin)}${d.intervaloInicioMin != null ? `\nInt. ${horarioComDia(d.intervaloInicioMin)}–${horarioComDia(d.intervaloFimMin)}` : ""}${d.status === "FE" ? "\nFeriado" : ""}${variasFuncoes ? `\n${funcaoNoQuadro(r.colaborador, d)}` : ""}`
+            ? `${horarioComDia(d.entradaMin)}–${horarioComDia(d.saidaMin)}${d.intervaloInicioMin != null ? `\nInt. ${horarioComDia(d.intervaloInicioMin)}–${horarioComDia(d.intervaloFimMin)}` : ""}${d.status === "FE" ? "\nFeriado" : ""}`
             : situacao,
         };
       }),

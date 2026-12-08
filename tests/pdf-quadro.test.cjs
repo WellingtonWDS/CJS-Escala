@@ -80,7 +80,7 @@ test("quebras de página: uma função não fica dividida entre páginas (quadro
   }
 });
 
-test("quem pode ocupar mais de uma função: a função de cada dia aparece no quadro, no PDF e no CSV", async () => {
+test("cobertura de outra função: célula como antes e linha de destaque só para quem cobre", async () => {
   const s = cenarios().at(-1).drafts[0].state;
   const cargos = [...new Set(s.colaboradores.map((c) => c.cargo).filter(Boolean))];
   assert.ok(cargos.length > 1, "cenário com mais de uma função");
@@ -88,17 +88,17 @@ test("quem pode ocupar mais de uma função: a função de cada dia aparece no q
   alvo.funcoesHabilitadas = [cargos[1]];
   s.conversao = converter(s, s.destinoConversao);
   const rel = preparar(s, { proposta: true });
+  // A célula continua só com horário e intervalo (sem o nome da função).
+  for (const p of rel.pessoas)
+    for (const d of p.quadro.filter((x) => x.trabalho)) assert.doesNotMatch(d.texto, /Função|cobertura/, d.data);
   const p = rel.pessoas.find((x) => x.id === alvo.id);
-  assert.equal(p.variasFuncoes, true);
-  const trabalhados = p.quadro.filter((d) => d.trabalho);
-  assert.ok(trabalhados.length);
-  const [a, b] = cargos.slice(0, 2).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  for (const d of trabalhados) assert.match(d.texto, new RegExp(`\\n(Função: (${a}|${b})|${a} \\d|${b} \\d)`), d.data);
-  // Quem tem uma função só continua sem a linha (a função está no título do grupo).
-  const outro = rel.pessoas.find((x) => !x.variasFuncoes);
-  assert.ok(outro.quadro.filter((d) => d.trabalho).every((d) => !/Função/.test(d.texto)));
+  const cobre = p.quadro.filter((d) => d.cobertura);
+  assert.ok(cobre.length, "dias em que cobre a outra função");
+  for (const d of cobre) assert.match(d.cobertura, new RegExp(`^${cargos[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, \\d{2}:\\d{2} às \\d{2}:\\d{2}`), d.data);
+  // Quem só tem a função principal não tem linha de cobertura.
+  assert.ok(rel.pessoas.filter((x) => x.id !== alvo.id).every((x) => x.quadro.every((d) => !d.cobertura)));
   const t = textos(await criarPdf(rel, rel.pessoas, { libs, quadro: true }));
-  assert.match(t, /tem, em cada dia trabalhado, a fun/);
+  assert.match(t, /Poss\S*vel cobertura de outra fun/);
   assert.match(textos(await criarPdf(rel, rel.pessoas, { libs, empregador: true })), /no dia/);
   const { gerarCsv } = await import("../assets/js/export/csv.js");
   assert.match(gerarCsv(s.conversao.proposta.config), /Função alocada no dia/);

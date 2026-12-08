@@ -5,6 +5,8 @@ import { dateFromKey, formatDateBR, getMonday, addDays, isoDate } from "../domai
 const DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 // Pessoas a contratar (simulação): mesmo destaque laranja do relatório da equipe.
 const DESTAQUE = { fill: [255, 237, 213], text: [154, 52, 18] };
+// Linha de cobertura de outra função: destaque sutil, abaixo do colaborador.
+const COBERTURA = { fill: [255, 250, 238], text: [146, 94, 22] };
 const chave = (d) => isoDate(d.getFullYear(), d.getMonth(), d.getDate());
 const curta = (iso) => formatDateBR(dateFromKey(iso)).slice(0, 5);
 
@@ -32,8 +34,10 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupa
     ? "Padrão semanal recorrente: os mesmos horários e folgas em todas as semanas."
     : "Cada célula mostra o horário de trabalho e o intervalo (Int.), ou a situação do dia.", 13, y);
   y += 4.5;
-  if (pessoas.some((p) => p.variasFuncoes)) {
-    doc.text("Quem pode ocupar mais de uma função tem, em cada dia trabalhado, a função que vai exercer (ou os trechos em cada função).", 13, y);
+  if (pessoas.some((p) => p.quadro.some((d) => d.cobertura))) {
+    doc.setTextColor(...COBERTURA.text);
+    doc.text("Linha em destaque abaixo do colaborador: possível cobertura de outra função, com o horário.", 13, y);
+    doc.setTextColor(40, 52, 66);
     y += 4.5;
   }
   doc.text(porFuncao ? "Colaboradores agrupados pela função principal e, em cada função, em ordem alfabética." : "Colaboradores em ordem alfabética.", 13, y);
@@ -67,12 +71,13 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupa
         funcaoAtual = funcao;
         grupo.push([{ content: `${funcao} (${pessoas.filter((x) => (x.cargo || "Sem função") === funcao).length})`, colSpan: 8, grupo: true }]);
       }
-      const celulas = DIAS.map((_, i) => {
-        const dia = dias ? p.quadro.find((d) => d.data === dias[i]) : p.quadro.find((d) => (d.weekday + 6) % 7 === i);
-        return dia ? { content: dia.texto, folga: !dia.trabalho } : { content: "", fora: true };
-      });
+      const doDia = DIAS.map((_, i) => (dias ? p.quadro.find((d) => d.data === dias[i]) : p.quadro.find((d) => (d.weekday + 6) % 7 === i)));
+      const celulas = doDia.map((dia) => (dia ? { content: dia.texto, folga: !dia.trabalho } : { content: "", fora: true }));
       // Agrupado por função, a função já está no título do grupo.
       grupo.push([{ content: `${n + 1}. ${p.nome}${p.cargo && !porFuncao ? `\n${p.cargo}` : ""}${p.aContratar ? "\nA contratar" : ""}`, contratar: p.aContratar }, ...celulas]);
+      // Só na semana em que a pessoa cobre outra função: linha menor logo abaixo.
+      if (doDia.some((dia) => dia?.cobertura))
+        grupo.push([{ content: "Possível cobertura de outra função", cobertura: true }, ...doDia.map((dia) => ({ content: dia?.cobertura || "", cobertura: true }))]);
     });
     const opcoes = {
       styles: { font: "helvetica", fontSize: 7.6, cellPadding: 1.6, overflow: "linebreak", valign: "middle", halign: "center", lineColor: [214, 223, 232], lineWidth: 0.15 },
@@ -81,6 +86,10 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupa
       alternateRowStyles: {},
       didParseCell(d) {
         if (d.section !== "body") return;
+        if (d.row.raw[0]?.cobertura) {
+          Object.assign(d.cell.styles, { fontSize: 6.4, fontStyle: d.column.index === 0 ? "italic" : "normal", fillColor: COBERTURA.fill, textColor: COBERTURA.text, cellPadding: 0.9 });
+          return;
+        }
         if (d.row.raw[0]?.grupo) {
           Object.assign(d.cell.styles, { halign: "left", fontStyle: "bold", fillColor: [232, 239, 247], textColor: cor, fontSize: 8.4 });
           return;
