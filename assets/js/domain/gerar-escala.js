@@ -1,3 +1,4 @@
+import { pausasConfiguradas } from "./pausas-extras.js";
 import { planejamento5x2, pausaMinimaPlanejada, funcionamentoDoDia } from "./janelas-planejamento.js";
 import { analisarRateioSemanal } from "./rateio-semanal.js";
 import { ajustarIntervaloDaProposta } from "./politica-intervalo.js";
@@ -485,6 +486,10 @@ export function createGerador(state, jornada, feriados, validacao) {
 
   function atualizarHorarioEfetivo(d) {
     const c = state.colaboradores.find((c) => c.id === d.colaboradorId);
+    // Pausas além do almoço (aba Jornada): guardadas no dia para a cobertura e os relatórios.
+    const pausas = pausasConfiguradas(state, c);
+    if (pausas.length) d.pausasExtrasCfg = pausas;
+    else delete d.pausasExtrasCfg;
     const individual = c && configDoPerfil(state, c);
     if (individual) return createDomain(individual).atualizarHorarioEfetivo(d);
     const j =

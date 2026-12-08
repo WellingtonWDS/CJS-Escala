@@ -29,6 +29,7 @@ const MODULOS = [
   "browser-regime-preservado:/",
   "browser-funcionamento-24h:/",
   "browser-duracao-almoco:/",
+  "browser-pausas-extras:/",
   "browser-replicar-restricoes:/",
   "browser-restricoes:/",
   "browser-sexo-nomes",

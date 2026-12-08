@@ -1,3 +1,4 @@
+import { retirarPausas } from "./pausas-extras.js";
 import { configDaEscala } from "./contexto-escala.js";
 import { contextoModelo, periodoModelo } from "./modelo-escala.js";
 import { analisarCobertura, normalizarFuncao } from "./cobertura.js";
@@ -92,11 +93,11 @@ function segmentosAtuais(d) {
     Number.isFinite(d.intervaloInicioMin) &&
     Number.isFinite(d.intervaloFimMin)
   )
-    return [
+    return retirarPausas([
       [d.entradaMin, d.intervaloInicioMin],
       [d.intervaloFimMin, d.saidaMin],
-    ].filter(([a, b]) => b > a);
-  return [[d.entradaMin, d.saidaMin]];
+    ].filter(([a, b]) => b > a), d);
+  return retirarPausas([[d.entradaMin, d.saidaMin]], d);
 }
 /** Referência descritiva, sem fabricar uma exigência de cobertura do empresário.
  * Conta a presença realmente preenchida, excluindo pausas e sem duplicar IDs.

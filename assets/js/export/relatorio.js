@@ -1,4 +1,5 @@
 import { descricaoFuncoes, coberturaOutraFuncao } from "../shared/funcoes-horarios.js";
+import { pausasConfiguradas, textoPausasDoDia } from "../domain/pausas-extras.js";
 import { resumoFolguista } from "../domain/folguista.js";
 import { configDaEscala } from "../domain/contexto-escala.js";
 import { diasDoModelo, ocorrenciasDoModelo } from "../domain/modelo-escala.js";
@@ -117,11 +118,11 @@ export function prepararRelatorio(
                 ? `Folga - ${d.feriado.nome}`
                 : status[d.status] || d.status),
           t ? horarioComDia(d.entradaMin) : "—",
-          t && d.intervaloInicioMin != null
+          (t && d.intervaloInicioMin != null
             ? `${horarioComDia(d.intervaloInicioMin)} a ${horarioComDia(d.intervaloFimMin)}`
             : t
               ? "Sem intervalo"
-              : "—",
+              : "—") + (t && textoPausasDoDia(d) ? `\nPausas: ${textoPausasDoDia(d)}` : ""),
           t ? horarioComDia(d.saidaMin) : "—",
           fmtHoras(d.horas),
           descricaoFuncoes(r.colaborador, d) || r.colaborador.cargo || "—",
@@ -157,6 +158,8 @@ export function prepararRelatorio(
         .join(" • ") ||
       "Empresa não informada",
     tipo: proposta ? "Proposta 5x2" : "Escala atual",
+    // Pausas além do almoço (aba Jornada), para a nota dos relatórios em PDF.
+    pausasExtras: pausasConfiguradas(config, null).map(([a, b]) => `${horarioComDia(a)} (${b - a} min)`),
     // Folguistas (contratação coringa): onde e quando cobrem a equipe.
     folguistas: proposta
       ? config.escalaGerada.resultado.filter((r) => r.colaborador.folguista)

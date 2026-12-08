@@ -34,6 +34,10 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupa
     ? "Padrão semanal recorrente: os mesmos horários e folgas em todas as semanas."
     : "Cada célula mostra o horário de trabalho e o intervalo (Int.), ou a situação do dia.", 13, y);
   y += 4.5;
+  if (rel.pausasExtras?.length) {
+    doc.text(`Pausas além do almoço: ${rel.pausasExtras.join(" e ")}, contadas como trabalho, para quem as tem (detalhes no relatório individual).`, 13, y);
+    y += 4.5;
+  }
   if (pessoas.some((p) => p.quadro.some((d) => d.cobertura))) {
     doc.setTextColor(...COBERTURA.text);
     doc.text("Linha em destaque abaixo do colaborador: possível cobertura de outra função, com o horário.", 13, y);

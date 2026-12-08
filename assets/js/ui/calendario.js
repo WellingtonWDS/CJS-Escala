@@ -1,4 +1,5 @@
 import { marcasCard, legendaMarcas } from "./marcas-card.js";
+import { textoPausasDoDia } from "../domain/pausas-extras.js";
 import { descricaoFuncoes, descricaoFuncoesCurta } from "../shared/funcoes-horarios.js";
 import { configurarFiltroFuncao } from "./filtro-funcao.js";
 import { renderAvisosEscala } from "./avisos-escala.js";
@@ -423,7 +424,7 @@ export function createCalendarioUI({
               ${trabalho && (x.obj.funcaoAlocada || x.obj.alocacoesFuncao?.length) ? `<div class="escala-colaborador-detalhe font-semibold" title="${escapeHtml(descricaoFuncoes(x.r.colaborador, x.obj))}">Função: ${escapeHtml(descricaoFuncoesCurta(x.r.colaborador, x.obj))}</div>` : ""}
               ${marcasCard(x.obj)}
               <div class="escala-colaborador-detalhe">${x.obj.restricao ? escapeHtml(x.obj.restricao.descricao) : status}${state.turnosRevezamento ? ` · ${x.obj.turno}` : ""}${x.obj.horas ? ` · ${fmtHoras(x.obj.horas)} trabalhadas` : ""}</div>
-              ${trabalho && x.obj.horas ? `<div class="escala-colaborador-detalhe">Horário: ${horarioComDia(x.obj.entradaMin)}–${horarioComDia(x.obj.saidaMin)}</div><div class="escala-colaborador-detalhe">${x.obj.intervaloInicioMin != null && x.obj.intervaloFimMin != null ? `Intervalo: ${horarioComDia(x.obj.intervaloInicioMin)}–${horarioComDia(x.obj.intervaloFimMin)}` : "Sem intervalo"}</div>` : ""}
+              ${trabalho && x.obj.horas ? `<div class="escala-colaborador-detalhe">Horário: ${horarioComDia(x.obj.entradaMin)}–${horarioComDia(x.obj.saidaMin)}</div><div class="escala-colaborador-detalhe">${x.obj.intervaloInicioMin != null && x.obj.intervaloFimMin != null ? `Intervalo: ${horarioComDia(x.obj.intervaloInicioMin)}–${horarioComDia(x.obj.intervaloFimMin)}` : "Sem intervalo"}</div>${textoPausasDoDia(x.obj) ? `<div class="escala-colaborador-detalhe" data-pausas-dia>Pausas: ${textoPausasDoDia(x.obj)}</div>` : ""}` : ""}
               ${(x.obj.creditoIntervaloCCT || 0) + (x.obj.creditoNoturnoCCT || 0) > 0 ? `<div class="escala-colaborador-detalhe font-semibold">${fmtHoras(x.obj.horasComputadasCCT)} computadas (CCT)</div>` : ""}
             </button>`;
               })

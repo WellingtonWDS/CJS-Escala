@@ -1,3 +1,4 @@
+import { retirarPausas } from "./pausas-extras.js";
 import { normalizarFuncao, habilitadoPara, funcaoDoDia, alocacoesDoDia, validarAlocacoesFuncao } from "./funcoes.js";
 export { normalizarFuncao } from "./funcoes.js";
 import { diasNoMes, isoDate, timeToMin } from "./datas-horas.js";
@@ -98,9 +99,10 @@ export function segmentosTrabalho(dia, jornada) {
         [intervalo.fim, saida],
       ]
     : [[entrada, saida]];
-  return partes
+  // Pausas além do almoço (café): contam como trabalho, mas tiram a pessoa do posto.
+  return retirarPausas(partes
     .map(([a, b]) => [Math.round(a), Math.round(b)])
-    .filter(([a, b]) => b > a);
+    .filter(([a, b]) => b > a), dia);
 }
 
 /** Demandas recorrentes são explícitas: dias selecionados valem mesmo se a operação

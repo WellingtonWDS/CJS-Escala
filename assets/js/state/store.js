@@ -84,6 +84,8 @@ export function createDefaultState(now = new Date()) {
     duracaoAlmoco: null,
     // Duração do intervalo por dia da semana (0–6 → minutos; 0 = sem intervalo).
     duracaoAlmocoPorDia: {},
+    // Pausas além do almoço (café), no horário do relógio: [{ inicio: "09:30", duracao: 15 }].
+    pausasExtras: [],
     // Empresa aberta 24 horas: o funcionamento vai de 0h a 24h (turnos podem passar da
     // meia-noite) e os horários da Jornada passam a ser o turno padrão de quem não tem
     // horário individual.

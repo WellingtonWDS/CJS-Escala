@@ -246,6 +246,52 @@ export function createJornadaFolgasUI({
       lista.querySelector("[data-janela-almoco]:last-child input")?.focus();
     };
   }
+  /* Pausas além do almoço (café): horário do relógio e duração; quem não tem é desmarcado. */
+  let observandoPausas = false;
+  function renderPausasExtras() {
+    const lista = document.getElementById("pausas-extras-lista");
+    if (!lista) return;
+    // A lista de colaboradores acompanha o cadastro: atualiza quando a seção aparece.
+    const Observer = document.defaultView?.IntersectionObserver;
+    if (Observer && !observandoPausas) {
+      observandoPausas = true;
+      new Observer((itens) => { if (itens.some((i) => i.isIntersecting)) renderPausasExtras(); }).observe(document.getElementById("pausas-extras"));
+    }
+    if (!Array.isArray(state.pausasExtras)) state.pausasExtras = [];
+    const salvar = () => { invalidarEscala(); saveState(); };
+    const duracoes = [5, 10, 15, 20, 30];
+    lista.innerHTML = state.pausasExtras.map((p, i) => `<div class="flex flex-wrap items-end gap-2" data-pausa-extra="${i}">
+      <label class="text-xs font-semibold text-fintria-navySoft">Começa às<input type="time" data-pausa-campo="inicio" value="${escapeHtml(p.inicio || "")}" class="mt-1 block px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white"></label>
+      <label class="text-xs font-semibold text-fintria-navySoft">Duração<select data-pausa-campo="duracao" class="mt-1 block px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white">${duracoes.map((m) => `<option value="${m}"${Number(p.duracao) === m ? " selected" : ""}>${m} min</option>`).join("")}</select></label>
+      <button type="button" data-pausa-remover="${i}" class="text-sm text-red-700 underline pb-2" aria-label="Remover pausa ${i + 1}">Remover</button></div>`).join("");
+    for (const linha of lista.querySelectorAll("[data-pausa-extra]")) {
+      const i = Number(linha.dataset.pausaExtra);
+      for (const campo of linha.querySelectorAll("[data-pausa-campo]"))
+        campo.onchange = () => {
+          state.pausasExtras[i][campo.dataset.pausaCampo] = campo.dataset.pausaCampo === "duracao" ? Number(campo.value) : campo.value;
+          salvar(); renderPausasExtras();
+        };
+      linha.querySelector("[data-pausa-remover]").onclick = () => { state.pausasExtras.splice(i, 1); salvar(); renderPausasExtras(); };
+    }
+    document.getElementById("pausas-extras-adicionar").onclick = () => {
+      const sugestao = ["09:30", "15:00"][state.pausasExtras.length] || "";
+      state.pausasExtras.push({ inicio: sugestao, duracao: 15 });
+      salvar(); renderPausasExtras();
+      lista.querySelector("[data-pausa-extra]:last-child input")?.focus();
+    };
+    const quem = document.getElementById("pausas-extras-quem");
+    const caixa = document.getElementById("pausas-extras-colaboradores");
+    quem.hidden = !state.pausasExtras.length || !state.colaboradores.length;
+    caixa.innerHTML = state.colaboradores.map((c) => `<label class="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm"><input type="checkbox" data-pausa-colaborador="${escapeHtml(String(c.id))}"${c.semPausasExtras ? "" : " checked"}><span class="min-w-0 break-words">${escapeHtml(c.nome || "(sem nome)")}</span></label>`).join("");
+    for (const box of caixa.querySelectorAll("[data-pausa-colaborador]"))
+      box.onchange = () => {
+        const c = state.colaboradores.find((x) => String(x.id) === box.dataset.pausaColaborador);
+        if (!c) return;
+        if (box.checked) delete c.semPausasExtras;
+        else c.semPausasExtras = true;
+        salvar();
+      };
+  }
   function renderJornadaSection() {
     const tg24 = document.getElementById("tg-24h");
     if (tg24) {
@@ -260,6 +306,7 @@ export function createJornadaFolgasUI({
     }
     renderMargemFuncionamento();
     renderJanelasAlmoco();
+    renderPausasExtras();
     const oculta = ["12x36"].includes(state.tipoEscala);
     document.getElementById("ciclo-12x36-config").hidden = !oculta;
     document.getElementById("dias-trabalho-wrap").style.display = oculta

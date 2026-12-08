@@ -1,5 +1,6 @@
 import { descricaoFuncoes } from "../shared/funcoes-horarios.js";
 import { funcoesHabilitadas } from "../domain/funcoes.js";
+import { pausasDoDia, textoPausasDoDia } from "../domain/pausas-extras.js";
 import { configDaEscala } from "../domain/contexto-escala.js";
 import { gerarCsvFixo } from "./csv-fixo.js";
 import {
@@ -28,6 +29,7 @@ export function gerarCsv(state) {
   const ajustes = resultado.some((r) =>
     r.dias.some((d) => d.funcaoAlocada || d.alocacoesFuncao?.length || d.ajusteAutomatico),
   ) || resultado.some((r) => funcoesHabilitadas(r.colaborador).length > 1);
+  const pausas = resultado.some((r) => r.dias.some((d) => pausasDoDia(d).length));
   const restricoes = resultado.some((r) => r.colaborador.restricoes);
   const dominio = resultado.some((r) => r.colaborador.quadroDominio);
   const domain = createDomain(state);
@@ -95,6 +97,7 @@ export function gerarCsv(state) {
       ...(ajustes
         ? ["Função alocada no dia", "Ajuste de cobertura aplicado"]
         : []),
+      ...(pausas ? ["Pausas além do almoço (contam como trabalho)"] : []),
       ...(restricoes
         ? ["Restrição individual", "Horas dispensadas da meta de alocação"]
         : []),
@@ -187,6 +190,7 @@ export function gerarCsv(state) {
               d.ajusteAutomatico ? "Sim" : "",
             ]
           : []),
+        ...(pausas ? [trabalha ? textoPausasDoDia(d) : ""] : []),
         ...(restricoes
           ? [
               d.restricao?.descricao || d.ajusteRestricao || "",
