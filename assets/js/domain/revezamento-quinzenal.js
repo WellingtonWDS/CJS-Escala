@@ -43,6 +43,21 @@ export const semanaDe = (data) => getMonday(dateFromKey(data));
 
 /** Sábado sem intervalo e com mais de 4h15 de funcionamento recebe 15 min de intervalo
  * no meio do período, para permitir até 6h de trabalho. */
+/** O sábado sem intervalo é um dia curto da semana? Só nesse caso a pausa de 15 min
+ * aproveita o funcionamento (até 6h). Quando os dias úteis têm o mesmo horário, também
+ * sem intervalo, a falta de almoço é o jeito como o horário foi informado: o sábado segue
+ * a regra dos outros dias (intervalo legal), e a pausa curta o limitaria a 6h. */
+export function sabadoMaisCurto(jornadaPorDia, diasTrabalho = [1, 2, 3, 4, 5]) {
+  const sab = normalizarJornada(jornadaPorDia?.[6]);
+  if (!sab) return !!jornadaPorDia?.[6];
+  if (!sab.turnoUnico && sab.intervalo > 0) return false;
+  const duracao = (j) => j.saida - j.entrada;
+  const uteis = [1, 2, 3, 4, 5].filter((d) => diasTrabalho.includes(d))
+    .map((d) => normalizarJornada(jornadaPorDia[d])).filter(Boolean);
+  if (!uteis.length) return true;
+  return uteis.some((j) => (!j.turnoUnico && j.intervalo > 0) || duracao(j) > duracao(sab));
+}
+
 export function sabadoComIntervalo(jornada, empresa = null) {
   // Sem intervalo: campos vazios ou turno único gravado com o intervalo na saída
   // (ex.: 08:00/12:00/12:00/12:00, como no quadro da Domínio). Ambos ficariam limitados

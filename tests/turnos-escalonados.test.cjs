@@ -155,3 +155,46 @@ test("turno A com saída antecipada: almoço no mínimo legal, sai antes e fecha
   // Sem a opção, o colega do mesmo turno continua até o fechamento.
   assert.ok(uteis(p2).some((d) => d.saidaMin === 18 * 60));
 });
+
+/* Lanchonete noturna de terça a domingo com o mesmo horário todos os dias, informado sem
+ * almoço (18h–23h45), e o horário importado 17h–00h30 em todos os dias. O sábado não é dia
+ * curto: segue os demais (intervalo legal), sem a pausa de 15 min que o limitaria a 6h. */
+test("sábado com o mesmo horário dos outros dias não fica limitado a 6h", async () => {
+  const { sabadoMaisCurto } = await import("../assets/js/domain/revezamento-quinzenal.js");
+  const noite = semIntervalo("18:00", "23:45");
+  const todos = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, noite]));
+  assert.equal(sabadoMaisCurto(todos, [0, 2, 3, 4, 5, 6]), false);
+  assert.equal(sabadoMaisCurto({ ...todos, 6: semIntervalo("18:00", "22:00") }, [0, 2, 3, 4, 5, 6]), true);
+  const comAlmoco = { entrada: "07:30", intInicio: "12:00", intFim: "13:00", saida: "18:00" };
+  assert.equal(sabadoMaisCurto({ 1: comAlmoco, 2: comAlmoco, 3: comAlmoco, 4: comAlmoco, 5: comAlmoco, 6: semIntervalo("07:30", "13:00") }), true);
+
+  const s = base(new Date(2026, 10, 1));
+  Object.assign(s, {
+    diasTrabalho: [0, 2, 3, 4, 5, 6], folgaTipo: "fixa", folgaDiasPermitidos: [2, 3, 4], horarioPorDia: false, regimeJornada: "transicao42", folgaCobertura: "cobertura",
+    jornada: noite, jornadaPorDia: {}, feriados: [], coberturaAtiva: true, janelasAlmoco: [{ inicio: "20:00", fim: "22:00" }],
+    instrumentoCompensacao: "act_cct",
+    instrumentoColetivo: { ...s.instrumentoColetivo, identificacao: "CCT", inicio: "2026-01-01", fim: "2027-12-31", compativelEC141: true, compensacaoDiaria: true, limiteDiario: 10 },
+    demandasCobertura: [{ id: 1, funcao: "Atendente", inicio: "18:00", fim: "23:45", minimo: 1, diasSemana: [0, 2, 3, 4, 5, 6], incluirFeriados: true }],
+  });
+  s.colaboradores = [1, 2, 3].map((id) => ({ id, nome: `Atendente ${id}`, sexo: "feminino", cargo: "Atendente", horasSemana: 41.5 }));
+  const turno = { entrada: "17:00", intInicio: "21:25", intFim: "22:00", saida: "00:30" };
+  for (const c of s.colaboradores) {
+    c.quadroDominio = { origem: "manual", codigo: `A${c.id}`, ativo: true, tipo: "semanal", cargaConfirmada: true, ciclo: {}, pendencias: [], linhasOriginais: [],
+      semana: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, d === 1 ? { status: "folga" } : { status: "trabalho", jornada: turno, semIntervalo: true }])) };
+    perfil(c, s);
+  }
+  s.proximoId = 4;
+  const r = converter(s, { ...op, consecutiva: 0 });
+  // Sem a pausa de 15 min, o sábado da empresa continua como os outros dias.
+  assert.equal(r.proposta.config.sabadoComPausa, false);
+  assert.deepEqual(r.proposta.config.jornadaPorDia[6], r.proposta.config.jornadaPorDia[3]);
+  const dias = r.proposta.config.escalaGerada.resultado.flatMap((p) => p.dias).filter(trabalha);
+  const sabados = dias.filter((d) => d.weekday === 6), uteis = dias.filter((d) => d.weekday >= 2 && d.weekday <= 5);
+  assert.ok(sabados.length && uteis.length);
+  const maxUtil = Math.max(...uteis.map((d) => d.horas));
+  const intervalos = new Set(uteis.map((d) => d.intervaloMin));
+  for (const d of sabados) {
+    assert.ok(intervalos.has(d.intervaloMin), `sábado ${d.data} com intervalo de ${d.intervaloMin} min, diferente dos dias úteis`);
+    assert.ok(d.horas >= maxUtil - 0.01, `sábado ${d.data} com ${d.horas}h, dias úteis até ${maxUtil}h`);
+  }
+});

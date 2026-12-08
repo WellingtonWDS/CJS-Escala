@@ -10,7 +10,7 @@ import { configDaEscala } from "./contexto-escala.js";
 import { diagnosticarEquipe, compararPresencaAtual } from "./diagnostico-equipe.js";
 import { aplicarRestricoesDia, validarRestricoes } from "./restricoes.js";
 import { apurarComputoCCT } from "./computo-cct.js";
-import { semanaComSabadoQuinzenal, planosQuinzenais, motivoSemQuinzenal, sabadoComIntervalo } from "./revezamento-quinzenal.js";
+import { semanaComSabadoQuinzenal, planosQuinzenais, motivoSemQuinzenal, sabadoComIntervalo, sabadoMaisCurto } from "./revezamento-quinzenal.js";
 import { motivoSemConsecutiva, consecutivosNoMes, planosConsecutivos } from "./folga-consecutiva.js";
 import { createDomain } from "./index.js";
 import {
@@ -570,9 +570,12 @@ export function converterEscala(state, opcoes = {}) {
   // No revezamento quinzenal, o sábado sem intervalo ficaria limitado a 4h de trabalho
   // (art. 71, § 1º, da CLT). Com funcionamento maior, prevê 15 min de intervalo para
   // aproveitar o período aberto (até 6h de trabalho).
-  // Também quando a cobertura exige gente no sábado: permite um sábado de até 6h.
+  // Também quando a cobertura exige gente no sábado e o sábado é o dia curto da semana:
+  // permite um sábado de até 6h. Com o mesmo horário sem intervalo em todos os dias, o
+  // sábado segue os demais (intervalo legal), sem ficar limitado a 6h.
   config.sabadoComPausa = config.folgasQuinzenal ||
-    (config.coberturaAtiva !== false && (config.demandasCobertura || []).some((d) => d.diasSemana?.includes(6)));
+    (config.coberturaAtiva !== false && (config.demandasCobertura || []).some((d) => d.diasSemana?.includes(6)) &&
+      sabadoMaisCurto(config.jornadaPorDia, config.diasTrabalho));
   if (config.sabadoComPausa) config.jornadaPorDia[6] = sabadoComIntervalo(config.jornadaPorDia[6]);
   // Intervalo diferente em algum dia (aba Jornada, ex.: sábado com 15 min em vez de 1h).
   for (let dia = 0; dia < 7; dia++)

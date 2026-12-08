@@ -4,6 +4,10 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Correção — 08/12/2026
+
+- **Sábado com o mesmo horário dos outros dias:** com cobertura no sábado, a proposta dava ao sábado da empresa uma pausa de 15 min sempre que o horário estava sem almoço, e por isso quem trabalhava no sábado ficava com até 6h (ex.: 17h–23h15), enquanto nos outros dias o mesmo turno tinha 1h de intervalo e 6h30 (17h–00h30). A pausa curta agora só vale quando o sábado é o dia curto da semana: mais curto que os dias úteis, ou sem intervalo enquanto os dias úteis têm. Quando todos os dias têm o mesmo horário sem almoço, o sábado segue a regra dos outros dias (`sabadoMaisCurto` em `domain/revezamento-quinzenal.js`).
+
 ## Turnos escalonados, sábado com pausa, realocação de habilitados e importação — 07/12/2026
 
 - **Sábado do horário importado sem intervalo:** o quadro da Domínio grava o dia sem intervalo como turno único (ex.: 08:00/12:00/12:00/12:00). A proposta tratava esse campo como intervalo existente, não acrescentava os 15 min de pausa e limitava o sábado a 4h; com a fase de 42h, quem trabalhava no sábado fechava a semana com 40h. Agora o sábado recebe a pausa e vai até 6h de trabalho dentro do funcionamento (`sabadoComIntervalo` em `domain/revezamento-quinzenal.js`). Se o horário da empresa no sábado tiver almoço (aba Jornada), quem trabalha no sábado usa esse intervalo.
