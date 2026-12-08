@@ -355,7 +355,7 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
       "Intervalo",
       "Saída",
       "Trabalho",
-      "Função",
+      "Função no dia",
     ],
     horarios.map((g) => [`${g.indice + 1}. ${g.nome}`, g.dias, ...g.detalhes]),
     {

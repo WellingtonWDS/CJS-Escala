@@ -32,6 +32,10 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupa
     ? "Padrão semanal recorrente: os mesmos horários e folgas em todas as semanas."
     : "Cada célula mostra o horário de trabalho e o intervalo (Int.), ou a situação do dia.", 13, y);
   y += 4.5;
+  if (pessoas.some((p) => p.variasFuncoes)) {
+    doc.text("Quem pode ocupar mais de uma função tem, em cada dia trabalhado, a função que vai exercer (ou os trechos em cada função).", 13, y);
+    y += 4.5;
+  }
   doc.text(porFuncao ? "Colaboradores agrupados pela função principal e, em cada função, em ordem alfabética." : "Colaboradores em ordem alfabética.", 13, y);
   y += 4.5;
   const contratar = pessoas.filter((p) => p.aContratar).length;

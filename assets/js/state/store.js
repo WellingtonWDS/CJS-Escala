@@ -82,6 +82,8 @@ export function createDefaultState(now = new Date()) {
     // Duração do almoço que a empresa dá (minutos, aba Jornada). null: usa o intervalo
     // do horário (ou o mínimo legal quando o horário não tem intervalo).
     duracaoAlmoco: null,
+    // Duração do intervalo por dia da semana (0–6 → minutos; 0 = sem intervalo).
+    duracaoAlmocoPorDia: {},
     // Empresa aberta 24 horas: o funcionamento vai de 0h a 24h (turnos podem passar da
     // meia-noite) e os horários da Jornada passam a ser o turno padrão de quem não tem
     // horário individual.

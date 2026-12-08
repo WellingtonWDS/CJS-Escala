@@ -15,3 +15,14 @@ export function descricaoFuncoesCurta(c,d) {
     ? outras.map(a=>`${a.funcao} ${horarioComDia(a.inicioMin)}–${horarioComDia(a.fimMin)}`).join(" · ")
     : funcaoDoDia(c,d);
 }
+/** Função do dia para a célula do quadro (PDF), curta: "Função: Caixa" ou, no dia
+ * dividido, uma linha por trecho ("Caixa até 12:00", "Repositor 13:00–17:00"). */
+export function funcaoNoQuadro(c,d) {
+  if (!d.alocacoesFuncao?.length) return `Função: ${funcaoDoDia(c,d) || c.cargo || "—"}`;
+  const juntos = [];
+  for (const a of alocacoesDoDia(c,d)) {
+    const u = juntos.at(-1);
+    if (u && u.funcao === a.funcao) u.fimMin = a.fimMin; else juntos.push({ ...a });
+  }
+  return juntos.length === 1 ? `Função: ${juntos[0].funcao}` : juntos.map(a=>`${a.funcao} ${horarioComDia(a.inicioMin)}–${horarioComDia(a.fimMin)}`).join("\n");
+}

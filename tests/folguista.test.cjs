@@ -149,3 +149,40 @@ test("PDF do empregador: seção do folguista com dias, funções por trecho e q
   assert.match(t, /Fun\S+ em cada trecho/);
   assert.match(t, /almo\S+o de Atendente Demo 01/);
 });
+
+/* Dois folguistas não folgam no mesmo dia quando há lacuna nas funções deles: um dos
+ * dois é convocado (troca por um dia da semana em que o outro já trabalha). */
+test("dois folguistas: em dia com lacuna, ao menos um é convocado", () => {
+  for (const [caixas, minimoCaixa, repositores] of [[3, 4, 1], [6, 4, 2]]) {
+    const s = base(new Date(2026, 10, 1));
+    const todos = [0, 1, 2, 3, 4, 5, 6];
+    s.colaboradores = [
+      ...Array.from({ length: caixas }, (_, i) => ({ id: i + 1, nome: `Caixa ${i + 1}`, sexo: i % 2 ? "masculino" : "feminino", cargo: "Caixa", horasSemana: 44 })),
+      ...Array.from({ length: repositores }, (_, i) => ({ id: 100 + i, nome: `Repositor ${i + 1}`, sexo: "masculino", cargo: "Repositor", horasSemana: 44 })),
+    ];
+    s.jornada = { entrada: "08:00", intInicio: "12:00", intFim: "13:00", saida: "17:00" };
+    s.diasTrabalho = todos;
+    s.janelasAlmoco = [{ inicio: "11:00", fim: "14:00" }];
+    s.coberturaAtiva = true;
+    s.demandasCobertura = [
+      { id: 1, funcao: "Caixa", inicio: "08:00", fim: "17:00", minimo: minimoCaixa, diasSemana: todos, incluirFeriados: false },
+      { id: 2, funcao: "Repositor", inicio: "08:00", fim: "17:00", minimo: 1, diasSemana: todos, incluirFeriados: false },
+    ];
+    const c = converter(s, { ...op, contratacoes: [FOLGUISTA, FOLGUISTA] });
+    const e = c.proposta.config.escalaGerada;
+    const fs = e.resultado.filter((r) => r.colaborador.folguista);
+    assert.equal(fs.length, 2);
+    const comLacuna = new Set(cobertura(c.proposta.config, e.resultado).lacunas.map((l) => l.data));
+    for (const data of fs[0].dias.map((d) => d.data))
+      if (comLacuna.has(data))
+        assert.ok(fs.some((r) => trabalha(r.dias.find((d) => d.data === data))), `${caixas} caixas: ${data} com os dois folguistas de folga`);
+    for (const r of fs) {
+      const issues = e.validacoes.find((v) => v.colaborador.id === r.colaborador.id).issues;
+      assert.deepEqual(issues.filter((i) => i.severidade === "erro"), []);
+      // 5×2: no máximo cinco convocações por semana.
+      const porSemana = new Map();
+      for (const d of r.dias.filter(trabalha)) porSemana.set(semana(d.data), (porSemana.get(semana(d.data)) || 0) + 1);
+      for (const n of porSemana.values()) assert.ok(n <= 5);
+    }
+  }
+});

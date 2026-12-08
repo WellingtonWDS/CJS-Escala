@@ -53,7 +53,7 @@ export function createPersistence({ state, initialState, storage }) {
     if (!incoming || typeof incoming !== "object") return base;
     Object.keys(incoming).forEach((k) => {
       if (
-        k === "jornadaPorDia" &&
+        (k === "jornadaPorDia" || k === "duracaoAlmocoPorDia") &&
         incoming[k] &&
         typeof incoming[k] === "object" &&
         !Array.isArray(incoming[k])

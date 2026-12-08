@@ -190,6 +190,32 @@ export function createJornadaFolgasUI({
       saveState();
       renderDuracaoAlmoco();
     };
+    renderDuracaoAlmocoDias();
+  }
+  /* Intervalo diferente por dia da semana (ex.: sábado com 15 min). */
+  function renderDuracaoAlmocoDias() {
+    const lista = document.getElementById("duracao-almoco-dias");
+    if (!lista) return;
+    if (!state.duracaoAlmocoPorDia || typeof state.duracaoAlmocoPorDia !== "object") state.duracaoAlmocoPorDia = {};
+    const nomes = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+    const dias = [1, 2, 3, 4, 5, 6, 0].filter((d) => (state.diasTrabalho || []).includes(d));
+    const opcoes = [["", "Igual aos outros dias"], ["15", "15 min"], ["30", "30 min"], ["45", "45 min"], ["60", "1h"], ["75", "1h15"], ["90", "1h30"], ["105", "1h45"], ["120", "2h"]];
+    lista.innerHTML = dias.map((d) => {
+      const v = state.duracaoAlmocoPorDia[d] ?? "";
+      return `<label class="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm"><span>${nomes[d]}</span><select data-duracao-almoco-dia="${d}" aria-label="Intervalo de ${nomes[d]}" class="px-2 py-1 border border-slate-300 rounded-md text-sm bg-white">${opcoes.map(([valor, texto]) => `<option value="${valor}"${String(v) === valor ? " selected" : ""}>${texto}</option>`).join("")}</select></label>`;
+    }).join("");
+    const definidos = dias.filter((d) => state.duracaoAlmocoPorDia[d] !== undefined && state.duracaoAlmocoPorDia[d] !== "");
+    const wrap = document.getElementById("duracao-almoco-dias-wrap");
+    if (wrap && definidos.length) wrap.open = true;
+    lista.querySelectorAll("[data-duracao-almoco-dia]").forEach((sel) => {
+      sel.onchange = () => {
+        const d = sel.dataset.duracaoAlmocoDia;
+        if (sel.value) state.duracaoAlmocoPorDia[d] = Number(sel.value);
+        else delete state.duracaoAlmocoPorDia[d];
+        invalidarEscala();
+        saveState();
+      };
+    });
   }
   function renderJanelasAlmoco() {
     renderDuracaoAlmoco();

@@ -39,6 +39,8 @@ module.exports = async ({ browser, baseURL }) => {
     await page.waitForFunction(
       () => document.getElementById("cfg-mes").options.length === 12,
     );
+    // Navegação inicial concluída (a etapa atual é restaurada depois da lista de meses).
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     assert.equal(await page.locator("#cfg-mes").inputValue(), "9");
     const saved = () =>
       page.evaluate(() =>

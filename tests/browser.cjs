@@ -142,14 +142,17 @@ async function main() {
       proximo();
     });
     filho.on("exit", (code) => {
-      if (atual && code !== 0) {
-        falhas.push(atual.split(":")[0]);
-        console.log(`FAIL ${atual.split(":")[0]}: processo encerrado (código ${code})`);
+      if (code !== 0) {
+        // Processo que caiu (ex.: Chromium que não abriu) nunca conta como sucesso.
+        falhas.push(atual ? atual.split(":")[0] : "(processo de teste)");
+        console.log(`FAIL ${atual ? atual.split(":")[0] : "processo de teste"}: processo encerrado (código ${code})`);
       }
       resolve();
     });
     filho.on("error", reject);
   })));
+  // Módulos que nenhum processo chegou a rodar também são falha.
+  for (const m of fila) falhas.push(`${m.split(":")[0]} (não executado)`);
   try { mkdirSync(path.dirname(arqTempos), { recursive: true }); writeFileSync(arqTempos, JSON.stringify(tempos, null, 1)); } catch {}
   const total = ((Date.now() - inicio) / 1000).toFixed(0);
   if (falhas.length) {

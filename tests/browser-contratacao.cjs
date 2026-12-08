@@ -21,12 +21,21 @@ module.exports = async ({ browser, baseURL }) => {
     assert.match(await resumo.innerText(), /Atendente[\s\S]*1 pessoa de 21h\/semana \(Seg a Sex 1\d:\d\d–1\d:\d\d; Sáb 08:00–14:00\)/);
     await clicarCalculo(page, "[data-conv-contratar]");
     await page.locator("[data-conv-contratados]").waitFor();
-    assert.match(await page.locator("[data-conv-contratados]").innerText(), /A contratar 1 — Atendente \(21h\), A contratar 2 — Caixa \(21h\)/);
+    assert.match(await page.locator("[data-conv-contratados]").innerText(), /A contratar 1 — Atendente \(21h\)[\s\S]*A contratar 2 — Caixa \(21h\)/);
     assert.match(await page.locator("#resultado-proposta").innerText(), /A contratar 1 — Atendente/);
     let salvo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")));
     assert.equal(salvo.destinoConversao.contratacoes.length, 2);
     assert.equal(salvo.escalaGerada.resultado.length, 2, "escala atual sem as contratações");
-    await clicarCalculo(page, "[data-conv-sem-contratacao]");
+    // Remover uma pessoa mantém as demais.
+    assert.equal(await page.locator("[data-conv-sem-contratacao]").innerText(), "Remover todas");
+    await clicarCalculo(page, '[data-conv-remover-contratado="0"]');
+    await page.locator('[data-conv-contratado="0"]').waitFor();
+    assert.equal(await page.locator("[data-conv-contratado]").count(), 1);
+    assert.match(await page.locator("[data-conv-contratados]").innerText(), /A contratar 1 — Caixa \(21h\)/);
+    assert.equal(await page.locator("[data-conv-sem-contratacao]").count(), 0, "\"Remover todas\" só com mais de uma");
+    salvo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")));
+    assert.deepEqual(salvo.destinoConversao.contratacoes.map((x) => x.funcao), ["Caixa"]);
+    await clicarCalculo(page, '[data-conv-remover-contratado="0"]');
     await page.locator("[data-conv-sugestao-contratacao]").waitFor();
     salvo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")));
     assert.equal(salvo.destinoConversao.contratacoes.length, 0);
@@ -41,7 +50,7 @@ module.exports = async ({ browser, baseURL }) => {
     salvo = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")));
     assert.deepEqual(salvo.destinoConversao.contratacoes, [{ funcao: "Caixa", horasSemana: 30 }]);
     // "Incluir sugestão" de uma função leva a carga e os horários sugeridos.
-    await clicarCalculo(page, "[data-conv-sem-contratacao]");
+    await clicarCalculo(page, '[data-conv-remover-contratado="0"]');
     await page.locator("[data-conv-sugestao-contratacao]").waitFor();
     await clicarCalculo(page, '[data-conv-descoberto] [data-conv-simular-sugestao="0"]');
     await page.locator("[data-conv-contratados]").waitFor();
@@ -50,7 +59,7 @@ module.exports = async ({ browser, baseURL }) => {
     assert.equal(salvo.destinoConversao.contratacoes[0].horasSemana, 21);
     assert.ok(salvo.destinoConversao.contratacoes[0].horarios.some((h) => h.dia === 6 && h.entrada === "08:00"));
     // Folguista (coringa): cobre as folgas das funções marcadas.
-    await clicarCalculo(page, "[data-conv-sem-contratacao]");
+    await clicarCalculo(page, '[data-conv-remover-contratado="0"]');
     await page.locator("[data-conv-sugestao-contratacao]").waitFor();
     const folg = page.locator("[data-conv-simular-contratacao] [data-conv-folguista]");
     if (!(await page.locator("[data-conv-simular-contratacao]").evaluate((d) => d.open))) await page.locator("[data-conv-simular-contratacao] summary").click();

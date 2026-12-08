@@ -204,6 +204,15 @@ export function createConversaoUI({
           el("btn-converter").click();
           return;
         }
+        // Remove só uma pessoa: a ordem da lista é a das contratações válidas (com função).
+        const removerUma = e.target.closest?.("[data-conv-remover-contratado]");
+        if (removerUma) {
+          const i = Number(removerUma.dataset.convRemoverContratado);
+          const validas = (state.destinoConversao?.contratacoes || []).filter((x) => String(x?.funcao || "").trim());
+          state.destinoConversao = { ...(state.destinoConversao || {}), contratacoes: validas.filter((_, j) => j !== i) };
+          el("btn-converter").click();
+          return;
+        }
         const incluir = e.target.closest?.("[data-conv-contratar]"), remover = e.target.closest?.("[data-conv-sem-contratacao]");
         if (!incluir && !remover) return;
         const atuais = state.destinoConversao?.contratacoes || [];

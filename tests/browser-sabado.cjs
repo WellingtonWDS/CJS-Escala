@@ -21,6 +21,8 @@ module.exports = async function testarSabado({ browser, baseURL }) {
     await page.waitForFunction(
       () => document.getElementById("cfg-mes").options.length === 12,
     );
+    // Navegação inicial concluída (a etapa atual é restaurada depois da lista de meses).
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     await irParaEtapa(page, "#tg-horario-dia");
     await page.locator("#tg-horario-dia").check();
     for (const [field, value] of Object.entries({

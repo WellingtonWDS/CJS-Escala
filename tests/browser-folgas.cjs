@@ -20,6 +20,8 @@ module.exports = async function testarFolgas({ browser, baseURL }) {
     await page.waitForFunction(
       () => document.getElementById("cfg-mes").options.length === 12,
     );
+    // Navegação inicial concluída (a etapa atual é restaurada depois da lista de meses).
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     await irParaEtapa(page, '[data-tipo="5x2"]');
     await page.locator('[data-tipo="5x2"]').click();
     await irParaEtapa(page, '#weekday-picker [data-day="0"]');

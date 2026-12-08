@@ -10,6 +10,8 @@ module.exports = async function testarDomingos({ browser, baseURL }) {
     await page.route("https://**/*", (r) => r.abort());
     await page.goto(baseURL);
     await page.waitForFunction(() => document.getElementById("cfg-mes").options.length === 12);
+    // Navegação inicial concluída (a etapa atual é restaurada depois da lista de meses).
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     await irParaEtapa(page, "#tg-comercio");
     const autorizados = page.locator("#domingos-autorizados-wrap");
     assert.equal(await page.locator("#tg-comercio").isChecked(), false);
@@ -36,6 +38,8 @@ module.exports = async function testarDomingos({ browser, baseURL }) {
     // Reabrir a página mantém as escolhas.
     await page.reload();
     await page.waitForFunction(() => document.getElementById("cfg-mes").options.length === 12);
+    // Navegação inicial concluída (a etapa atual é restaurada depois da lista de meses).
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     await irParaEtapa(page, "#tg-comercio");
     assert.equal(await page.locator("#tg-comercio").isChecked(), true);
     assert.equal(await page.locator("#tg-domingos-autorizados").isChecked(), true);

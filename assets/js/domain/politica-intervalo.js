@@ -14,9 +14,44 @@ export function janelasAlmoco(config) {
  * abaixo do intervalo mínimo da data (1h, ou o reduzido do ACT/CCT) nem acima de 2h
  * (art. 71 da CLT). */
 export function duracaoAlmocoEmpresa(config, data) {
+  // Dia com duração própria: o horário de referência do dia já vem com ela
+  // (jornadaComIntervaloDoDia), e a duração geral não vale nesse dia.
+  if (duracaoIntervaloDoDia(config, new Date(`${data}T12:00:00Z`).getUTCDay()) !== null) return null;
   const v = Number(config?.duracaoAlmoco);
   if (!Number.isFinite(v) || v <= 0) return null;
   return Math.min(120, Math.max(intervaloMinimo(config, data), Math.round(v / 5) * 5));
+}
+
+/** Duração do intervalo definida para um dia da semana (aba Jornada, "Intervalo diferente
+ * em algum dia"), em minutos (0 = sem intervalo), ou null quando o dia segue o padrão. */
+export function duracaoIntervaloDoDia(config, weekday) {
+  const v = config?.duracaoAlmocoPorDia?.[weekday];
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? Math.min(120, Math.round(n / 5) * 5) : null;
+}
+
+/** Horário do dia com o intervalo na duração definida para o dia da semana. O início do
+ * intervalo continua o mesmo; sem intervalo no horário, ele fica no meio do período.
+ * Abaixo do mínimo legal (1h, ou o reduzido do ACT/CCT) só em dia curto, que hoje tem até
+ * 6h de trabalho (ex.: sábado das 7h30 às 14h com 1h de almoço): o dia fica com até 6h
+ * e 15 min de pausa. No dia longo, o intervalo fica no mínimo legal. */
+export function jornadaComIntervaloDoDia(jornada, minutos, minimo = 60) {
+  if (minutos === null || !jornada?.entrada || !jornada?.saida) return jornada;
+  const entrada = timeToMin(jornada.entrada);
+  let saida = timeToMin(jornada.saida);
+  if (!Number.isFinite(entrada) || !Number.isFinite(saida)) return jornada;
+  if (saida <= entrada) saida += 1440;
+  let inicio = timeToMin(jornada.intInicio), fimAtual = timeToMin(jornada.intFim);
+  const temIntervalo = Number.isFinite(inicio) && Number.isFinite(fimAtual) && jornada.intFim !== jornada.intInicio;
+  if (temIntervalo && inicio < entrada) inicio += 1440;
+  if (temIntervalo && fimAtual < inicio) fimAtual += 1440;
+  const trabalhoAtual = saida - entrada - (temIntervalo ? fimAtual - inicio : 0);
+  if (minutos < minimo && trabalhoAtual > 360) minutos = minimo;
+  minutos = Math.max(15, minutos);
+  if (!temIntervalo || inicio + minutos > saida - 15) inicio = Math.round((entrada + (saida - entrada - minutos) / 2) / 5) * 5;
+  if (inicio <= entrada || inicio + minutos >= saida) return jornada;
+  return { ...jornada, intInicio: minToTime(inicio % 1440), intFim: minToTime((inicio + minutos) % 1440) };
 }
 
 /** Limites que valem para qualquer janela: ao menos 1h de trabalho antes e

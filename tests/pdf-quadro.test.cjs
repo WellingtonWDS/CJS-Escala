@@ -79,3 +79,27 @@ test("quebras de página: uma função não fica dividida entre páginas (quadro
     assert(comNome.length <= 1, `${p.nome} dividido entre páginas`);
   }
 });
+
+test("quem pode ocupar mais de uma função: a função de cada dia aparece no quadro, no PDF e no CSV", async () => {
+  const s = cenarios().at(-1).drafts[0].state;
+  const cargos = [...new Set(s.colaboradores.map((c) => c.cargo).filter(Boolean))];
+  assert.ok(cargos.length > 1, "cenário com mais de uma função");
+  const alvo = s.colaboradores.find((c) => c.cargo === cargos[0]);
+  alvo.funcoesHabilitadas = [cargos[1]];
+  s.conversao = converter(s, s.destinoConversao);
+  const rel = preparar(s, { proposta: true });
+  const p = rel.pessoas.find((x) => x.id === alvo.id);
+  assert.equal(p.variasFuncoes, true);
+  const trabalhados = p.quadro.filter((d) => d.trabalho);
+  assert.ok(trabalhados.length);
+  const [a, b] = cargos.slice(0, 2).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  for (const d of trabalhados) assert.match(d.texto, new RegExp(`\\n(Função: (${a}|${b})|${a} \\d|${b} \\d)`), d.data);
+  // Quem tem uma função só continua sem a linha (a função está no título do grupo).
+  const outro = rel.pessoas.find((x) => !x.variasFuncoes);
+  assert.ok(outro.quadro.filter((d) => d.trabalho).every((d) => !/Função/.test(d.texto)));
+  const t = textos(await criarPdf(rel, rel.pessoas, { libs, quadro: true }));
+  assert.match(t, /tem, em cada dia trabalhado, a fun/);
+  assert.match(textos(await criarPdf(rel, rel.pessoas, { libs, empregador: true })), /no dia/);
+  const { gerarCsv } = await import("../assets/js/export/csv.js");
+  assert.match(gerarCsv(s.conversao.proposta.config), /Função alocada no dia/);
+});

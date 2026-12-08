@@ -37,13 +37,28 @@ module.exports = async function ({ browser, baseURL }) {
     await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     await page.locator('[data-etapa-link="sec-jornada"]').click();
     assert.equal(await page.locator("#duracao-almoco").inputValue(), "120");
+    // Intervalo diferente no sábado: 15 min (dia curto).
+    const dias = page.locator("#duracao-almoco-dias-wrap");
+    assert.equal(await dias.evaluate((d) => d.open), false);
+    await dias.locator("summary").click();
+    assert.equal(await page.locator("[data-duracao-almoco-dia]").count(), 6, "um por dia de funcionamento");
+    await page.locator('[data-duracao-almoco-dia="6"]').selectOption("15");
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")).duracaoAlmocoPorDia), { 6: 15 });
+    await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
+    await page.locator('[data-etapa-link="sec-jornada"]').click();
+    assert.equal(await dias.evaluate((d) => d.open), true, "aberto quando há dia definido");
+    assert.equal(await page.locator('[data-duracao-almoco-dia="6"]').inputValue(), "15");
     await page.locator('[data-etapa-link="sec-gerar"]').click();
     await clicarCalculo(page, "#btn-converter");
-    const dias = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")).conversao.proposta.config.escalaGerada.resultado
+    const diasUteis = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")).conversao.proposta.config.escalaGerada.resultado
       .flatMap((r) => r.dias).filter((d) => d.status === "T" && d.weekday >= 1 && d.weekday <= 5));
-    assert.ok(dias.length && dias.every((d) => d.intervaloMin === 120 && d.saidaMin <= 1020), "almoço de 2h na proposta");
+    assert.ok(diasUteis.length && diasUteis.every((d) => d.intervaloMin === 120 && d.saidaMin <= 1020), "almoço de 2h na proposta");
+    const sabados = await page.evaluate(() => JSON.parse(localStorage.getItem("fintria-escala-dp-v2")).conversao.proposta.config.escalaGerada.resultado
+      .flatMap((r) => r.dias).filter((d) => d.status === "T" && d.weekday === 6));
+    assert.ok(sabados.every((d) => d.intervaloMin <= 15), "sábado sem o almoço de 2h");
     assert.deepEqual(errors, []);
-    console.log("OK: duração do almoço da empresa — campo na Jornada, aviso abaixo de 1h, persistência e almoço de 2h na proposta");
+    console.log("OK: duração do almoço da empresa — campo na Jornada, aviso abaixo de 1h, persistência, almoço de 2h na proposta e intervalo diferente no sábado");
   } finally {
     await context.close();
   }

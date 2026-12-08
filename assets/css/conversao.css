@@ -97,6 +97,11 @@ html[data-theme="dark"] #conversao-visao-geral .diagnostico-executivo-texto p { 
 /* Contratação sugerida / incluída no resumo da proposta. */
 #conversao-visao-geral .conv-contratacao { grid-column: 1 / -1; margin-top: 10px; padding: 12px 14px; border: 1px dashed #b87913; border-radius: 10px; background: #fff; }
 #conversao-visao-geral .conv-contratacao p { margin: 0 0 10px; font-size: 13.5px; color: #33465b; }
+#conversao-visao-geral .conv-contratados-lista { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+#conversao-visao-geral .conv-contratados-lista li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; color: #33465b; padding: 6px 8px; border-radius: 8px; background: #fbf6ec; }
+#conversao-visao-geral .conv-contratados-lista li span { min-width: 0; overflow-wrap: anywhere; }
+#conversao-visao-geral .conv-contratados-lista .conv-btn-remover { padding: 4px 10px; font-size: 12.5px; }
+html[data-theme="dark"] #conversao-visao-geral .conv-contratados-lista li { background: #1d2a3b; color: #d5dfeb; }
 html[data-theme="dark"] #conversao-visao-geral .conv-contratacao { background: #162130; border-color: #d89a3a; }
 html[data-theme="dark"] #conversao-visao-geral .conv-contratacao p { color: #d3deea; }
 

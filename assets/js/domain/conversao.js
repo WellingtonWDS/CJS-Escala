@@ -1,4 +1,5 @@
 import { equilibrarIntervalos } from "./equilibrio-intervalos.js";
+import { duracaoIntervaloDoDia, jornadaComIntervaloDoDia } from "./politica-intervalo.js";
 import { realocarHabilitados, faltaEstimadaComHabilitados } from "./realocar-habilitados.js";
 import { alocarFolguistas, colaboradorFolguista, convocarFolguistas, dispensarFolguistas, coordenarAlmocosParaFolguistas } from "./folguista.js";
 import { estimarContratacao, agruparSugestao } from "./estimar-contratacao.js";
@@ -30,6 +31,7 @@ import {
   VERSAO_REGRAS,
   dataValida,
   referenciaDia,
+  intervaloMinimo,
 } from "./ec141.js";
 import { apurarSemana } from "./resumo-semanal.js";
 import {
@@ -572,6 +574,10 @@ export function converterEscala(state, opcoes = {}) {
   config.sabadoComPausa = config.folgasQuinzenal ||
     (config.coberturaAtiva !== false && (config.demandasCobertura || []).some((d) => d.diasSemana?.includes(6)));
   if (config.sabadoComPausa) config.jornadaPorDia[6] = sabadoComIntervalo(config.jornadaPorDia[6]);
+  // Intervalo diferente em algum dia (aba Jornada, ex.: sábado com 15 min em vez de 1h).
+  for (let dia = 0; dia < 7; dia++)
+    config.jornadaPorDia[dia] = jornadaComIntervaloDoDia(config.jornadaPorDia[dia], duracaoIntervaloDoDia(config, dia),
+      intervaloMinimo(config, isoDate(config.ano, config.mes, 1)));
   // Folga consecutiva periódica: neste mês, parte de cada função tem a segunda folga
   // colada ao domingo (sábado ou segunda); nos meses seguintes, os demais.
   const consecutivos = consecutivosNoMes(config.colaboradores.filter((c) => !preservados.has(c.id)), config.ano, config.mes, cadaMeses);

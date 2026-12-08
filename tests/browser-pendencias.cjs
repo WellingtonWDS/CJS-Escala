@@ -19,6 +19,8 @@ module.exports = async function testarPendencias({ browser, baseURL }) {
     await page.waitForFunction(
       () => document.getElementById("cfg-mes").options.length === 12,
     );
+    // Navegação inicial concluída (a etapa atual é restaurada depois da lista de meses).
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     const ir = (id) => page.locator(`[data-etapa-link="${id}"]`).click();
     const marcadas = () =>
       page

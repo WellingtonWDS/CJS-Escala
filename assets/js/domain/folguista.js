@@ -370,7 +370,67 @@ export function convocarFolguistas(config, escala, domain = null) {
     // Funções do dia já definidas: o próximo folguista vê esta presença.
     alocarFolguistas(config, escala);
   }
+  if (folguistas.length > 1) revezarFolgasDosFolguistas(config, escala, folguistas, { grupos, inicio, fim }, domain);
   return escala;
+}
+
+/** Com mais de um folguista, as folgas deles não coincidem: em cada data com lacuna nas
+ * funções deles, ao menos um é convocado. Quem tem folga sobrando na semana é convocado
+ * direto; senão, troca por um dia da mesma semana em que outro folguista já trabalha (o
+ * dia trocado continua coberto). A lei vem antes: troca que gere erro legal é desfeita. */
+function revezarFolgasDosFolguistas(config, escala, folguistas, { grupos, inicio, fim }, domain) {
+  const maxDias = 7 - (config.tipoEscala === "6x1" ? 1 : 2);
+  const funcoesDe = (r) => funcoesHabilitadas(r.colaborador).filter((f) => normalizarFuncao(f) !== normalizarFuncao(r.colaborador.cargo)).map(normalizarFuncao);
+  const diaDe = (r, data) => r.dias.find((d) => d.data === data);
+  const minutos = (d) => (trabalha(d) ? Math.round((Number(d.horas) || 0) * 60) : 0);
+  const legal = (r) => !domain || !domain.validarLegal(r.colaborador, r.dias, r.diasContexto, r.diasApuracao).some((x) => x.severidade === "erro");
+  const datas = [...new Set(folguistas.flatMap((r) => r.dias.map((d) => d.data)))]
+    .filter((x) => minutoData(x) >= inicio && minutoData(x) < fim).sort();
+  const alteradas = new Set();
+  for (const data of datas) {
+    if (folguistas.some((r) => { const d = diaDe(r, data); return d && trabalha(d); })) continue;
+    const contexto = contextoData(config, escala, data);
+    const opcoes = folguistas.map((r) => {
+      const d = diaDe(r, data);
+      // Só dias sem convocação; férias, afastamentos e ajustes manuais ficam como estão.
+      if (!d || !d.naoConvocado || d.ajusteManual) return null;
+      const dia = lacunasDoDia(config, grupos, funcoesDe(r), contexto, data);
+      if (!dia) return null;
+      const turno = melhorTurno(dia.uteis, { ...dia.opcoes, limite: LIMITE_DIARIO });
+      return turno ? { r, d, dia, turno } : null;
+    }).filter(Boolean).sort((x, y) => y.turno.nota - x.turno.nota);
+    for (const { r, d, dia } of opcoes) {
+      const sem = semanaDe(data);
+      const daSemana = r.dias.filter((x) => x !== d && semanaDe(x.data) === sem);
+      const limiteSemana = 60 * (Number(d.limiteSemanal) || 44);
+      // Dias da semana que podem ser trocados: outro folguista também trabalha neles.
+      const trocas = [null, ...daSemana.filter((x) => trabalha(x) && x.convocado && !x.ajusteManual
+        && folguistas.some((o) => o !== r && trabalha(diaDe(o, x.data) || {})))
+        .sort((x, y) => minutos(x) - minutos(y))];
+      let feito = false;
+      for (const troca of trocas) {
+        const ativos = daSemana.filter((x) => trabalha(x) && x !== troca);
+        if (ativos.length >= maxDias) continue;
+        const resta = Math.min(LIMITE_DIARIO, limiteSemana - ativos.reduce((t, x) => t + minutos(x), 0));
+        if (resta < MIN_UTIL) continue;
+        const turno = melhorTurno(dia.uteis, { ...dia.opcoes, limite: resta });
+        if (!turno) continue;
+        const antes = troca && structuredClone(troca);
+        if (troca) naoConvocar(troca);
+        convocar(d, turno);
+        if (legal(r)) {
+          alteradas.add(data);
+          if (troca) alteradas.add(troca.data);
+          feito = true;
+          break;
+        }
+        naoConvocar(d);
+        if (troca) { for (const k of Object.keys(troca)) delete troca[k]; Object.assign(troca, antes); }
+      }
+      if (feito) break;
+    }
+  }
+  if (alteradas.size) alocarFolguistas(config, escala, alteradas);
 }
 
 const SITUACAO = { F: "folga", FC: "folga compensada", VA: "férias", AF: "afastamento", I: "indisponível", NC: "não contratado" };

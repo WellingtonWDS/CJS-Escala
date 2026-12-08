@@ -26,6 +26,8 @@ module.exports = async function testarFeriados({ browser, baseURL }) {
     await page.waitForFunction(
       () => document.getElementById("cfg-mes").options.length === 12,
     );
+    // Navegação inicial concluída (a etapa atual é restaurada depois da lista de meses).
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "true");
     assert.equal(
       await page.locator('[data-field="nome"]').first().inputValue(),
       "Colaborador 1",
