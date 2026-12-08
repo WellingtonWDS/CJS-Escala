@@ -1,3 +1,4 @@
+import { minutosPausasDoDia, pausasConfiguradas, pausasForaDaJornada } from "./pausas-extras.js";
 import { candidatosRateio, deficitContratual } from "./ajustes-rateio.js";
 import { analisarRateioSemanal } from "./rateio-semanal.js";
 import { alternativasIntervalo } from "./intervalos-cobertura.js";
@@ -155,7 +156,13 @@ function horario(config, c, base, modelo, inicio, funcao, conferirJanela=true, p
       ? Math.min(240, duracao - pausa)
       : modelo.intervaloInicioMin - modelo.entradaMin;
   const pInicio = inicio + Math.max(0, Math.min(distancia, duracao - pausa));
-  const saida = inicio + duracao;
+  let saida = inicio + duracao;
+  // Pausas fora da jornada (aba Jornada): a saída avança o tempo delas.
+  const pausasCfg = pausasConfiguradas(config, c);
+  const pausasFora = pausasCfg.length > 0 && pausasForaDaJornada(config);
+  if (pausasFora)
+    saida += minutosPausasDoDia({ ...base, status: "T", entradaMin: inicio, saidaMin: saida, intervaloMin: pausa,
+      intervaloInicioMin: pausa ? pInicio : null, intervaloFimMin: pausa ? pInicio + pausa : null, pausasExtrasCfg: pausasCfg });
   const novo = {
     ...base,
     status: base.feriado?.trabalhado ? "FE" : "T",
@@ -166,6 +173,8 @@ function horario(config, c, base, modelo, inicio, funcao, conferirJanela=true, p
     intervaloInicioMin: pausa ? pInicio : null,
     intervaloFimMin: pausa ? pInicio + pausa : null,
     funcaoAlocada: funcao,
+    ...(pausasCfg.length ? { pausasExtrasCfg: pausasCfg } : {}),
+    ...(pausasFora ? { pausasNaoComputadas: true } : {}),
     previsto: true,
     horasPrevistas: modelo.horas,
     // Turno definido para o colaborador (aba Jornada) continua o mesmo.

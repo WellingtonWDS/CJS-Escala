@@ -1,4 +1,4 @@
-import { pausasConfiguradas } from "./pausas-extras.js";
+import { pausasConfiguradas, pausasForaDaJornada, minutosPausasDoDia } from "./pausas-extras.js";
 import { planejamento5x2, pausaMinimaPlanejada, funcionamentoDoDia } from "./janelas-planejamento.js";
 import { analisarRateioSemanal } from "./rateio-semanal.js";
 import { ajustarIntervaloDaProposta } from "./politica-intervalo.js";
@@ -490,6 +490,8 @@ export function createGerador(state, jornada, feriados, validacao) {
     const pausas = pausasConfiguradas(state, c);
     if (pausas.length) d.pausasExtrasCfg = pausas;
     else delete d.pausasExtrasCfg;
+    if (pausas.length && pausasForaDaJornada(state)) d.pausasNaoComputadas = true;
+    else delete d.pausasNaoComputadas;
     const individual = c && configDoPerfil(state, c);
     if (individual) return createDomain(individual).atualizarHorarioEfetivo(d);
     const j =
@@ -543,9 +545,33 @@ export function createGerador(state, jornada, feriados, validacao) {
         d.saidaMin += sobra;
       }
     }
-    const intervalo = calcularPausaEfetiva(d, j, { centralizar: !!state.aplicarProposta5x2 });
+    let intervalo = calcularPausaEfetiva(d, j, { centralizar: !!state.aplicarProposta5x2 });
     d.intervaloInicioMin = intervalo?.inicio ?? null;
     d.intervaloFimMin = intervalo?.fim ?? null;
+    // Pausas fora da jornada (aba Jornada): não contam como trabalho, então a saída
+    // avança o tempo delas. Na proposta com funcionamento rígido, o almoço diminui antes
+    // (até o mínimo legal). O horário importado da escala atual fica como declarado.
+    if (d.pausasNaoComputadas && !d.ajusteManual && d.horas > 0 && !(state.usarHorasQuadro && !state.aplicarProposta5x2)) {
+      const extra = minutosPausasDoDia(d);
+      if (extra > 0) {
+        if (state.aplicarProposta5x2 && d.jornadaAplicada && pausa > 0) {
+          let limite = timeToMin(d.jornadaAplicada.saida);
+          while (Number.isFinite(limite) && limite <= d.entradaMin) limite += 1440;
+          const minimo = d.horas > 6 ? intervaloMinimo(state, d.data) : d.horas > 4 ? 15 : 0;
+          const corte = Math.min(Math.max(0, d.saidaMin + extra - limite), Math.max(0, pausa - minimo));
+          if (corte > 0) {
+            d.intervaloReduzido = { de: d.intervaloReduzido?.de ?? pausa, para: pausa - corte, pausasForaDaJornada: true };
+            pausa -= corte;
+            d.intervaloMin = pausa;
+            d.saidaMin -= corte;
+            intervalo = calcularPausaEfetiva(d, j, { centralizar: true });
+            d.intervaloInicioMin = intervalo?.inicio ?? null;
+            d.intervaloFimMin = intervalo?.fim ?? null;
+          }
+        }
+        d.saidaMin += minutosPausasDoDia(d);
+      }
+    }
     Object.assign(d, apurarComputoCCT(state, d));
   }
 

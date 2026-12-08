@@ -30,6 +30,7 @@ export function gerarCsv(state) {
     r.dias.some((d) => d.funcaoAlocada || d.alocacoesFuncao?.length || d.ajusteAutomatico),
   ) || resultado.some((r) => funcoesHabilitadas(r.colaborador).length > 1);
   const pausas = resultado.some((r) => r.dias.some((d) => pausasDoDia(d).length));
+  const pausasFora = resultado.some((r) => r.dias.some((d) => d.pausasNaoComputadas && pausasDoDia(d).length));
   const restricoes = resultado.some((r) => r.colaborador.restricoes);
   const dominio = resultado.some((r) => r.colaborador.quadroDominio);
   const domain = createDomain(state);
@@ -97,7 +98,7 @@ export function gerarCsv(state) {
       ...(ajustes
         ? ["Função alocada no dia", "Ajuste de cobertura aplicado"]
         : []),
-      ...(pausas ? ["Pausas além do almoço (contam como trabalho)"] : []),
+      ...(pausas ? [pausasFora ? "Pausas além do almoço (não contam como trabalho)" : "Pausas além do almoço (contam como trabalho)"] : []),
       ...(restricoes
         ? ["Restrição individual", "Horas dispensadas da meta de alocação"]
         : []),

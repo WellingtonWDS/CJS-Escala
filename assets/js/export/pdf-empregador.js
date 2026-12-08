@@ -347,7 +347,9 @@ export function renderPdfEmpregador({ doc, rel, pessoas: lista, tabela, tabelaAg
   if (contratar.size)
     texto(`Em destaque laranja: ${contratar.size} pessoa(s) a contratar incluída(s) na simulação.`, 9, { cor: DESTAQUE_CONTRATAR.text });
   if (rel.pausasExtras?.length)
-    texto(`Pausas além do almoço (${rel.pausasExtras.join(" e ")}): contam como trabalho (Súmula 118 do TST) e aparecem na coluna Intervalo de quem as faz.`);
+    texto(rel.pausasForaDaJornada
+      ? `Pausas além do almoço (${rel.pausasExtras.join(" e ")}): não contam como trabalho (previsão em acordo ou convenção coletiva necessária; sem ela, a Súmula 118 do TST as considera tempo à disposição). A saída já inclui o tempo delas, e elas aparecem na coluna Intervalo de quem as faz.`
+      : `Pausas além do almoço (${rel.pausasExtras.join(" e ")}): contam como trabalho (Súmula 118 do TST) e aparecem na coluna Intervalo de quem as faz.`);
   quadro(
     [
       "Colaborador",

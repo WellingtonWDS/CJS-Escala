@@ -1,5 +1,5 @@
 import { descricaoFuncoes, coberturaOutraFuncao } from "../shared/funcoes-horarios.js";
-import { pausasConfiguradas, textoPausasDoDia } from "../domain/pausas-extras.js";
+import { pausasConfiguradas, pausasForaDaJornada, textoPausasDoDia } from "../domain/pausas-extras.js";
 import { resumoFolguista } from "../domain/folguista.js";
 import { configDaEscala } from "../domain/contexto-escala.js";
 import { diasDoModelo, ocorrenciasDoModelo } from "../domain/modelo-escala.js";
@@ -159,7 +159,13 @@ export function prepararRelatorio(
       "Empresa não informada",
     tipo: proposta ? "Proposta 5x2" : "Escala atual",
     // Pausas além do almoço (aba Jornada), para a nota dos relatórios em PDF.
-    pausasExtras: pausasConfiguradas(config, null).map(([a, b]) => `${horarioComDia(a)} (${b - a} min)`),
+    // Com horários próprios de alguém (aba Configuração), a nota cita "horários próprios".
+    pausasExtras: (() => {
+      const lista = pausasConfiguradas(config, null).map(([a, b]) => `${horarioComDia(a)} (${b - a} min)`);
+      const proprias = (config.colaboradores || []).some((c) => Array.isArray(c.pausasExtras) && c.pausasExtras.length && !c.semPausasExtras);
+      return proprias ? [...lista, "horários próprios de alguns colaboradores"] : lista;
+    })(),
+    pausasForaDaJornada: pausasForaDaJornada(config),
     // Folguistas (contratação coringa): onde e quando cobrem a equipe.
     folguistas: proposta
       ? config.escalaGerada.resultado.filter((r) => r.colaborador.folguista)

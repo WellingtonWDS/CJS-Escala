@@ -54,8 +54,34 @@ module.exports = async function ({ browser, baseURL }) {
     assert.equal(dia(1).saidaMin, dia(3).saidaMin);
     assert.ok(await page.locator("#resultado-gerar [data-pausas-dia]").count() > 0, "pausa no card da grade");
     assert.match(await page.locator("#resultado-gerar [data-pausas-dia]").first().textContent(), /Pausas: 09:30–09:45/);
+    // Pausas que não contam como trabalho: a saída de quem tem a pausa avança 15 min.
+    await page.locator('[data-etapa-link="sec-jornada"]').click();
+    await irParaEtapa(page, "#pausas-contagem");
+    await page.locator("#pausas-contagem").selectOption("fora");
+    assert.equal((await salvo()).pausasContagem, "fora");
+    assert.match(await page.locator("#pausas-contagem-aviso").textContent(), /acordo ou convenção coletiva/);
+    await irParaEtapa(page, "#btn-gerar");
+    await clicarCalculo(page, "#btn-gerar");
+    const f = await salvo();
+    const diaF = (id) => f.escalaGerada.resultado.find((r) => r.colaborador.id === id).dias.find((d) => d.status === "T" && d.horas === dia(3).horas);
+    assert.equal(diaF(1).pausasNaoComputadas, true);
+    assert.equal(diaF(1).saidaMin - diaF(1).entradaMin, diaF(3).saidaMin - diaF(3).entradaMin + 15);
+    // Horários próprios no cartão do colaborador (aba Configuração).
+    await page.locator('[data-etapa-link="sec-config"]').click();
+    const cartao = page.locator('details[data-pausas-colab="2"]');
+    await irParaEtapa(page, 'details[data-pausas-colab="2"]');
+    await cartao.locator("summary").click();
+    await cartao.locator("[data-pausa-colab-modo]").selectOption("proprias");
+    assert.deepEqual((await salvo()).colaboradores.find((c) => c.id === 2).pausasExtras, [{ inicio: "09:30", duracao: 15 }]);
+    await page.locator('details[data-pausas-colab="2"] [data-pausa-colab-campo="inicio"]').fill("10:00");
+    await page.locator('details[data-pausas-colab="2"] [data-pausa-colab-campo="inicio"]').dispatchEvent("change");
+    await page.locator('details[data-pausas-colab="2"] [data-pausa-colab-adicionar]').click();
+    assert.deepEqual((await salvo()).colaboradores.find((c) => c.id === 2).pausasExtras, [{ inicio: "10:00", duracao: 15 }, { inicio: "15:00", duracao: 15 }]);
+    assert.equal(await page.locator('details[data-pausas-colab="2"]').getAttribute("open"), "", "o cartão continua aberto");
+    await page.locator('details[data-pausas-colab="3"] [data-pausa-colab-modo]').selectOption("empresa", { force: true });
+    assert.equal((await salvo()).colaboradores.find((c) => c.id === 3).semPausasExtras, undefined, "volta a seguir a empresa");
     assert.deepEqual(errors, []);
-    console.log("OK: pausas além do almoço — cadastro na Jornada, quem não tem, persistência, remoção e pausa no card sem mudar horas e saída");
+    console.log("OK: pausas além do almoço — cadastro na Jornada, quem não tem, persistência, remoção, pausa no card, pausas fora da jornada e horários próprios no colaborador");
   } finally {
     await context.close();
   }

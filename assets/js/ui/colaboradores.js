@@ -1,6 +1,7 @@
 import { bindAjudas } from "./ajuda-campo.js";
 import { camposHabilitacoes, bindHabilitacoes } from "./habilitacoes.js";
 import { camposRestricoes, bindRestricoes } from "./restricoes.js";
+import { camposPausas, bindPausas } from "./pausas-colaborador.js";
 import { preencherSexoPorNome, carregarBaseNomes, baseNomesCarregada } from "../domain/sexo-por-nome.js";
 import { mostrarColaboradores } from "./lista-colaboradores.js";
 import { prepararImportacao } from "../import/colaboradores.js";
@@ -32,6 +33,9 @@ export function createColaboradoresUI({
     const restricoesAbertas = [
       ...list.querySelectorAll("details[data-restricoes][open]"),
     ].map((el) => el.dataset.restricoes);
+    const pausasAbertas = [
+      ...list.querySelectorAll("details[data-pausas-colab][open]"),
+    ].map((el) => el.dataset.pausasColab);
     const abertos = [
       ...list.querySelectorAll("details[data-perfil-dominio][open]"),
     ].map((el) => el.dataset.perfilDominio);
@@ -67,6 +71,7 @@ export function createColaboradoresUI({
       ${camposDominio(c, state)}
       ${camposHabilitacoes(c, state.colaboradores)}
       ${camposRestricoes(c)}
+      ${camposPausas(c, state)}
     </div>`;
         })
         .join("") ||
@@ -322,6 +327,17 @@ export function createColaboradoresUI({
     });
     for (const el of list.querySelectorAll("details[data-restricoes]"))
       if (restricoesAbertas.includes(el.dataset.restricoes)) el.open = true;
+    bindPausas({
+      list,
+      state,
+      onChange: () => {
+        invalidarEscala();
+        saveState();
+      },
+      render: renderColaboradores,
+    });
+    for (const el of list.querySelectorAll("details[data-pausas-colab]"))
+      if (pausasAbertas.includes(el.dataset.pausasColab)) el.open = true;
     for (const el of list.querySelectorAll("details[data-perfil-dominio]"))
       if (abertos.includes(el.dataset.perfilDominio)) el.open = true;
     for (const id of enquadramentosAbertos) {

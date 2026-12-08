@@ -13,10 +13,17 @@ import { timeToMin, horarioComDia } from "./datas-horas.js";
 
 export const DURACAO_MAXIMA_PAUSA = 30;
 
-/** Pausas configuradas para o colaborador, em minutos do dia: [[início, fim], ...]. */
+/** Pausas não contadas como trabalho (aba Jornada, "Como as pausas contam"): a saída
+ * avança (ou o almoço diminui, até o mínimo legal, quando o funcionamento não permite
+ * sair depois) para cumprir a carga. Exige previsão em ACT/CCT ou acordo. */
+export const pausasForaDaJornada = (config) => config?.pausasContagem === "fora";
+
+/** Pausas configuradas para o colaborador, em minutos do dia: [[início, fim], ...].
+ * Horários próprios (aba Configuração, no colaborador) substituem os da empresa. */
 export function pausasConfiguradas(config, colaborador) {
   if (colaborador?.semPausasExtras) return [];
-  const lista = Array.isArray(config?.pausasExtras) ? config.pausasExtras : [];
+  const lista = Array.isArray(colaborador?.pausasExtras) ? colaborador.pausasExtras
+    : Array.isArray(config?.pausasExtras) ? config.pausasExtras : [];
   return lista
     .map((p) => {
       const inicio = timeToMin(p?.inicio), duracao = Math.round(Number(p?.duracao) || 0);
@@ -70,3 +77,6 @@ export function retirarPausas(partes, d) {
 export function textoPausasDoDia(d) {
   return pausasDoDia(d).map(([a, b]) => `${horarioComDia(a)}–${horarioComDia(b)}`).join(", ");
 }
+
+/** Minutos de pausa no dia. */
+export const minutosPausasDoDia = (d, partes = null) => pausasDoDia(d, partes).reduce((t, [a, b]) => t + b - a, 0);

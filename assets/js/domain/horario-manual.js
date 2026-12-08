@@ -1,3 +1,4 @@
+import { minutosPausasDoDia } from "./pausas-extras.js";
 import { alocacoesDoDia } from "./funcoes.js";
 import { timeToMin } from "./datas-horas.js";
 import { configDaEscala } from "./contexto-escala.js";
@@ -63,6 +64,9 @@ export function aplicarHorarioManual(state, colaboradorId, data, status, jornada
       delete depois[key];
     if (normal && dia.alocacoesFuncao?.length) depois.alocacoesFuncao = alocacoesDoDia(pessoa.colaborador,depois);
     else delete depois.alocacoesFuncao;
+    // Pausas fora da jornada (aba Jornada): o tempo delas no horário digitado não é trabalho.
+    if (normal && depois.pausasNaoComputadas)
+      depois.horas = Math.max(0, depois.horas - minutosPausasDoDia(depois) / 60);
     Object.assign(depois, apurarComputoCCT(proprio, depois));
     const erros = violacoesDia(pessoa.colaborador, depois);
     if (erros.length) throw Error(erros.join("\n"));

@@ -35,7 +35,7 @@ export function renderPdfQuadro({ doc, rel, pessoas: lista, tabela, tabelaAgrupa
     : "Cada célula mostra o horário de trabalho e o intervalo (Int.), ou a situação do dia.", 13, y);
   y += 4.5;
   if (rel.pausasExtras?.length) {
-    doc.text(`Pausas além do almoço: ${rel.pausasExtras.join(" e ")}, contadas como trabalho, para quem as tem (detalhes no relatório individual).`, 13, y);
+    doc.text(`Pausas além do almoço: ${rel.pausasExtras.join(" e ")}, ${rel.pausasForaDaJornada ? "fora da jornada (não contam como trabalho; a saída já inclui o tempo delas)" : "contadas como trabalho"}, para quem as tem (detalhes no relatório individual).`, 13, y);
     y += 4.5;
   }
   if (pessoas.some((p) => p.quadro.some((d) => d.cobertura))) {

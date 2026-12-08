@@ -279,10 +279,20 @@ export function createJornadaFolgasUI({
       salvar(); renderPausasExtras();
       lista.querySelector("[data-pausa-extra]:last-child input")?.focus();
     };
+    const contagem = document.getElementById("pausas-contagem");
+    if (contagem) {
+      contagem.value = state.pausasContagem === "fora" ? "fora" : "dentro";
+      contagem.onchange = () => { state.pausasContagem = contagem.value; salvar(); renderPausasExtras(); };
+      const aviso = document.getElementById("pausas-contagem-aviso");
+      aviso.className = `text-xs mb-3 ${contagem.value === "fora" ? "text-amber-800" : "text-slate-500"}`;
+      aviso.textContent = contagem.value === "fora"
+        ? "A saída avança o tempo das pausas. Quando o funcionamento não permite sair depois, o almoço diminui antes, até o mínimo legal (1h, ou o reduzido do ACT/CCT). Atenção: pausa que não conta como trabalho precisa estar prevista em acordo ou convenção coletiva; sem isso, a Súmula 118 do TST a considera tempo à disposição e ela deve ser paga."
+        : "Pausa dada pela empresa e não prevista em lei conta como tempo trabalhado (Súmula 118 do TST): não reduz as horas nem muda a saída.";
+    }
     const quem = document.getElementById("pausas-extras-quem");
     const caixa = document.getElementById("pausas-extras-colaboradores");
     quem.hidden = !state.pausasExtras.length || !state.colaboradores.length;
-    caixa.innerHTML = state.colaboradores.map((c) => `<label class="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm"><input type="checkbox" data-pausa-colaborador="${escapeHtml(String(c.id))}"${c.semPausasExtras ? "" : " checked"}><span class="min-w-0 break-words">${escapeHtml(c.nome || "(sem nome)")}</span></label>`).join("");
+    caixa.innerHTML = state.colaboradores.map((c) => `<label class="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm"><input type="checkbox" data-pausa-colaborador="${escapeHtml(String(c.id))}"${c.semPausasExtras ? "" : " checked"}><span class="min-w-0 break-words">${escapeHtml(c.nome || "(sem nome)")}${Array.isArray(c.pausasExtras) && !c.semPausasExtras ? ' <span class="text-xs text-slate-500">(horários próprios)</span>' : ""}</span></label>`).join("");
     for (const box of caixa.querySelectorAll("[data-pausa-colaborador]"))
       box.onchange = () => {
         const c = state.colaboradores.find((x) => String(x.id) === box.dataset.pausaColaborador);
