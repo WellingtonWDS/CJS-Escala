@@ -508,6 +508,17 @@ export function createGerador(state, jornada, feriados, validacao) {
         if (reduzida < pausa) { d.intervaloReduzido = { de: pausa, para: reduzida }; pausa = reduzida; }
       }
     }
+    // Sair mais cedo (aba Jornada, por colaborador): no dia com almoço, a pausa fica no
+    // mínimo legal (1h, ou o reduzido do ACT/CCT) e o dia termina assim que a carga é
+    // cumprida, em vez de manter o almoço longo até o fechamento. No Turno B, que fecha a
+    // empresa, o mesmo encurtamento vira entrada mais tarde.
+    if (state.aplicarProposta5x2 && c?.saidaAntecipada && !d.ajusteManual && d.horas > 6) {
+      const minimo = intervaloMinimo(state, d.data);
+      if (pausa > minimo) {
+        d.intervaloReduzido = { de: d.intervaloReduzido?.de ?? pausa, para: minimo, saidaAntecipada: true };
+        pausa = minimo;
+      }
+    }
     d.intervaloMin = pausa;
     d.saidaMin = d.entradaMin + d.horas * 60 + pausa;
     // Proposta com dois turnos: o Turno B fecha a empresa. Quando a janela do dia é maior

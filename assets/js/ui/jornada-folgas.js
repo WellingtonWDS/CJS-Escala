@@ -87,9 +87,18 @@ export function createJornadaFolgasUI({
     lista.innerHTML = [...porFuncao.entries()]
       .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
       .map(([funcao, pessoas]) => `<div class="turnos-funcao"><div class="text-xs font-semibold text-fintria-navySoft mt-2 mb-1">${escapeHtml(funcao)}</div>${pessoas
-        .map((c) => `<label class="turno-colaborador flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 mb-1 text-sm"><span class="min-w-0 break-words">${escapeHtml(c.nome || "(sem nome)")}</span><select data-turno-colaborador="${escapeHtml(String(c.id))}" aria-label="Turno de ${escapeHtml(c.nome || "(sem nome)")}" class="px-2 py-1 border border-slate-300 rounded-md text-sm bg-white">${opcao(c, "", "Alterna toda semana")}${opcao(c, "A", "Sempre Turno A")}${opcao(c, "B", "Sempre Turno B")}</select></label>`)
+        .map((c) => `<div class="turno-colaborador flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-1.5 mb-1 text-sm"><span class="min-w-0 break-words">${escapeHtml(c.nome || "(sem nome)")}</span><span class="flex flex-wrap items-center gap-3"><label class="inline-flex items-center gap-1.5 text-xs text-slate-600" title="Na proposta 5×2, o almoço fica no mínimo legal e o dia termina assim que a carga é cumprida (no Turno B, entra mais tarde)."><input type="checkbox" data-saida-antecipada="${escapeHtml(String(c.id))}"${c.saidaAntecipada ? " checked" : ""}> Sai mais cedo</label><select data-turno-colaborador="${escapeHtml(String(c.id))}" aria-label="Turno de ${escapeHtml(c.nome || "(sem nome)")}" class="px-2 py-1 border border-slate-300 rounded-md text-sm bg-white">${opcao(c, "", "Alterna toda semana")}${opcao(c, "A", "Sempre Turno A")}${opcao(c, "B", "Sempre Turno B")}</select></span></div>`)
         .join("")}</div>`)
       .join("");
+    lista.querySelectorAll("[data-saida-antecipada]").forEach((box) => {
+      box.onchange = () => {
+        const c = state.colaboradores.find((x) => String(x.id) === box.dataset.saidaAntecipada);
+        if (!c) return;
+        if (box.checked) c.saidaAntecipada = true;
+        else delete c.saidaAntecipada;
+        aplicarTurnos();
+      };
+    });
     lista.querySelectorAll("[data-turno-colaborador]").forEach((sel) => {
       sel.onchange = () => {
         const c = state.colaboradores.find((x) => String(x.id) === sel.dataset.turnoColaborador);

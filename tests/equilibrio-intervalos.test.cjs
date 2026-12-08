@@ -134,3 +134,39 @@ test("revezamento quinzenal: cada função dividida igualmente entre os sábados
     }
   }
 });
+
+function lojaComTurnos({ acordo = false } = {}) {
+  const s = base(new Date(2026, 10, 1));
+  s.colaboradores = Array.from({ length: 4 }, (_, i) => ({ id: i + 1, nome: `P${i + 1}`, sexo: "feminino", cargo: "Caixa", horasSemana: 44, turnoFixo: i < 2 ? "A" : "B" }));
+  s.jornada = { entrada: "07:30", intInicio: "12:00", intFim: "13:00", saida: "18:00" };
+  s.horarioPorDia = true;
+  s.jornadaPorDia = Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) => [d, d === 6 ? { entrada: "07:30", intInicio: "", intFim: "", saida: "13:30" } : { ...s.jornada }]));
+  s.diasTrabalho = [1, 2, 3, 4, 5, 6];
+  s.folgaDiasPermitidos = [1, 2, 3, 4, 5];
+  s.turnosRevezamento = true;
+  s.entradaTurnoB = "08:00";
+  s.janelasAlmoco = [{ inicio: "11:00", fim: "14:00" }];
+  if (acordo) { s.instrumentoCompensacao = "acordo_individual"; s.acordoIndividual = { compensacao: true, limiteDiario: 10 }; }
+  return s;
+}
+
+test("janela de almoço 11h–14h: o primeiro almoço abre a janela e todos começam na grade de 15 min", () => {
+  for (const s of [empresa(4, { janela: ["11:00", "14:00"] }), lojaComTurnos()]) {
+    const e = converter(s, { periodo: "2027-02", fase: "automatico", folgas: "distribuir" }).proposta.config.escalaGerada;
+    const inicios = e.resultado.flatMap((r) => r.dias.filter((d) => trabalhando(d) && d.horas > 6).map((d) => d.intervaloInicioMin));
+    assert.ok(inicios.includes(660), "algum almoço às 11:00");
+    assert.ok(inicios.every((m) => m % 15 === 0 && m >= 660 && m <= 840), [...new Set(inicios)].map((m) => m / 60).join(","));
+    // Quatro almoços de 1h na janela: 11h, 12h, 13h e 14h, sem sobreposição.
+    assert.deepEqual([...new Set(inicios)].sort((a, b) => a - b), [660, 720, 780, 840]);
+  }
+});
+
+test("o almoço de cada pessoa é o mesmo em todos os dias do turno: a folga de um colega não muda o horário", () => {
+  for (const s of [lojaComTurnos(), lojaComTurnos({ acordo: true })]) {
+    const e = converter(s, { periodo: "2027-02", fase: "automatico", folgas: "distribuir" }).proposta.config.escalaGerada;
+    for (const r of e.resultado) {
+      const inicios = new Set(r.dias.filter((d) => trabalhando(d) && d.horas > 6).map((d) => d.intervaloInicioMin));
+      assert.equal(inicios.size, 1, `${r.colaborador.nome}: ${[...inicios].map((m) => m / 60).join(",")}`);
+    }
+  }
+});

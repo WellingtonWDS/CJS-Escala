@@ -87,7 +87,11 @@ export function ajustarIntervaloDaProposta(d, config) {
   if (!["T", "FE"].includes(d.status) || d.ajusteManual || d.horas <= 6 || d.horas > limite ||
       d.intervaloMin < (config ? intervaloMinimo(config, d.data) : 60) || d.intervaloMin > 120 || d.creditoIntervaloCCT || d.creditoNoturnoCCT) return;
   if (!Number.isFinite(d.intervaloInicioMin)) return;
-  const pausa = inicioIntervaloMaisProximo(d, config, d.intervaloInicioMin);
+  // Início na grade de 15 min (ex.: 13:00 e não 13:06, herdado da distância até a entrada).
+  const grade = iniciosIntervalo(d, config), desejado = d.intervaloInicioMin;
+  const pausa = grade.length
+    ? grade.reduce((m, q) => (Math.abs(q - desejado) < Math.abs(m - desejado) ? q : m))
+    : inicioIntervaloMaisProximo(d, config, desejado);
   if (pausa == null || pausa === d.intervaloInicioMin) return;
   d.intervaloInicioMin = pausa;
   d.intervaloFimMin = pausa + d.intervaloMin;

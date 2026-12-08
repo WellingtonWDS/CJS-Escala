@@ -127,3 +127,31 @@ test("realocação de habilitados: vai para a função com mais falta, não para
   for (const d of caixaAusente)
     assert.equal(f.normalizarFuncao(f.funcaoDoDia(escritorio.colaborador, d)), f.normalizarFuncao("Caixa"), d.data);
 });
+
+/* "Sai mais cedo": com o almoço no mínimo legal, o Turno A termina assim que a carga
+ * é cumprida (7h30 → ~17h30) em vez de manter o almoço longo até o fechamento. */
+test("turno A com saída antecipada: almoço no mínimo legal, sai antes e fecha as 42h", () => {
+  const s = base(new Date(2026, 10, 1));
+  const jornada = { entrada: "07:30", intInicio: "12:00", intFim: "14:00", saida: "18:00" };
+  Object.assign(s, {
+    colaboradores: Array.from({ length: 4 }, (_, i) => ({ id: i + 1, nome: `P${i + 1}`, sexo: "feminino", cargo: "Caixa", horasSemana: 44,
+      turnoFixo: i < 2 ? "A" : "B", ...(i === 0 ? { saidaAntecipada: true } : {}) })),
+    jornada, horarioPorDia: true, diasTrabalho: [1, 2, 3, 4, 5, 6], folgaDiasPermitidos: [1, 2, 3, 4, 5],
+    jornadaPorDia: Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) => [d, d === 6 ? { entrada: "07:30", intInicio: "", intFim: "", saida: "13:30" } : { ...jornada }])),
+    turnosRevezamento: true, entradaTurnoB: "08:00", janelasAlmoco: [{ inicio: "11:00", fim: "14:00" }],
+    instrumentoCompensacao: "acordo_individual", acordoIndividual: { compensacao: true, limiteDiario: 10 },
+  });
+  const c = converter(s, { periodo: "2027-02", fase: "automatico", folgas: "distribuir" });
+  const [p1, p2] = c.proposta.config.escalaGerada.resultado;
+  const semana = (r) => r.dias.filter((d) => d.data >= "2027-02-08" && d.data <= "2027-02-14");
+  const uteis = (r) => semana(r).filter((d) => trabalha(d) && d.horas > 6);
+  assert.ok(uteis(p1).length >= 4);
+  for (const d of uteis(p1)) {
+    assert.equal(d.entradaMin, 450, d.data);
+    assert.equal(d.intervaloFimMin - d.intervaloInicioMin, 60, d.data);
+    assert.ok(d.saidaMin < 18 * 60 - 15, `${d.data}: sai antes do fechamento`);
+  }
+  assert.ok(Math.abs(semana(p1).reduce((t, d) => t + d.horas, 0) - 42) < 0.05, "fecha as 42h");
+  // Sem a opção, o colega do mesmo turno continua até o fechamento.
+  assert.ok(uteis(p2).some((d) => d.saidaMin === 18 * 60));
+});
