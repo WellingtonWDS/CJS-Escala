@@ -1,425 +1,213 @@
-const { baixarCsvLegado } = require("./helpers/csv-legado.cjs");
-const { clicarCalculo } = require("./helpers/calculo.cjs");
-const {
-  respondToDialogs,
-  waitForDialogs,
-  stopDialogResponses,
-} = require("./helpers/dialogs.cjs");
-const { irParaEtapa } = require("./helpers/etapas.cjs");
-const assert = require("node:assert/strict");
-const { readFile } = require("node:fs/promises");
+/* Suíte completa do navegador, em paralelo.
+ *
+ * Cada módulo recebe { browser, baseURL } e abre o próprio contexto (localStorage,
+ * relógio e rotas isolados), então a ordem entre módulos não importa. O processo
+ * principal distribui os módulos entre N processos filhos; cada filho tem o próprio
+ * servidor e o próprio Chromium e roda um módulo por vez, como antes. Os testes são
+ * os mesmos: só deixam de esperar uns pelos outros.
+ *
+ *   node tests/browser.cjs                      todos (BROWSER_WORKERS=4 por padrão)
+ *   node tests/browser.cjs folgas pdf           só os módulos cujo nome contém o texto
+ *   BROWSER_WORKERS=1 node tests/browser.cjs    sequencial, como antes
+ *   BROWSER_TIMEOUT_MS=30000                    espera padrão do Playwright (90 s em paralelo)
+ *
+ * Os módulos mais longos começam primeiro (tempos da última execução em
+ * test-results/browser-tempos.json), para nenhum processo ficar sozinho no fim. */
+const { fork } = require("node:child_process");
+const { readFileSync, writeFileSync, mkdirSync } = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const { chromium } = require("playwright");
 
-(async () => {
-  const { createDevServer } = await import("../scripts/serve.js");
-  const { gerarCsv } = await import("../assets/js/export/csv.js");
-  const server = createDevServer({
-    root: path.resolve(__dirname, "../dist"),
-    auth: false,
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  let browser;
-  try {
-    browser = await chromium.launch({
-      headless: true,
-      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-        ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
-        : {}),
-    });
-    const context = await browser.newContext({
-      timezoneId: "America/Sao_Paulo",
-    });
-    const page = await context.newPage();
-    await page.clock.install({ time: new Date("2026-10-19T12:00:00Z") });
-    // Testa a aplicação sem depender da disponibilidade de fontes e Tailwind externos.
-    await page.route("https://**/*", (route) =>
-      route.request().url().includes("cdn.tailwindcss.com")
-        ? route.fulfill({
-            contentType: "application/javascript",
-            body: "window.tailwind={};",
-          })
-        : route.abort(),
-    );
-    const errors = [],
-      failedAssets = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    page.on("response", (response) => {
-      if (response.url().includes("127.0.0.1") && response.status() >= 400)
-        failedAssets.push(response.url());
-    });
-    await respondToDialogs(page, (dialog) => dialog.dismiss());
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
-    await page.waitForFunction(
-      () => document.getElementById("cfg-mes").options.length === 12,
-    );
-    assert.equal(await page.locator("#cfg-mes").inputValue(), "9");
-    const saved = () =>
-      page.evaluate(() =>
-        JSON.parse(localStorage.getItem("fintria-escala-dp-v2")),
-      );
-    await irParaEtapa(page, "#ciclo-12x36-config");
-    assert.equal(await page.locator("#ciclo-12x36-config").isVisible(), false);
-    for (const type of ["6x1", "5x2", "12x36", "custom"]) {
-      await irParaEtapa(page, `[data-tipo="${type}"]`);
-      await page.locator(`[data-tipo="${type}"]`).click();
-      await waitForDialogs(page);
-      await irParaEtapa(page, "#ciclo-12x36-config");
-      assert.equal(
-        await page.locator("#ciclo-12x36-config").isVisible(),
-        type === "12x36",
-      );
-      await irParaEtapa(page, "#btn-gerar");
-      await clicarCalculo(page, "#btn-gerar");
-      await waitForDialogs(page);
-      await irParaEtapa(page, "#resultado-gerar");
-      assert.match(
-        await page.locator("#resultado-gerar").innerText(),
-        /Escala mensal/,
-      );
-    }
-    console.log(
-      "OK: modelos de escala e carregamento dos módulos na saída de produção",
-    );
-    await irParaEtapa(page, '[data-tipo="5x2"]');
-    await page.locator('[data-tipo="5x2"]').click();
-    await waitForDialogs(page);
-    assert.equal(
-      await page.locator("#importacao-colaboradores").getAttribute("open"),
-      null,
-    );
-    assert.equal(
-      await page.locator("#cadastro-manual-colaboradores").getAttribute("open"),
-      null,
-    );
-    assert.deepEqual(
-      await page
-        .locator("#config-colaboradores > details")
-        .evaluateAll((els) => els.map((el) => el.id)),
-      [
-        "importacao-colaboradores",
-        "cadastro-manual-colaboradores",
-        "importacao-dominio",
-        "importacao-sci",
-      ],
-    );
-    await irParaEtapa(page, "#cadastro-manual-colaboradores > summary");
-    await page.locator("#cadastro-manual-colaboradores > summary").click();
-    await waitForDialogs(page);
-    assert.equal(
-      await page.locator("#cadastro-manual-colaboradores #colab-list").count(),
-      0,
-    );
-    const beforeManual = (await saved()).colaboradores.length;
-    await irParaEtapa(page, "#btn-add-colab");
-    await page.locator("#btn-add-colab").click();
-    await waitForDialogs(page);
-    assert.equal((await saved()).colaboradores.length, beforeManual);
-    await irParaEtapa(page, "#colab-nome");
-    await page.locator("#colab-nome").fill("Pessoa cadastrada");
-    await irParaEtapa(page, "#colab-sexo");
-    await page.locator("#colab-sexo").selectOption("masculino");
-    await irParaEtapa(page, "#colab-cargo");
-    await page.locator("#colab-cargo").fill("Atendente");
-    await irParaEtapa(page, "#colab-horas");
-    await page.locator("#colab-horas").fill("40");
-    assert.equal((await saved()).colaboradores.length, beforeManual);
-    await irParaEtapa(page, "#btn-add-colab");
-    await page.locator("#btn-add-colab").click();
-    await waitForDialogs(page);
-    assert.equal((await saved()).colaboradores.length, beforeManual + 1);
-    assert.equal(await page.locator("#colab-nome").inputValue(), "");
-    assert.equal(await page.locator("#colab-horas").inputValue(), "44");
-    assert.equal(
-      await page.evaluate(() => document.activeElement.id),
-      "colaboradores-cadastrados",
-    );
-    assert.equal(
-      await page
-        .locator('#colab-list [data-field="cargo"]')
-        .last()
-        .inputValue(),
-      "Atendente",
-    );
-    const name = page.locator('[data-field="nome"]').last();
-    await name.fill('Pessoa; "Teste"');
-    await name.dispatchEvent("change");
-    await irParaEtapa(page, "#j-entrada");
-    await page.locator("#j-entrada").fill("07:00");
-    await page.locator("#j-entrada").dispatchEvent("change");
-    await page.reload();
-    await page.waitForFunction(
-      () => document.documentElement.dataset.ready === "true",
-    );
-    assert.equal(await page.locator("#j-entrada").inputValue(), "07:00");
-    assert.equal(
-      await page.locator('[data-field="nome"]').last().inputValue(),
-      'Pessoa; "Teste"',
-    );
-    assert.equal((await saved()).colaboradores.length, 3);
-    console.log(
-      "OK: persistência compatível com a chave e o formato anteriores",
-    );
-    await irParaEtapa(page, "#btn-gerar");
-    await clicarCalculo(page, "#btn-gerar");
-    await waitForDialogs(page);
-    const horariosAntes = (await saved()).escalaGerada.resultado.map((r) =>
-      r.dias.map((d) => [d.data, d.status, d.horas]),
-    );
-    await irParaEtapa(page, "#turnos-config");
-    assert.equal(await page.locator("#turnos-config").isVisible(), false);
-    await irParaEtapa(page, "#tg-turnos");
-    await page.locator("#tg-turnos").check();
-    await irParaEtapa(page, "#turnos-config");
-    assert.equal(await page.locator("#turnos-config").isVisible(), true);
-    await irParaEtapa(page, "#turnos-resumo");
-    assert.match(await page.locator("#turnos-resumo").innerText(), /Turno B/);
-    assert.deepEqual(
-      (await saved()).escalaGerada.resultado.map((r) =>
-        r.dias.map((d) => [d.data, d.status, d.horas]),
-      ),
-      horariosAntes,
-    );
-    assert.ok(
-      (await saved()).escalaGerada.resultado.some((r) =>
-        r.dias.some((d) => d.turno === "B" && d.entradaMin === 840),
-      ),
-    );
-    await irParaEtapa(page, "#entrada-turno-b");
-    await page.locator("#entrada-turno-b").fill("15:00");
-    await page.locator("#entrada-turno-b").dispatchEvent("change");
-    assert.ok(
-      (await saved()).escalaGerada.resultado.some((r) =>
-        r.dias.some((d) => d.turno === "B" && d.entradaMin === 900),
-      ),
-    );
-    await irParaEtapa(page, "#tg-turnos");
-    await page.locator("#tg-turnos").uncheck();
-    assert.ok(
-      (await saved()).escalaGerada.resultado.every((r) =>
-        r.dias.every((d) => d.turno === "A" && d.entradaMin === 420),
-      ),
-    );
-    await irParaEtapa(page, "#tg-turnos");
-    await page.locator("#tg-turnos").check();
-    await irParaEtapa(page, "#entrada-turno-b");
-    await page.locator("#entrada-turno-b").fill("14:00");
-    await page.locator("#entrada-turno-b").dispatchEvent("change");
-    console.log(
-      "OK: toggle aplica turnos imediatamente, mostra grupos e preserva horas/folgas",
-    );
-    await irParaEtapa(page, "#btn-gerar");
-    await clicarCalculo(page, "#btn-gerar");
-    await waitForDialogs(page);
-    await irParaEtapa(page, "#resultado-gerar");
-    assert.match(await page.locator("#resultado-gerar").innerText(), /14:00/);
-    await irParaEtapa(page, "#sec-pec");
-    assert.equal(await page.locator("#btn-simular-pec").count(), 0);
-    assert.equal(await page.locator("#pec-resultado").count(), 0);
-    assert.match(await page.locator("#sec-pec").innerText(), /16\/12\/2027/);
+// "nome", "nome:/" (baseURL com barra no fim, como cada módulo espera) ou
+// "nome@i/n" (parte i de n de um módulo longo, que recebe { parte: [i, n] }).
+const MODULOS = [
+  "browser-principal",
+  "browser-edicao-manual",
+  "browser-previas:/",
+  "browser-ajustes-cobertura:/",
+  "browser-exportar-suporte:/",
+  "browser-regime-preservado:/",
+  "browser-funcionamento-24h:/",
+  "browser-duracao-almoco:/",
+  "browser-replicar-restricoes:/",
+  "browser-restricoes:/",
+  "browser-sexo-nomes",
+  "browser-computo-cct",
+  "browser-pendencias",
+  "browser-etapas",
+  "browser-sci:/",
+  "browser-dominio:/",
+  "browser-conversao:/",
+  "browser-importacao:/",
+  "browser-demo-segmentos@0/3",
+  "browser-demo-segmentos@1/3",
+  "browser-demo-segmentos@2/3",
+  "browser-marca-demo",
+  "browser-seasonal-preview",
+  "browser-seasonal",
+  "browser-theme",
+  "browser-interface",
+  "browser-ajuda-colaboradores:/",
+  "browser-horarios-compensados",
+  "browser-workspace",
+  "browser-calculo-loading",
+  "browser-filtro-funcao",
+  "browser-escala-fixa",
+  "browser-avisos-faixas",
+  "browser-rolagem-estavel",
+  "browser-resumo-folgas",
+  "browser-planejamento-flexivel",
+  "browser-transicao42-stf",
+  "browser-diagnostico-layout",
+  "browser-diagnostico5x2",
+  "browser-horarios-escala",
+  "browser-loading",
+  "browser-dialogs",
+  "browser-tutorial:/",
+  "browser-setores:/",
+  "browser-ec141:/",
+  "browser-open-quota:/",
+  "browser-workspace-results:/",
+  "browser-correcoes-interface:/",
+  "browser-interacoes:/",
+  "browser-dias-fechados:/",
+  "browser-explicacao-busca:/",
+  "browser-redistribuicao-combinada:/",
+  "browser-previa-recolhida:/",
+  "browser-sobre:/",
+  "browser-ajuda:/",
+  "browser-termos:/",
+  "browser-termo-aditivo:/",
+  "browser-conferencia-diagnostico:/",
+  "browser-conversao-layout:/",
+  "browser-revezamento-quinzenal:/",
+  "browser-replicar-horario:/",
+  "browser-margem-act:/",
+  "browser-contratacao:/",
+  "browser-planos:/",
+  "browser-empresas:/",
+  "browser-senha:/",
+  "browser-convites:/",
+  "browser-minha-conta:/",
+  "browser-conta-email:/",
+  "browser-domingos:/",
+  "browser-pdf:/",
+  "browser-fim-semana:/",
+  "browser-feriado-folga:/",
+  "browser-folgas:/",
+  "browser-sabado:/",
+  "browser-feriados:/",
+  "browser-cobertura:/",
+];
 
-    let answers = ["T", {entrada:"08:00",intInicio:"12:00",intFim:"13:00",saida:"17:30"}];
-    await respondToDialogs(page, (dialog) => { const a=answers.shift(); return a === null ? dialog.dismiss() : dialog.accept(a); });
-    await irParaEtapa(page, '[data-ri="0"][data-di="0"]');
-    await page.locator('[data-ri="0"][data-di="0"]').click();
-    await waitForDialogs(page);
-    await page.waitForFunction(
-      () =>
-        JSON.parse(localStorage.getItem("fintria-escala-dp-v2")).escalaGerada
-          .resultado[0].dias[0].horas === 8.5,
-    );
-    await irParaEtapa(page, "#tg-turnos");
-    await page.locator("#tg-turnos").uncheck();
-    await irParaEtapa(page, "#tg-turnos");
-    await page.locator("#tg-turnos").check();
-    assert.equal((await saved()).escalaGerada.resultado[0].dias[0].horas, 8.5);
-    const before = (await saved()).escalaGerada.resultado[0].dias[0];
-    answers = ["T", null];
-    await irParaEtapa(page, '[data-ri="0"][data-di="0"]');
-    await page.locator('[data-ri="0"][data-di="0"]').click();
-    await waitForDialogs(page);
-    assert.deepEqual((await saved()).escalaGerada.resultado[0].dias[0], before);
-    console.log("OK: edição por horários e cancelamento sem alterações");
-    const downloadPromise = page.waitForEvent("download");
-    await irParaEtapa(page, "#btn-gerar");
-    await baixarCsvLegado(page, false);
-    await waitForDialogs(page);
-    const download = await downloadPromise;
-    assert.equal(
-      await readFile(await download.path(), "utf8"),
-      gerarCsv(await saved()),
-    );
-    console.log("OK: download CSV, inclusive nomes com separadores e aspas");
-    await irParaEtapa(page, "#regime-jornada");
-    await page.locator("#regime-jornada").selectOption("definitivo40");
-    assert.equal((await saved()).escalaGerada, null);
-    await irParaEtapa(page, "#resultado-gerar");
-    assert.match(
-      await page.locator("#resultado-gerar").innerText(),
-      /Configuração alterada/,
-    );
-    assert.deepEqual(errors, []);
-    assert.deepEqual(failedAssets, []);
-    console.log(
-      "OK: invalidação da escala e ausência de erros JavaScript/arquivos locais",
-    );
-    await require("./browser-edicao-manual.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-previas.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-ajustes-cobertura.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-exportar-suporte.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-regime-preservado.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-funcionamento-24h.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-duracao-almoco.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-replicar-restricoes.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-restricoes.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-sexo-nomes.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-computo-cct.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-pendencias.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-etapas.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-sci.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-dominio.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-conversao.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-importacao.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-demo-segmentos.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-marca-demo.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-seasonal-preview.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-seasonal.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-theme.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-interface.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-ajuda-colaboradores.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-horarios-compensados.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-workspace.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-calculo-loading.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-filtro-funcao.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-escala-fixa.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-avisos-faixas.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-rolagem-estavel.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-resumo-folgas.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-planejamento-flexivel.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-transicao42-stf.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-diagnostico-layout.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-diagnostico5x2.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-horarios-escala.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}` });
-    await require("./browser-loading.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-dialogs.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}`,
-    });
-    await require("./browser-tutorial.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-setores.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-ec141.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-open-quota.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-workspace-results.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-correcoes-interface.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-interacoes.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-dias-fechados.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-explicacao-busca.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-redistribuicao-combinada.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-previa-recolhida.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-sobre.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-ajuda.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-termos.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-termo-aditivo.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-conferencia-diagnostico.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-conversao-layout.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-revezamento-quinzenal.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-replicar-horario.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-margem-act.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-contratacao.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-planos.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-empresas.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-senha.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-convites.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-minha-conta.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-conta-email.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-domingos.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-pdf.cjs")({ browser, baseURL: `http://127.0.0.1:${server.address().port}/` });
-    await require("./browser-fim-semana.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-feriado-folga.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-folgas.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-sabado.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-feriados.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-    await require("./browser-cobertura.cjs")({
-      browser,
-      baseURL: `http://127.0.0.1:${server.address().port}/`,
-    });
-  } finally {
-    if (browser) await browser.close();
-    await new Promise((resolve) => server.close(resolve));
+if (process.env.BROWSER_WORKER) worker();
+else main();
+
+async function main() {
+  const filtros = process.argv.slice(2);
+  const fila = MODULOS.filter((m) => !filtros.length || filtros.some((f) => m.split(/[:@]/)[0].includes(f)));
+  if (!fila.length) {
+    console.error(`Nenhum módulo corresponde a: ${filtros.join(" ")}`);
+    process.exit(1);
   }
-})().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+  const arqTempos = path.resolve(__dirname, "../test-results/browser-tempos.json");
+  let tempos = {};
+  try { tempos = JSON.parse(readFileSync(arqTempos, "utf8")); } catch {}
+  // Sem histórico, o módulo é tratado como longo (começa cedo).
+  fila.sort((a, b) => (tempos[b] ?? Infinity) - (tempos[a] ?? Infinity));
+  const padrao = Math.max(1, Math.min(4, os.availableParallelism?.() ?? os.cpus().length));
+  const n = Math.max(1, Math.min(Number(process.env.BROWSER_WORKERS) || padrao, fila.length));
+  const inicio = Date.now(), falhas = [];
+  let feitos = 0;
+  console.log(`${fila.length} módulos em ${n} processo(s)`);
+  await Promise.all(Array.from({ length: n }, () => new Promise((resolve, reject) => {
+    const filho = fork(__filename, [], { env: { ...process.env, BROWSER_WORKER: "1", BROWSER_WORKERS_EFETIVOS: String(n) }, stdio: ["ignore", "inherit", "inherit", "ipc"] });
+    let atual = null;
+    const proximo = () => {
+      atual = fila.shift();
+      if (atual) filho.send({ modulo: atual });
+      else filho.send({ fim: true });
+    };
+    filho.on("message", (msg) => {
+      if (msg.pronto) return proximo();
+      feitos++;
+      tempos[msg.modulo] = msg.ms;
+      const nome = msg.modulo.split(":")[0].replace(/@(\d+)\/(\d+)$/, (_, i, n) => ` (parte ${+i + 1}/${n})`);
+      const saida = msg.saida.trimEnd();
+      if (msg.ok) console.log(`${saida ? saida + "\n" : ""}[${feitos}] PASS ${nome} (${(msg.ms / 1000).toFixed(1)}s)`);
+      else {
+        falhas.push(nome);
+        console.log(`${saida ? saida + "\n" : ""}[${feitos}] FAIL ${nome} (${(msg.ms / 1000).toFixed(1)}s)\n${msg.erro}`);
+      }
+      proximo();
+    });
+    filho.on("exit", (code) => {
+      if (atual && code !== 0) {
+        falhas.push(atual.split(":")[0]);
+        console.log(`FAIL ${atual.split(":")[0]}: processo encerrado (código ${code})`);
+      }
+      resolve();
+    });
+    filho.on("error", reject);
+  })));
+  try { mkdirSync(path.dirname(arqTempos), { recursive: true }); writeFileSync(arqTempos, JSON.stringify(tempos, null, 1)); } catch {}
+  const total = ((Date.now() - inicio) / 1000).toFixed(0);
+  if (falhas.length) {
+    console.log(`\n${falhas.length} módulo(s) falharam em ${total}s: ${falhas.join(" ")}`);
+    process.exitCode = 1;
+  } else console.log(`\nTodos os ${feitos} módulos passaram em ${total}s`);
+}
+
+async function worker() {
+  const { chromium } = require("playwright");
+  const { createDevServer } = await import("../scripts/serve.js");
+  const server = createDevServer({ root: path.resolve(__dirname, "../dist"), auth: false });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
+  });
+  // Em paralelo, os Chromium disputam as CPUs e o cálculo da proposta (Web Worker da
+  // página) pode passar dos 30 s padrão do Playwright. Só a espera padrão aumenta:
+  // as asserções e os tempos explícitos de cada teste continuam os mesmos.
+  const espera = Number(process.env.BROWSER_TIMEOUT_MS) || (Number(process.env.BROWSER_WORKERS_EFETIVOS) > 1 ? 90000 : 30000);
+  const novoContexto = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => {
+    const contexto = await novoContexto(...args);
+    contexto.setDefaultTimeout(espera);
+    return contexto;
+  };
+  const novaPagina = browser.newPage.bind(browser);
+  browser.newPage = async (...args) => {
+    const pagina = await novaPagina(...args);
+    pagina.context().setDefaultTimeout(espera);
+    return pagina;
+  };
+  const base = `http://127.0.0.1:${server.address().port}`;
+  // A saída de cada módulo é guardada e impressa junta, sem misturar com os outros processos.
+  let saida = [];
+  const capturar = (...args) => saida.push(args.map((a) => (typeof a === "string" ? a : require("node:util").inspect(a))).join(" "));
+  console.log = capturar;
+  console.info = capturar;
+  console.warn = capturar;
+  process.on("message", async (msg) => {
+    if (msg.fim) {
+      await browser.close();
+      await new Promise((resolve) => server.close(resolve));
+      process.disconnect();
+      return;
+    }
+    const [nome, sufixo = ""] = msg.modulo.split(":");
+    const [arq, fatia] = nome.split("@");
+    const parte = fatia ? fatia.split("/").map(Number) : undefined;
+    const t = Date.now();
+    saida = [];
+    try {
+      await require(`./${arq}.cjs`)({ browser, baseURL: base + sufixo, ...(parte ? { parte } : {}) });
+      process.send({ modulo: msg.modulo, ok: true, ms: Date.now() - t, saida: saida.join("\n") });
+    } catch (error) {
+      process.send({ modulo: msg.modulo, ok: false, ms: Date.now() - t, saida: saida.join("\n"), erro: error?.stack || String(error) });
+    }
+  });
+  process.send({ pronto: true });
+}

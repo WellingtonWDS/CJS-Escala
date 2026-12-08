@@ -8,4 +8,9 @@ async function clicarCalculo(page, seletor) {
   await page.waitForFunction(() => !document.querySelector('#btn-gerar[aria-busy="true"], #btn-converter[aria-busy="true"]'));
   await page.locator('[data-loading-overlay][open]').waitFor({state:'hidden'});
 }
-module.exports = { clicarCalculo };
+// Espera a tela ficar livre: nenhuma operação em andamento (aria-busy) e o overlay fechado.
+async function aguardarOcioso(page) {
+  await page.waitForFunction(() => ![...document.querySelectorAll('[aria-busy="true"]')].some((el) => !el.closest('[data-loading-overlay]')));
+  await page.locator('[data-loading-overlay][open]').waitFor({ state: 'hidden' });
+}
+module.exports = { clicarCalculo, aguardarOcioso };

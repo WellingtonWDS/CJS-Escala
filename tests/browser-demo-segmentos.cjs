@@ -1,6 +1,7 @@
 const { clicarCalculo } = require("./helpers/calculo.cjs");
 const assert = require('node:assert/strict');
-module.exports = async ({browser,baseURL}) => {
+// parte = [i, n]: roda só os modelos i, i+n, i+2n… (a suíte divide os 11 modelos entre processos).
+module.exports = async ({browser,baseURL,parte=[0,1]}) => {
  const {criarCenariosSegmentos}=await import('../database/demo/segmentos.mjs');
  const context=await browser.newContext({timezoneId:'America/Sao_Paulo'});
  try{
@@ -10,7 +11,9 @@ module.exports = async ({browser,baseURL}) => {
   await page.clock.install({time:new Date('2026-10-27T12:00:00Z')});
   await page.goto(baseURL);
   await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');
-  for(const empresa of criarCenariosSegmentos()) for(const modelo of empresa.drafts){
+  const modelos=criarCenariosSegmentos().flatMap(empresa=>empresa.drafts.map(modelo=>({empresa,modelo}))).filter((_,i)=>i%parte[1]===parte[0]);
+  assert.ok(modelos.length);
+  for(const {empresa,modelo} of modelos){
    await page.evaluate(s=>localStorage.setItem('fintria-escala-dp-v2',JSON.stringify(s)),modelo.state);
    await page.goto(baseURL);
    await page.waitForFunction(()=>document.documentElement.dataset.ready==='true');
@@ -33,6 +36,6 @@ module.exports = async ({browser,baseURL}) => {
    }
   }
   assert.deepEqual(erros,[]);
-  console.log('OK: 11 modelos DEMO completos em navegador: geração atual, propostas comerciais/rurais/padaria, insuficiência e 12×36 misto com administrativo.');
+  console.log(`OK: ${modelos.length} modelo(s) DEMO${parte[1]>1?` (parte ${parte[0]+1} de ${parte[1]})`:''}`+' completos em navegador: geração atual, propostas comerciais/rurais/padaria, insuficiência e 12×36 misto com administrativo.');
  }finally{await context.close();}
 };

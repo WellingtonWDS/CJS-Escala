@@ -853,6 +853,16 @@ npm run test:browser
 
 Os testes de regressão importam os módulos reais. O teste de navegador prepara e serve a saída de produção e verifica modelos de escala, edição, persistência, turnos, comparativo, invalidação e download CSV. O CSS Tailwind é compilado localmente no build e servido pela aplicação. As fontes externas ficam bloqueadas nos testes, que usam o fallback do sistema; isso não comprova a disponibilidade do Google Fonts. A suíte inclui oito etapas em 320/375/768/1440 px, contraste do cabeçalho, impressão e login móvel.
 
+A suíte de navegador roda em paralelo: `tests/browser.cjs` distribui os módulos `tests/browser-*.cjs` entre processos filhos, cada um com o próprio servidor e o próprio Chromium. Cada módulo abre o próprio contexto (armazenamento, relógio e rotas isolados), então os testes são os mesmos da execução sequencial; só deixam de esperar uns pelos outros. Os mais longos começam primeiro, pelos tempos da última execução (`test-results/browser-tempos.json`, fora do versionamento), e um módulo longo pode ser dividido em partes (`"nome@i/n"`, ex.: os modelos DEMO). A saída de cada módulo aparece junta, e uma falha não interrompe os demais: o resumo final lista todos os que falharam.
+
+```sh
+npm run test:browser                          # todos, até 4 processos (um por CPU)
+BROWSER_WORKERS=1 npm run test:browser        # sequencial, como antes
+node tests/browser.cjs folgas pdf             # só os módulos cujo nome contém o texto (requer build)
+```
+
+Não use mais processos que CPUs. Os cálculos da proposta rodam num Web Worker da página e, com os navegadores disputando as CPUs, um cálculo pode passar dos 30 s padrão do Playwright. Por isso, em paralelo, a espera padrão de cada ação sobe para 90 s (`BROWSER_TIMEOUT_MS` muda esse valor). As asserções e os tempos explícitos dos testes continuam os mesmos.
+
 Para usar um Chromium já instalado:
 
 ```sh

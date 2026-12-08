@@ -1,4 +1,4 @@
-const { clicarCalculo } = require("./helpers/calculo.cjs");
+const { clicarCalculo, aguardarOcioso } = require("./helpers/calculo.cjs");
 const assert = require("node:assert/strict");
 const { irParaEtapa } = require("./helpers/etapas.cjs");
 module.exports = async function ({ browser, baseURL }) {
@@ -243,6 +243,7 @@ module.exports = async function ({ browser, baseURL }) {
     );
     assert.match(await page.locator("#conversao-comparacao").textContent(), /habilitado cobrindo outra função/);
     // A stale proposal cannot be optimized again.
+    await aguardarOcioso(page);
     await irParaEtapa(page, "#tg-cobertura");
     await page.locator("#tg-cobertura").uncheck();
     await irParaEtapa(page, "#btn-converter");
@@ -289,9 +290,15 @@ module.exports = async function ({ browser, baseURL }) {
       },
     );
     await painel.locator("[data-ajuste-buscar]").click();
-    await irParaEtapa(page, "#colab-list");
-    await page.locator('[data-field="nome"]').first().fill("Caixa revisado");
-    await page.locator('[data-field="nome"]').first().dispatchEvent("change");
+    // A busca fica presa no carregamento do Worker até liberarEdicao(). Com a busca em
+    // andamento, o overlay cobre a tela após 180 ms; a edição vai direto ao campo, sem
+    // depender de clicar antes do overlay (o que falhava com a máquina carregada).
+    await page.locator('[data-field="nome"]').first().evaluate((el) => {
+      el.value = "Caixa revisado";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    assert.equal((await saved()).colaboradores[0].nome, "Caixa revisado");
     liberarEdicao();
     await page.unroute("**/assets/js/workers/ajustes-cobertura.js");
     await page.waitForFunction(() => window.__ajusteMensagens > 0);
