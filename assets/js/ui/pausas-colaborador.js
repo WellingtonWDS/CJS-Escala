@@ -31,7 +31,7 @@ export function camposPausas(c, state) {
     </select></label>
     ${m === "proprias" ? `<div class="space-y-2">${linhas || '<p class="text-xs text-slate-500">Nenhuma pausa informada.</p>'}</div>
     <button type="button" data-pausa-colab-adicionar class="text-sm font-semibold text-fintria-azul underline">+ Adicionar pausa</button>` : ""}
-    <p class="text-xs text-slate-500">Horários próprios substituem as pausas da aba Jornada, inclusive os dias da semana: para tirar uma pausa de algum dia (ex.: sábado), desmarque o dia aqui. Se as pausas contam ou não como trabalho é definido na aba Jornada e vale para todos.</p>
+    <p class="text-xs text-slate-500">Horários próprios retratam o horário de hoje: valem para a escala atual (e para a carga calculada pelos horários). Na proposta 5×2, valem as pausas da aba Jornada, com os dias e “Quem faz” marcados lá. Se as pausas contam ou não como trabalho é definido na aba Jornada e vale para todos.</p>
   </div></details>`;
 }
 

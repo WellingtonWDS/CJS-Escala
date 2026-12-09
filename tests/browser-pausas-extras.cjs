@@ -93,13 +93,15 @@ module.exports = async function ({ browser, baseURL }) {
     await linha.locator('label[title="Dom"]').click();
     await linha.locator('label[title="Sáb"]').click();
     assert.equal((await salvo()).pausasExtras[0].dias, undefined, "todos os dias de novo");
-    // Pessoa 2 tem horários próprios: aviso na Jornada e fora da lista de quem faz.
-    assert.match(await page.locator("#pausas-extras-proprias").textContent(), /Pessoa 2 tem horários próprios de pausa/);
+    // Pessoa 2 tem horários próprios: valem só na escala atual (aviso); na proposta, ela
+    // participa das pausas da Jornada normalmente.
+    assert.match(await page.locator("#pausas-extras-proprias").textContent(), /Pessoa 2 tem horários próprios de pausa .*só para a escala atual/);
     await linha.locator("[data-pausa-quem] summary").click();
-    assert.equal(await linha.locator('[data-pausa-quem-colab="2"]').isDisabled(), true);
+    assert.equal(await linha.locator('[data-pausa-quem-colab="2"]').isDisabled(), false);
     await linha.locator('[data-pausa-quem-colab="1"]').uncheck();
-    assert.deepEqual((await salvo()).pausasExtras[0].colaboradores, [3]);
-    assert.match(await linha.locator("[data-pausa-quem] summary").textContent(), /Quem faz: Pessoa 3$/);
+    assert.deepEqual((await salvo()).pausasExtras[0].colaboradores, [2, 3]);
+    assert.match(await linha.locator("[data-pausa-quem] summary").textContent(), /Quem faz: Pessoa 2, Pessoa 3$/);
+    await linha.locator('[data-pausa-quem-colab="2"]').uncheck();
     await linha.locator('[data-pausa-quem-colab="3"]').click();
     assert.equal(await linha.locator('[data-pausa-quem-colab="3"]').isChecked(), true, "ao menos uma pessoa");
     assert.deepEqual((await salvo()).pausasExtras[0].colaboradores, [3]);

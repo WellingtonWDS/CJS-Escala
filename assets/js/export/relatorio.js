@@ -169,7 +169,8 @@ export function prepararRelatorio(
             Array.isArray(p.colaboradores) && p.colaboradores.length ? `${p.colaboradores.length} colaborador(es)` : ""].filter(Boolean);
           return `${p.inicio} (${detalhes.join(", ")})`;
         });
-      const proprias = (config.colaboradores || []).some((c) => Array.isArray(c.pausasExtras) && c.pausasExtras.length && !c.semPausasExtras);
+      // Horários próprios (aba Configuração) valem só para a escala atual.
+      const proprias = !proposta && (config.colaboradores || []).some((c) => Array.isArray(c.pausasExtras) && c.pausasExtras.length && !c.semPausasExtras);
       return proprias ? [...lista, "horários próprios de alguns colaboradores"] : lista;
     })(),
     pausasForaDaJornada: pausasForaDaJornada(config),

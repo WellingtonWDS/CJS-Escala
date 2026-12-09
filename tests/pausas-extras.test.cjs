@@ -67,17 +67,26 @@ test("relatórios: pausas na coluna Intervalo, nota dos PDFs e coluna no CSV", (
   assert.match(csv, /09:30–09:45/);
 });
 
-test("pausas próprias do colaborador (aba Configuração) substituem as da empresa", () => {
+test("pausas próprias do colaborador (aba Configuração) valem na escala atual; na proposta, vale a Jornada", () => {
   const empresa = { pausasExtras: [{ inicio: "09:30", duracao: 15 }] };
   assert.deepEqual(px.pausasConfiguradas(empresa, { pausasExtras: [{ inicio: "10:00", duracao: 10 }, { inicio: "16:00", duracao: 20 }] }), [[600, 610], [960, 980]]);
   assert.deepEqual(px.pausasConfiguradas(empresa, { pausasExtras: [] }), [], "lista própria vazia: sem pausas");
   assert.deepEqual(px.pausasConfiguradas({}, { pausasExtras: [{ inicio: "10:00", duracao: 15 }] }), [[600, 615]], "vale mesmo sem pausas da empresa");
   const s = loja(true);
   s.colaboradores[0].pausasExtras = [{ inicio: "10:00", duracao: 10 }];
-  const e = converter(s, op).proposta.config.escalaGerada;
-  const p1 = e.resultado.find((r) => r.colaborador.id === 1);
-  assert.ok(p1.dias.filter(trabalha).every((d) => !px.textoPausasDoDia(d).includes("09:30")));
-  assert.ok(p1.dias.filter(trabalha).some((d) => px.textoPausasDoDia(d) === "10:00–10:10"));
+  const r = converter(s, op);
+  // Escala atual: o horário próprio de hoje.
+  const atual = r.origem.escala.resultado.find((x) => x.colaborador.id === 1);
+  assert.ok(atual.dias.filter(trabalha).every((d) => !px.textoPausasDoDia(d).includes("09:30")));
+  assert.ok(atual.dias.filter(trabalha).some((d) => px.textoPausasDoDia(d) === "10:00–10:10"));
+  // Proposta 5×2: a aba Jornada se sobrepõe à Configuração.
+  const proposta = r.proposta.config.escalaGerada.resultado.find((x) => x.colaborador.id === 1);
+  assert.ok(proposta.dias.filter(trabalha).every((d) => !px.textoPausasDoDia(d).includes("10:00")));
+  assert.ok(proposta.dias.filter(trabalha).some((d) => px.textoPausasDoDia(d).includes("09:30–09:45")));
+  assert.deepEqual(px.pausasConfiguradas({ ...empresa, aplicarProposta5x2: true }, { pausasExtras: [{ inicio: "10:00", duracao: 10 }] }), [[570, 585]]);
+  // Jornada sem pausa no sábado: nenhuma pausa no sábado da proposta, mesmo com horário próprio.
+  assert.deepEqual(px.pausasConfiguradas({ pausasExtras: [{ inicio: "09:30", duracao: 15, dias: [1, 2, 3, 4, 5] }], aplicarProposta5x2: true },
+    { pausasExtras: [{ inicio: "09:30", duracao: 15 }] }, 6), []);
 });
 
 test("pausas que não contam como trabalho: a saída avança; com funcionamento rígido o almoço diminui antes", () => {
@@ -165,8 +174,10 @@ test("proposta com pausas fora da jornada: todas as pausas visíveis e saída at
     ],
   });
   const horarios = [["08:30", "15:00"], ["08:45", "15:15"], ["09:00", "15:30"]];
-  s.colaboradores = horarios.map(([m, t], i) => ({ id: i + 1, nome: `V${i + 1}`, sexo: "feminino", cargo: "Vendas", horasSemana: 44,
-    pausasExtras: [{ inicio: m, duracao: 15 }, { inicio: t, duracao: 15 }] }));
+  // Pausas de cada uma na aba Jornada ("Quem faz"); o horário próprio de hoje (10:00) não vale na proposta.
+  s.colaboradores = horarios.map((_, i) => ({ id: i + 1, nome: `V${i + 1}`, sexo: "feminino", cargo: "Vendas", horasSemana: 44,
+    pausasExtras: [{ inicio: "10:00", duracao: 15 }] }));
+  s.pausasExtras = horarios.flatMap(([m, t], i) => [{ inicio: m, duracao: 15, colaboradores: [i + 1] }, { inicio: t, duracao: 15, colaboradores: [i + 1] }]);
   const r = converter(s, { periodo: "2026-12", fase: "transicao42", folgas: "distribuir", prioridade: "carga", ajusteCarga: "intervalo", consecutiva: 0 });
   const dias = r.proposta.config.escalaGerada.resultado.flatMap((p) => p.dias).filter(trabalha);
   assert.ok(dias.length);

@@ -42,12 +42,14 @@ export function textoDiasPausa(p) {
 }
 
 /** Pausas configuradas para o colaborador, em minutos do dia: [[início, fim], ...].
- * Horários próprios (aba Configuração, no colaborador) substituem os da empresa; das
- * pausas da empresa, valem as marcadas para toda a equipe ou para ele. Com o dia da
- * semana, só as pausas desse dia. */
+ * Escala atual: horários próprios (aba Configuração, no colaborador), que retratam o
+ * horário de hoje, substituem os da empresa. Proposta 5×2: vale a aba Jornada, que se
+ * sobrepõe à Configuração (os horários próprios ficam só na escala atual). Das pausas da
+ * empresa, valem as marcadas para toda a equipe ou para ele. Com o dia da semana, só as
+ * pausas desse dia (ex.: sem pausa marcada para o sábado, nenhuma pausa no sábado). */
 export function pausasConfiguradas(config, colaborador, weekday = null) {
   if (colaborador?.semPausasExtras) return [];
-  const lista = Array.isArray(colaborador?.pausasExtras) ? colaborador.pausasExtras
+  const lista = Array.isArray(colaborador?.pausasExtras) && !config?.aplicarProposta5x2 ? colaborador.pausasExtras
     : Array.isArray(config?.pausasExtras) ? config.pausasExtras.filter((p) => pausaDoColaborador(p, colaborador)) : [];
   return lista
     .filter((p) => weekday == null || !diasDaPausa(p) || diasDaPausa(p).includes(Number(weekday)))
