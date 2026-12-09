@@ -1,5 +1,5 @@
 import { escapeHtml } from "../shared/formatacao.js";
-import { camposDiasPausa, marcarDiaPausa, camposQuemFaz, marcarQuemFaz, textoQuemFaz } from "./pausas-campos.js";
+import { camposDiasPausa, marcarDiaPausa, camposQuemFaz, marcarQuemFaz, textoQuemFaz, avisoPausasProprias } from "./pausas-campos.js";
 import { atualizarPerfilDominio } from "../import/dominio.js";
 import { timeToMin, addDays, formatDateBR } from "../domain/datas-horas.js";
 import { DIAS_SEMANA } from "../config/regras-jornada.js";
@@ -266,6 +266,11 @@ export function createJornadaFolgasUI({
       invalidarEscala(); saveState();
     };
     const duracoes = [5, 10, 15, 20, 30];
+    const aviso = document.getElementById("pausas-extras-proprias");
+    if (aviso) {
+      aviso.textContent = avisoPausasProprias(state.colaboradores);
+      aviso.hidden = !aviso.textContent;
+    }
     lista.innerHTML = state.pausasExtras.map((p, i) => `<div class="pausa-linha" data-pausa-extra="${i}"><div class="flex flex-wrap items-end gap-2">
       <label class="text-xs font-semibold text-fintria-navySoft">Começa às<input type="time" data-pausa-campo="inicio" value="${escapeHtml(p.inicio || "")}" class="mt-1 block px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white"></label>
       <label class="text-xs font-semibold text-fintria-navySoft">Duração<select data-pausa-campo="duracao" class="mt-1 block px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white">${duracoes.map((m) => `<option value="${m}"${Number(p.duracao) === m ? " selected" : ""}>${m} min</option>`).join("")}</select></label>
