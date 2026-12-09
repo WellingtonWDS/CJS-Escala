@@ -158,7 +158,7 @@ function horario(config, c, base, modelo, inicio, funcao, conferirJanela=true, p
   const pInicio = inicio + Math.max(0, Math.min(distancia, duracao - pausa));
   let saida = inicio + duracao;
   // Pausas fora da jornada (aba Jornada): a saída avança o tempo delas.
-  const pausasCfg = pausasConfiguradas(config, c);
+  const pausasCfg = pausasConfiguradas(config, c, base.weekday);
   const pausasFora = pausasCfg.length > 0 && pausasForaDaJornada(config);
   if (pausasFora)
     saida += minutosPausasDoDia({ ...base, status: "T", entradaMin: inicio, saidaMin: saida, intervaloMin: pausa,

@@ -10,6 +10,7 @@ import {
   timeToMin,
 } from "../domain/datas-horas.js";
 import { dataValida } from "../domain/ec141.js";
+import { pausasConfiguradas, pausasForaDaJornada, minutosPausasDoDia } from "../domain/pausas-extras.js";
 import { createDefaultState } from "../state/store.js";
 export const texto = (value) => String(value ?? "").trim();
 const norm = (value) =>
@@ -179,10 +180,23 @@ export function atualizarPerfilDominio(c, config) {
         h.status === "compensado") ||
       (h.status === "trabalho" && jornadaValidaEstrutural(h.jornada)),
   );
+  // Pausas que não contam como trabalho (aba Jornada) saem da carga calculada pelos
+  // horários, em cada dia da semana em que a pessoa as faz.
+  const pausasFora = !!config && p.tipo === "semanal" && pausasForaDaJornada(config);
+  const minutosPausas = (h) => {
+    if (!pausasFora || h.status !== "trabalho") return 0;
+    const key = Object.keys(p.semana).find((k) => p.semana[k] === h);
+    const j = normalizarJornada(h.jornada), cfg = j ? pausasConfiguradas(config, c, Number(key)) : [];
+    if (!cfg.length) return 0;
+    return minutosPausasDoDia({ status: "T", entradaMin: j.entrada, saidaMin: j.saida, intervaloMin: j.intervalo,
+      intervaloInicioMin: j.intervalo ? j.intInicio : null, intervaloFimMin: j.intervalo ? j.intFim : null, pausasExtrasCfg: cfg });
+  };
+  p.minutosPausasForaSemana = pausasFora ? entradas.reduce((s, h) => s + minutosPausas(h), 0) : 0;
+  if (!p.minutosPausasForaSemana) delete p.minutosPausasForaSemana;
   p.horasCalculadas = completos
     ? Math.round(
         entradas.reduce(
-          (s, h) => s + (h.status === "trabalho" ? h.horas : 0),
+          (s, h) => s + (h.status === "trabalho" ? h.horas - minutosPausas(h) / 60 : 0),
           0,
         ) *
           (p.tipo === "ciclo" ? 7 / entradas.length : 1) *

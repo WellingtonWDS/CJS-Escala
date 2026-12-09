@@ -1,5 +1,6 @@
 import { minToTime, timeToMin } from "./datas-horas.js";
 import { intervaloMinimo } from "./ec141.js";
+import { pausasPerdidasPeloAlmoco } from "./pausas-extras.js";
 
 /** Janelas de início do almoço cadastradas na aba Jornada (minutos do dia).
  * Uma janela pode cruzar a meia-noite (ex.: 23:00–02:00, turno noturno). */
@@ -124,8 +125,12 @@ export function ajustarIntervaloDaProposta(d, config) {
   if (!Number.isFinite(d.intervaloInicioMin)) return;
   // Início na grade de 15 min (ex.: 13:00 e não 13:06, herdado da distância até a entrada).
   const grade = iniciosIntervalo(d, config), desejado = d.intervaloInicioMin;
+  // O mais próximo que não tire pausas do dia (ex.: almoço encostado no café da tarde).
+  const perdidas = pausasPerdidasPeloAlmoco(d);
+  const serve = (q) => pausasPerdidasPeloAlmoco({ ...d, intervaloInicioMin: q, intervaloFimMin: q + d.intervaloMin }) <= perdidas;
+  const opcoes = grade.filter(serve).sort((a, b) => Math.abs(a - desejado) - Math.abs(b - desejado) || a - b);
   const pausa = grade.length
-    ? grade.reduce((m, q) => (Math.abs(q - desejado) < Math.abs(m - desejado) ? q : m))
+    ? opcoes.length ? opcoes[0] : null
     : inicioIntervaloMaisProximo(d, config, desejado);
   if (pausa == null || pausa === d.intervaloInicioMin) return;
   d.intervaloInicioMin = pausa;

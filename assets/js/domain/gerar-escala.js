@@ -1,7 +1,7 @@
-import { pausasConfiguradas, pausasForaDaJornada, minutosPausasDoDia } from "./pausas-extras.js";
-import { planejamento5x2, pausaMinimaPlanejada, funcionamentoDoDia } from "./janelas-planejamento.js";
+import { pausasConfiguradas, pausasForaDaJornada, minutosPausasDoDia, afastarAlmocoDasPausas } from "./pausas-extras.js";
+import { planejamento5x2, pausaMinimaPlanejada, funcionamentoDoDia, margensForaHorario } from "./janelas-planejamento.js";
 import { analisarRateioSemanal } from "./rateio-semanal.js";
-import { ajustarIntervaloDaProposta } from "./politica-intervalo.js";
+import { ajustarIntervaloDaProposta, iniciosIntervalo } from "./politica-intervalo.js";
 import { apurarSemana } from "./resumo-semanal.js";
 import { janelaDaProposta } from "./janela-proposta.js";
 import { contextoModelo, escalaFixa, conferirSuporteFixo, colaboradorRecorrente } from "./modelo-escala.js";
@@ -487,7 +487,7 @@ export function createGerador(state, jornada, feriados, validacao) {
   function atualizarHorarioEfetivo(d) {
     const c = state.colaboradores.find((c) => c.id === d.colaboradorId);
     // Pausas além do almoço (aba Jornada): guardadas no dia para a cobertura e os relatórios.
-    const pausas = pausasConfiguradas(state, c);
+    const pausas = pausasConfiguradas(state, c, d.weekday);
     if (pausas.length) d.pausasExtrasCfg = pausas;
     else delete d.pausasExtrasCfg;
     if (pausas.length && pausasForaDaJornada(state)) d.pausasNaoComputadas = true;
@@ -548,6 +548,12 @@ export function createGerador(state, jornada, feriados, validacao) {
     let intervalo = calcularPausaEfetiva(d, j, { centralizar: !!state.aplicarProposta5x2 });
     d.intervaloInicioMin = intervalo?.inicio ?? null;
     d.intervaloFimMin = intervalo?.fim ?? null;
+    // Na proposta, o almoço não cobre nem encosta nas pausas do colaborador (ex.: almoço
+    // das 14h às 15h com pausa às 15h): vai para o início permitido mais próximo.
+    const afastar = () => {
+      if (state.aplicarProposta5x2 && !d.ajusteManual) afastarAlmocoDasPausas(d, iniciosIntervalo(d, state));
+    };
+    afastar();
     // Pausas fora da jornada (aba Jornada): não contam como trabalho, então a saída
     // avança o tempo delas. Na proposta com funcionamento rígido, o almoço diminui antes
     // (até o mínimo legal). O horário importado da escala atual fica como declarado.
@@ -567,9 +573,25 @@ export function createGerador(state, jornada, feriados, validacao) {
             intervalo = calcularPausaEfetiva(d, j, { centralizar: true });
             d.intervaloInicioMin = intervalo?.inicio ?? null;
             d.intervaloFimMin = intervalo?.fim ?? null;
+            afastar();
           }
         }
-        d.saidaMin += minutosPausasDoDia(d);
+        let saida = d.saidaMin + minutosPausasDoDia(d);
+        // A saída não passa do fechamento (mais a margem de atividades fora do horário):
+        // o que não cabe sai das horas do dia, e a falta aparece na carga da semana.
+        const funcionamento = state.aplicarProposta5x2 && funcionamentoDoDia(state, d.weekday, c);
+        if (funcionamento && Number.isFinite(funcionamento.saida)) {
+          let fecha = funcionamento.saida + margensForaHorario(state, c).depois;
+          while (fecha < d.entradaMin) fecha += 1440;
+          const excesso = saida - Math.max(fecha, d.saidaMin);
+          if (excesso > 0) {
+            d.horas = Math.round((d.horas - excesso / 60) * 100) / 100;
+            if (Number.isFinite(d.horasPrevistas)) d.horasPrevistas = d.horas;
+            d.pausasAteFechamento = excesso;
+            saida -= excesso;
+          }
+        }
+        d.saidaMin = saida;
       }
     }
     Object.assign(d, apurarComputoCCT(state, d));

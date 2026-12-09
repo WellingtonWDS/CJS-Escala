@@ -1,5 +1,5 @@
 import { descricaoFuncoes, coberturaOutraFuncao } from "../shared/funcoes-horarios.js";
-import { pausasConfiguradas, pausasForaDaJornada, textoPausasDoDia } from "../domain/pausas-extras.js";
+import { pausasConfiguradas, pausasForaDaJornada, textoPausasDoDia, textoDiasPausa } from "../domain/pausas-extras.js";
 import { resumoFolguista } from "../domain/folguista.js";
 import { configDaEscala } from "../domain/contexto-escala.js";
 import { diasDoModelo, ocorrenciasDoModelo } from "../domain/modelo-escala.js";
@@ -11,6 +11,7 @@ import {
   horarioComDia,
   dateFromKey,
   formatDateBR,
+  timeToMin,
 } from "../domain/datas-horas.js";
 export const nomeArquivo = (v) =>
   String(v || "sem-nome")
@@ -161,7 +162,13 @@ export function prepararRelatorio(
     // Pausas além do almoço (aba Jornada), para a nota dos relatórios em PDF.
     // Com horários próprios de alguém (aba Configuração), a nota cita "horários próprios".
     pausasExtras: (() => {
-      const lista = pausasConfiguradas(config, null).map(([a, b]) => `${horarioComDia(a)} (${b - a} min)`);
+      const validos = new Set(pausasConfiguradas(config, null).map(([a, b]) => `${a}|${b - a}`));
+      const lista = (config.pausasExtras || []).filter((p) => validos.has(`${timeToMin(p.inicio)}|${Math.round(Number(p.duracao) || 0)}`))
+        .map((p) => {
+          const detalhes = [`${Math.round(Number(p.duracao))} min`, textoDiasPausa(p),
+            Array.isArray(p.colaboradores) && p.colaboradores.length ? `${p.colaboradores.length} colaborador(es)` : ""].filter(Boolean);
+          return `${p.inicio} (${detalhes.join(", ")})`;
+        });
       const proprias = (config.colaboradores || []).some((c) => Array.isArray(c.pausasExtras) && c.pausasExtras.length && !c.semPausasExtras);
       return proprias ? [...lista, "horários próprios de alguns colaboradores"] : lista;
     })(),

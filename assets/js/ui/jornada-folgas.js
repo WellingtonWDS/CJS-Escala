@@ -1,4 +1,6 @@
 import { escapeHtml } from "../shared/formatacao.js";
+import { camposDiasPausa, marcarDiaPausa, camposQuemFaz, marcarQuemFaz, textoQuemFaz } from "./pausas-campos.js";
+import { atualizarPerfilDominio } from "../import/dominio.js";
 import { timeToMin, addDays, formatDateBR } from "../domain/datas-horas.js";
 import { DIAS_SEMANA } from "../config/regras-jornada.js";
 
@@ -258,18 +260,36 @@ export function createJornadaFolgasUI({
       new Observer((itens) => { if (itens.some((i) => i.isIntersecting)) renderPausasExtras(); }).observe(document.getElementById("pausas-extras"));
     }
     if (!Array.isArray(state.pausasExtras)) state.pausasExtras = [];
-    const salvar = () => { invalidarEscala(); saveState(); };
+    // A carga calculada pelos horários do colaborador desconta as pausas fora da jornada.
+    const salvar = () => {
+      for (const c of state.colaboradores) if (c.quadroDominio) atualizarPerfilDominio(c, state);
+      invalidarEscala(); saveState();
+    };
     const duracoes = [5, 10, 15, 20, 30];
-    lista.innerHTML = state.pausasExtras.map((p, i) => `<div class="flex flex-wrap items-end gap-2" data-pausa-extra="${i}">
+    lista.innerHTML = state.pausasExtras.map((p, i) => `<div class="pausa-linha" data-pausa-extra="${i}"><div class="flex flex-wrap items-end gap-2">
       <label class="text-xs font-semibold text-fintria-navySoft">Começa às<input type="time" data-pausa-campo="inicio" value="${escapeHtml(p.inicio || "")}" class="mt-1 block px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white"></label>
       <label class="text-xs font-semibold text-fintria-navySoft">Duração<select data-pausa-campo="duracao" class="mt-1 block px-2.5 py-2 border border-slate-300 rounded-md text-sm bg-white">${duracoes.map((m) => `<option value="${m}"${Number(p.duracao) === m ? " selected" : ""}>${m} min</option>`).join("")}</select></label>
-      <button type="button" data-pausa-remover="${i}" class="text-sm text-red-700 underline pb-2" aria-label="Remover pausa ${i + 1}">Remover</button></div>`).join("");
+      ${camposDiasPausa(p, `Pausa ${i + 1}`)}
+      <button type="button" data-pausa-remover="${i}" class="text-sm text-red-700 underline pb-2" aria-label="Remover pausa ${i + 1}">Remover</button></div>
+      ${camposQuemFaz(p, i, state.colaboradores)}</div>`).join("");
     for (const linha of lista.querySelectorAll("[data-pausa-extra]")) {
       const i = Number(linha.dataset.pausaExtra);
       for (const campo of linha.querySelectorAll("[data-pausa-campo]"))
         campo.onchange = () => {
           state.pausasExtras[i][campo.dataset.pausaCampo] = campo.dataset.pausaCampo === "duracao" ? Number(campo.value) : campo.value;
           salvar(); renderPausasExtras();
+        };
+      for (const box of linha.querySelectorAll("[data-pausa-dia]"))
+        box.onchange = () => {
+          if (!marcarDiaPausa(state.pausasExtras[i], Number(box.dataset.pausaDia), box.checked)) { box.checked = true; return; }
+          salvar();
+        };
+      const quem = linha.querySelector("[data-pausa-quem]");
+      for (const box of linha.querySelectorAll("[data-pausa-quem-colab]"))
+        box.onchange = () => {
+          if (!marcarQuemFaz(state.pausasExtras[i], box.dataset.pausaQuemColab, box.checked, state.colaboradores)) { box.checked = true; return; }
+          quem.querySelector("summary span").textContent = textoQuemFaz(state.pausasExtras[i], state.colaboradores);
+          salvar();
         };
       linha.querySelector("[data-pausa-remover]").onclick = () => { state.pausasExtras.splice(i, 1); salvar(); renderPausasExtras(); };
     }
@@ -286,7 +306,7 @@ export function createJornadaFolgasUI({
       const aviso = document.getElementById("pausas-contagem-aviso");
       aviso.className = `text-xs mb-3 ${contagem.value === "fora" ? "text-amber-800" : "text-slate-500"}`;
       aviso.textContent = contagem.value === "fora"
-        ? "A saída avança o tempo das pausas. Quando o funcionamento não permite sair depois, o almoço diminui antes, até o mínimo legal (1h, ou o reduzido do ACT/CCT). Atenção: pausa que não conta como trabalho precisa estar prevista em acordo ou convenção coletiva; sem isso, a Súmula 118 do TST a considera tempo à disposição e ela deve ser paga."
+        ? "A saída avança o tempo das pausas, até o fechamento. Quando o funcionamento não permite sair depois, o almoço diminui antes, até o mínimo legal (1h, ou o reduzido do ACT/CCT); o que ainda não couber sai das horas do dia e aparece como carga a completar. Atenção: pausa que não conta como trabalho precisa estar prevista em acordo ou convenção coletiva; sem isso, a Súmula 118 do TST a considera tempo à disposição e ela deve ser paga."
         : "Pausa dada pela empresa e não prevista em lei conta como tempo trabalhado (Súmula 118 do TST): não reduz as horas nem muda a saída.";
     }
     const quem = document.getElementById("pausas-extras-quem");

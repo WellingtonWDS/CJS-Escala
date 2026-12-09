@@ -80,8 +80,29 @@ module.exports = async function ({ browser, baseURL }) {
     assert.equal(await page.locator('details[data-pausas-colab="2"]').getAttribute("open"), "", "o cartão continua aberto");
     await page.locator('details[data-pausas-colab="3"] [data-pausa-colab-modo]').selectOption("empresa", { force: true });
     assert.equal((await salvo()).colaboradores.find((c) => c.id === 3).semPausasExtras, undefined, "volta a seguir a empresa");
+    // Dias da semana no horário próprio: sem a pausa no sábado.
+    await page.locator('details[data-pausas-colab="2"] [data-pausa-colab-linha="0"] label[title="Sáb"]').click();
+    assert.deepEqual((await salvo()).colaboradores.find((c) => c.id === 2).pausasExtras[0].dias, [0, 1, 2, 3, 4, 5]);
+    // Aba Jornada: dias e quem faz cada pausa da empresa.
+    await page.locator('[data-etapa-link="sec-jornada"]').click();
+    await irParaEtapa(page, '[data-pausa-extra="0"]');
+    const linha = page.locator('[data-pausa-extra="0"]');
+    await linha.locator('label[title="Sáb"]').click();
+    await linha.locator('label[title="Dom"]').click();
+    assert.deepEqual((await salvo()).pausasExtras[0].dias, [1, 2, 3, 4, 5]);
+    await linha.locator('label[title="Dom"]').click();
+    await linha.locator('label[title="Sáb"]').click();
+    assert.equal((await salvo()).pausasExtras[0].dias, undefined, "todos os dias de novo");
+    await linha.locator("[data-pausa-quem] summary").click();
+    await linha.locator('[data-pausa-quem-colab="1"]').uncheck();
+    assert.deepEqual((await salvo()).pausasExtras[0].colaboradores, [2, 3]);
+    assert.match(await linha.locator("[data-pausa-quem] summary").textContent(), /Pessoa 2, Pessoa 3/);
+    await linha.locator('[data-pausa-quem-colab="2"]').uncheck();
+    await linha.locator('[data-pausa-quem-colab="3"]').click();
+    assert.equal(await linha.locator('[data-pausa-quem-colab="3"]').isChecked(), true, "ao menos uma pessoa");
+    assert.deepEqual((await salvo()).pausasExtras[0].colaboradores, [3]);
     assert.deepEqual(errors, []);
-    console.log("OK: pausas além do almoço — cadastro na Jornada, quem não tem, persistência, remoção, pausa no card, pausas fora da jornada e horários próprios no colaborador");
+    console.log("OK: pausas além do almoço — cadastro na Jornada, quem não tem, persistência, remoção, pausa no card, pausas fora da jornada e horários próprios no colaborador, dias da semana e quem faz cada pausa");
   } finally {
     await context.close();
   }

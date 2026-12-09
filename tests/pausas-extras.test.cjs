@@ -116,3 +116,85 @@ test("relatórios dizem quando as pausas não contam como trabalho", () => {
   assert.equal(rel.pausasForaDaJornada, true);
   assert.match(gerarCsv(s.conversao.proposta.config), /Pausas além do almoço \(não contam como trabalho\)/);
 });
+
+test("pausas por dia da semana e por colaborador (aba Jornada)", () => {
+  const cfg = { pausasExtras: [
+    { inicio: "09:00", duracao: 15, dias: [1, 2, 3, 4, 5] },
+    { inicio: "15:00", duracao: 15, colaboradores: [2] },
+    { inicio: "10:00", duracao: 10, dias: [6], colaboradores: [1, 3] },
+  ] };
+  assert.deepEqual(px.pausasConfiguradas(cfg, { id: 1 }, 2), [[540, 555]]);
+  assert.deepEqual(px.pausasConfiguradas(cfg, { id: 1 }, 6), [[600, 610]]);
+  assert.deepEqual(px.pausasConfiguradas(cfg, { id: 2 }, 2), [[540, 555], [900, 915]]);
+  assert.deepEqual(px.pausasConfiguradas(cfg, { id: 2 }, 6), [[900, 915]]);
+  // Sem o dia (lista geral), todas as do colaborador.
+  assert.deepEqual(px.pausasConfiguradas(cfg, { id: 3 }), [[540, 555], [600, 610]]);
+  assert.equal(px.textoDiasPausa(cfg.pausasExtras[0]), "seg a sex");
+  assert.equal(px.textoDiasPausa({ dias: [1, 3, 5] }), "seg, qua e sex");
+  assert.equal(px.textoDiasPausa({}), "");
+  // Horários próprios também por dia.
+  assert.deepEqual(px.pausasConfiguradas(cfg, { id: 2, pausasExtras: [{ inicio: "08:30", duracao: 15, dias: [6] }] }, 3), []);
+});
+
+test("o almoço não cobre nem encosta nas pausas: vai para o início mais próximo", () => {
+  const d = { status: "T", entradaMin: 480, saidaMin: 1080, intervaloMin: 60, intervaloInicioMin: 840, intervaloFimMin: 900,
+    pausasExtrasCfg: [[510, 525], [900, 915]], jornadaAplicada: { entrada: "08:00", intInicio: "14:00", intFim: "15:00", saida: "18:00" } };
+  assert.equal(px.pausasPerdidasPeloAlmoco(d), 1);
+  assert.equal(px.afastarAlmocoDasPausas(d, [660, 720, 780, 840]), true);
+  assert.equal(d.intervaloInicioMin, 780);
+  assert.equal(d.jornadaAplicada.intInicio, "13:00");
+  assert.equal(px.pausasDoDia(d).length, 2);
+  assert.equal(px.afastarAlmocoDasPausas(d, [840]), false, "sem conflito, fica onde está");
+});
+
+/* Loja das 8h às 18h (sábado até 13h) com pausas de 15 min de cada vendedora, fora da
+ * jornada, 1h de almoço e sábado com 30 min. A proposta mantém todas as pausas, não
+ * passa do fechamento e as horas batem com entrada, saída, almoço e pausas. */
+test("proposta com pausas fora da jornada: todas as pausas visíveis e saída até o fechamento", () => {
+  const s = base(new Date(2026, 10, 1));
+  Object.assign(s, {
+    diasTrabalho: [1, 2, 3, 4, 5, 6], folgaDiasPermitidos: [1, 2, 3, 4, 5], horarioPorDia: true,
+    jornada: { entrada: "08:00", intInicio: "18:00", intFim: "18:00", saida: "18:00" },
+    jornadaPorDia: { 6: { entrada: "08:00", intInicio: "13:00", intFim: "13:00", saida: "13:00" } },
+    janelasAlmoco: [{ inicio: "11:00", fim: "14:00" }], duracaoAlmoco: 60, duracaoAlmocoPorDia: { 6: 30 },
+    pausasContagem: "fora", coberturaAtiva: true, feriados: [],
+    instrumentoCompensacao: "acordo_individual", acordoIndividual: { compensacao: true, limiteDiario: 10 },
+    demandasCobertura: [
+      { id: 1, funcao: "Vendas", inicio: "08:00", fim: "18:00", minimo: 2, diasSemana: [1, 2, 3, 4, 5], incluirFeriados: false },
+      { id: 2, funcao: "Vendas", inicio: "08:00", fim: "13:00", minimo: 2, diasSemana: [6], incluirFeriados: false },
+    ],
+  });
+  const horarios = [["08:30", "15:00"], ["08:45", "15:15"], ["09:00", "15:30"]];
+  s.colaboradores = horarios.map(([m, t], i) => ({ id: i + 1, nome: `V${i + 1}`, sexo: "feminino", cargo: "Vendas", horasSemana: 44,
+    pausasExtras: [{ inicio: m, duracao: 15 }, { inicio: t, duracao: 15 }] }));
+  const r = converter(s, { periodo: "2026-12", fase: "transicao42", folgas: "distribuir", prioridade: "carga", ajusteCarga: "intervalo", consecutiva: 0 });
+  const dias = r.proposta.config.escalaGerada.resultado.flatMap((p) => p.dias).filter(trabalha);
+  assert.ok(dias.length);
+  for (const d of dias) {
+    const fecha = d.weekday === 6 ? 780 : 1080;
+    assert.ok(d.saidaMin <= fecha, `${d.data}: saída ${d.saidaMin} depois do fechamento`);
+    assert.equal(px.pausasPerdidasPeloAlmoco(d), 0, `${d.data}: o almoço tirou uma pausa`);
+    const pausas = px.minutosPausasDoDia(d);
+    assert.equal(pausas, px.minutosPausasDoDia(d, [[d.entradaMin, d.saidaMin]]), `${d.data}: pausa sumiu`);
+    assert.equal(d.saidaMin - d.entradaMin - d.intervaloMin - pausas, Math.round(d.horas * 60), `${d.data}: horas não batem`);
+  }
+  // Dias úteis com as duas pausas; no sábado (até 13h) só cabe a da manhã.
+  assert.ok(dias.filter((d) => d.weekday !== 6).every((d) => px.pausasDoDia(d).length === 2));
+  assert.ok(dias.filter((d) => d.weekday === 6).every((d) => px.pausasDoDia(d).length === 1));
+});
+
+test("carga pelos horários desconta as pausas que não contam como trabalho, nos dias em que ocorrem", async () => {
+  const { atualizarPerfilDominio } = await import("../assets/js/import/dominio.js");
+  const dia = (entrada, intInicio, intFim, saida) => ({ status: "trabalho", jornada: { entrada, intInicio, intFim, saida } });
+  const c = { id: 1, nome: "V1", cargo: "Vendas", horasSemana: 44, pausasExtras: [{ inicio: "08:30", duracao: 15 }, { inicio: "15:00", duracao: 15 }],
+    quadroDominio: { tipo: "semanal", ciclo: {}, semana: { 0: { status: "folga" },
+      ...Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, dia("08:00", "10:00", "11:30", "18:00")])), 6: dia("08:00", "10:45", "11:45", "13:00") } } };
+  const config = { pausasContagem: "fora" };
+  atualizarPerfilDominio(c, { pausasContagem: "dentro" });
+  assert.equal(c.horasSemana, 46.5, "contando como trabalho, nada muda");
+  atualizarPerfilDominio(c, config);
+  assert.equal(c.horasSemana, 43.75);
+  for (const p of c.pausasExtras) p.dias = [1, 2, 3, 4, 5];
+  atualizarPerfilDominio(c, config);
+  assert.equal(c.horasSemana, 44, "sem pausas no sábado");
+});

@@ -6,6 +6,7 @@ import { violacoesDia } from "./restricoes.js";
 export { faixaInicioIntervalo } from "./politica-intervalo.js";
 import { iniciosIntervalo } from "./politica-intervalo.js";
 import { intervaloMinimo } from "./ec141.js";
+import { pausasPerdidasPeloAlmoco } from "./pausas-extras.js";
 
 export function* alternativasIntervalo(c, d, config) {
   if (
@@ -22,8 +23,11 @@ export function* alternativasIntervalo(c, d, config) {
     violacoesDia(c, d).length
   )
     return;
+  const perdidas = pausasPerdidasPeloAlmoco(d);
   for (const pausa of iniciosIntervalo(d, config)) {
     if (pausa === d.intervaloInicioMin) continue;
+    // O almoço não tira pausas do dia (com pausas fora da jornada, a saída já conta com elas).
+    if (pausasPerdidasPeloAlmoco({ ...d, intervaloInicioMin: pausa, intervaloFimMin: pausa + d.intervaloMin }) > perdidas) continue;
     yield {
       ...d,
       intervaloInicioMin: pausa,

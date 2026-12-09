@@ -1020,3 +1020,17 @@ html[data-theme="dark"] .ajustes-resultado-corpo { border-color: #3b4e66; }
 .sel-massa button { padding: 3px 10px !important; min-height: 28px; border: 1px solid #cbd5e1 !important; border-radius: 999px !important; background: #fff !important; color: #1e3a5f !important; font-size: 12px !important; font-weight: 600; cursor: pointer; width: auto !important; margin: 0 !important; box-shadow: none !important; }
 .sel-massa button:hover { border-color: #167455 !important; color: #167455 !important; }
 html[data-theme="dark"] .sel-massa button { background: #101b29 !important; color: #d3deea !important; border-color: #3b4e66 !important; }
+/* Pausas além do almoço: dias da semana e quem faz cada pausa. */
+.pausa-linha { border-bottom: 1px dashed #dbe4ef; padding-bottom: 8px; }
+.pausa-linha:last-child { border-bottom: 0; }
+.pausa-dias { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pausa-dias-opcoes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pausa-dias-opcoes label { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.pausa-dias-opcoes input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pausa-dias-opcoes span { display: inline-block; min-width: 38px; padding: 6px 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; font-weight: 600; text-align: center; color: #64748b; background: #fff; }
+.pausa-dias-opcoes input:checked + span { background: #167455; border-color: #167455; color: #fff; }
+.pausa-dias-opcoes input:focus-visible + span { outline: 2px solid #1e3a5f; outline-offset: 2px; }
+.pausa-quem { margin-top: 6px; }
+html[data-theme="dark"] .pausa-linha { border-color: #3b4e66; }
+html[data-theme="dark"] .pausa-dias-opcoes span { background: #101b29; border-color: #3b4e66; color: #b1bfd2; }
+html[data-theme="dark"] .pausa-dias-opcoes input:checked + span { background: #1f8a66; border-color: #1f8a66; color: #fff; }
