@@ -198,3 +198,28 @@ test("carga pelos horários desconta as pausas que não contam como trabalho, no
   atualizarPerfilDominio(c, config);
   assert.equal(c.horasSemana, 44, "sem pausas no sábado");
 });
+
+test("pausas também no quadro da escala, no CSV da escala fixa e no horário do termo aditivo", async () => {
+  const { gerarCsvFixo } = await import("../assets/js/export/csv-fixo.js");
+  const { montarTermosAditivos } = await import("../assets/js/export/termo-aditivo.js");
+  const s = loja(true);
+  s.conversao = converter(s, op);
+  // Quadro (PDF): a célula do dia traz as pausas de quem as faz.
+  const rel = preparar(s, { proposta: true });
+  assert.ok(rel.pessoas.find((p) => p.id === 1).quadro.some((c) => /\nPausas 09:30–09:45/.test(c.texto)));
+  assert.ok(rel.pessoas.find((p) => p.id === 4).quadro.every((c) => !/Pausas/.test(c.texto)));
+  // CSV da escala fixa: coluna de pausas.
+  const f = loja(true);
+  Object.assign(f, { modeloEscala: "fixa", dataReferenciaFixa: "2027-02-03" });
+  const csv = gerarCsvFixo(converter(f, { ...op, modeloEscala: "fixa" }).proposta.config);
+  assert.match(csv, /Pausas além do almoço \(contam como trabalho\)/);
+  assert.match(csv, /09:30–09:45/);
+  // Termo aditivo: as pausas constam da coluna Intervalo e da cláusula de horário.
+  const { termos } = montarTermosAditivos(s);
+  const t1 = termos.find((t) => t.horario.some((h) => /pausas? /.test(h.intervalo)));
+  assert.ok(t1, "termo com pausas no horário");
+  assert.match(t1.horario.map((h) => h.intervalo).join(" "), /09:30 às 09:45/);
+  assert.match(t1.clausulas.find((c) => c.id === "horario").texto, /computadas na jornada/);
+  const t4 = termos.find((t) => t.nome === "P4");
+  if (t4) assert.ok(t4.horario.every((h) => !/pausa/.test(h.intervalo)));
+});

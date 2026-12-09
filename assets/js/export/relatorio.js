@@ -100,7 +100,7 @@ export function prepararRelatorio(
           // Trechos em outra função (habilitação ou folguista): linha de cobertura no quadro.
           cobertura: coberturaOutraFuncao(r.colaborador, d),
           texto: t
-            ? `${horarioComDia(d.entradaMin)}–${horarioComDia(d.saidaMin)}${d.intervaloInicioMin != null ? `\nInt. ${horarioComDia(d.intervaloInicioMin)}–${horarioComDia(d.intervaloFimMin)}` : ""}${d.status === "FE" ? "\nFeriado" : ""}`
+            ? `${horarioComDia(d.entradaMin)}–${horarioComDia(d.saidaMin)}${d.intervaloInicioMin != null ? `\nInt. ${horarioComDia(d.intervaloInicioMin)}–${horarioComDia(d.intervaloFimMin)}` : ""}${textoPausasDoDia(d) ? `\nPausas ${textoPausasDoDia(d)}` : ""}${d.status === "FE" ? "\nFeriado" : ""}`
             : situacao,
         };
       }),

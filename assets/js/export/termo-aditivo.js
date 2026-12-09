@@ -7,6 +7,7 @@ import { diasDoModelo } from "../domain/modelo-escala.js";
 import { instrumentoValido, acordoIndividualValido } from "../domain/ec141.js";
 import { dateFromKey, getMonday, isoDate, horarioComDia } from "../domain/datas-horas.js";
 import { formatCnpj } from "../shared/empresas.js";
+import { pausasDoDia } from "../domain/pausas-extras.js";
 
 export const AVISO_TERMO = "Modelo de referência gerado pelo Reescala a partir da proposta 5×2. Não é parecer jurídico: confira o texto com a assessoria jurídica e contábil, a convenção ou o acordo coletivo da categoria e os dados do contrato antes da assinatura. Salário e fundamento da distribuição diária devem ser preenchidos pelo escritório.";
 const NOMES = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
@@ -126,7 +127,10 @@ export function montarTermosAditivos(state, { empresa = "", servidor = null, cla
     // Grupos de dias com o mesmo horário.
     const grupos = new Map();
     for (const d of trabalho) {
-      const intervalo = d.intervaloInicioMin != null ? `${horarioComDia(d.intervaloInicioMin)} às ${horarioComDia(d.intervaloFimMin)}` : "sem intervalo";
+      // Pausas além do almoço (aba Jornada) também constam do horário contratado.
+      const pausas = pausasDoDia(d).map(([a, b]) => `${horarioComDia(a)} às ${horarioComDia(b)}`);
+      const intervalo = (d.intervaloInicioMin != null ? `${horarioComDia(d.intervaloInicioMin)} às ${horarioComDia(d.intervaloFimMin)}` : "sem intervalo") +
+        (pausas.length ? `; pausa${pausas.length > 1 ? "s" : ""} ${pausas.join(" e ")}` : "");
       const k = [horarioComDia(d.entradaMin), intervalo, horarioComDia(d.saidaMin)].join("|");
       if (!grupos.has(k)) grupos.set(k, { dias: [], entrada: horarioComDia(d.entradaMin), intervalo, saida: horarioComDia(d.saidaMin), minutos: Math.round(d.horas * 60) });
       grupos.get(k).dias.push(d.weekday);
@@ -148,7 +152,13 @@ export function montarTermosAditivos(state, { empresa = "", servidor = null, cla
       : contratoMin <= 40 * 60
         ? `Fica mantida a duração contratual de ${horas(contratoMin)} semanais, sem redução proporcional, nos termos do art. 4º da Emenda Constitucional nº 141, aplicando-se o repouso semanal previsto neste termo.`
         : `Fica mantida a duração contratual de ${horas(contratoMin)} semanais, compatível com o limite de ${limite} horas semanais vigente a partir de ${inicioVigencia}, aplicando-se o repouso semanal previsto neste termo.`);
-    add("horario", `O EMPREGADO cumprirá o seguinte horário de trabalho:${padrao.variavel ? " Os dias de trabalho e de repouso poderão variar conforme a escala mensal informada previamente ao EMPREGADO, observados os limites deste termo." : ""}`);
+    const comPausas = trabalho.some((d) => pausasDoDia(d).length);
+    const pausasFora = comPausas && trabalho.some((d) => d.pausasNaoComputadas && pausasDoDia(d).length);
+    add("horario", `O EMPREGADO cumprirá o seguinte horário de trabalho:${padrao.variavel ? " Os dias de trabalho e de repouso poderão variar conforme a escala mensal informada previamente ao EMPREGADO, observados os limites deste termo." : ""}${comPausas
+      ? pausasFora
+        ? " As pausas indicadas na coluna Intervalo não são computadas na jornada, conforme previsão em acordo ou convenção coletiva aplicável."
+        : " As pausas indicadas na coluna Intervalo, além do intervalo para repouso e alimentação, são computadas na jornada de trabalho."
+      : ""}`);
     add("repouso", padrao.variavel || !folgas.length
       ? "O EMPREGADO terá 2 (dois) dias de repouso semanal remunerado, sendo um deles preferencialmente aos domingos, conforme a escala informada previamente."
       : `O EMPREGADO terá 2 (dois) dias de repouso semanal remunerado, sendo um deles preferencialmente aos domingos, fixados em: ${listaDias(folgas)}.`);
