@@ -1,5 +1,5 @@
 import { pausasConfiguradas, pausasForaDaJornada, minutosPausasDoDia, afastarAlmocoDasPausas } from "./pausas-extras.js";
-import { planejamento5x2, pausaMinimaPlanejada, funcionamentoDoDia, margensForaHorario } from "./janelas-planejamento.js";
+import { planejamento5x2, pausaMinimaDoDia, funcionamentoDoDia, margensForaHorario } from "./janelas-planejamento.js";
 import { analisarRateioSemanal } from "./rateio-semanal.js";
 import { ajustarIntervaloDaProposta, iniciosIntervalo } from "./politica-intervalo.js";
 import { apurarSemana } from "./resumo-semanal.js";
@@ -511,7 +511,7 @@ export function createGerador(state, jornada, feriados, validacao) {
       if (limite <= d.entradaMin) limite += 1440;
       const cabe = limite - d.entradaMin - Math.round(d.horas * 60);
       if (cabe < pausa) {
-        const reduzida = Math.max(pausaMinimaPlanejada(pausa, intervaloMinimo(state, d.data)), cabe);
+        const reduzida = Math.max(pausaMinimaDoDia(state, d.data, pausa), cabe);
         if (reduzida < pausa) { d.intervaloReduzido = { de: pausa, para: reduzida }; pausa = reduzida; }
       }
     }

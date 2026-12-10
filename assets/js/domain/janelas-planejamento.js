@@ -3,6 +3,7 @@ import { normalizarJornada, timeToMin } from "./datas-horas.js";
 import { janelaPermitida } from "./restricoes.js";
 import { habilitadoPara } from "./funcoes.js";
 import { folgasLiberadas } from "./perfil-dominio.js";
+import { duracaoAlmocoEmpresa, duracaoIntervaloDoDia } from "./politica-intervalo.js";
 
 export const planejamento5x2 = c => !!c.aplicarProposta5x2;
 
@@ -64,6 +65,25 @@ export function margensForaHorario(config, colaborador = null) {
  * pode ser reduzida até 1h (art. 71 da CLT), nunca abaixo disso. */
 export const pausaMinimaPlanejada = (intervalo, minimo = 60) => (intervalo > minimo ? minimo : Math.max(0, intervalo || 0));
 
+/** Duração do almoço definida na aba Jornada para a data (geral ou do dia da semana), ou
+ * null. Na proposta, vale também para o horário individual importado (a Jornada prevalece
+ * sobre a Configuração), exceto no regime preservado, gerado como na escala atual. */
+export function almocoDefinidoNaJornada(config, data) {
+  if (!planejamento5x2(config) || (config.perfilDominioId && config.usarHorasQuadro) || !data) return null;
+  const doDia = duracaoIntervaloDoDia(config, new Date(`${data}T12:00:00Z`).getUTCDay());
+  return doDia !== null ? doDia : duracaoAlmocoEmpresa(config, data);
+}
+
+/** Menor pausa do dia na proposta. Com a duração do almoço definida na aba Jornada, ela é
+ * respeitada: o almoço só é reduzido para completar a carga quando a opção escolhida é
+ * "reduzir o almoço". Sem duração definida, pode cair até o mínimo legal. */
+export function pausaMinimaDoDia(config, data, intervalo) {
+  const minimo = intervaloMinimo(config, data);
+  if (config?.ajusteCargaDiaria !== "intervalo" && almocoDefinidoNaJornada(config, data) !== null)
+    return Math.max(0, intervalo || 0);
+  return pausaMinimaPlanejada(intervalo, minimo);
+}
+
 /** O quadro atual é referência; o funcionamento da empresa é limite rígido.
  * Para completar a carga diária autorizada, a pausa pode ser reduzida até 1h
  * em vez de estender a saída. Restrição individual explícita também limita. */
@@ -117,7 +137,7 @@ export function janelaPlanejada(config, colaborador, dia, fonte, explorar = fals
     if (funcionamento) {
       // Jornada diária realmente necessária: carga da semana em cinco dias, até o limite diário.
       const semanal = Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas);
-      const necessario = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), semanal / 5) * 60) + pausaMinimaPlanejada(j.intervalo, intervaloMinimo(config, dia.data));
+      const necessario = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), semanal / 5) * 60) + pausaMinimaDoDia(config, dia.data, j.intervalo);
       inicio = Math.max(inicio, funcionamento.entrada);
       fim = Math.min(fim, funcionamento.saida);
       // Saída no fechamento: antecipa a entrada dentro do funcionamento (exceto ao

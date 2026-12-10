@@ -4,6 +4,11 @@ Para cadastrar um escritório/empresa com cinco colaboradores e preenchimento fi
 
 Ferramenta para configurar, gerar e revisar escalas de trabalho e comparar a escala atual 6×1 com uma proposta 5×2. A interface e os cálculos usam HTML, CSS e módulos JavaScript nativos no navegador, sem bundler ou compilação do JavaScript da aplicação. A autenticação depende de código no servidor: middleware e função de login na Vercel. Por padrão, os cadastros e as escalas ficam no navegador. O modo individual com PostgreSQL e n8n é opcional e exige a configuração de homologação descrita adiante.
 
+## Almoço definido na Jornada é respeitado — 10/12/2026
+
+- **A carga não reduz o almoço definido:** com a duração do almoço informada na aba Jornada (geral ou por dia, ex.: 1h30 de segunda a quinta, 1h15 na sexta e 15 min no sábado), a proposta repartia a carga por igual entre os dias úteis e, para caber no funcionamento, encurtava o almoço (ex.: 1h26) e antecipava a saída da sexta (18h18). Agora cada dia é preenchido com o almoço definido (ex.: 3 × 9h + 9h15 + 5h45 = 42h, das 8h às 18h30); o almoço só é reduzido até 1h quando a opção escolhida é “reduzir o almoço” (`pausaMinimaDoDia`, `almocoDefinidoNaJornada`).
+- **Também no horário importado:** na proposta, a duração do almoço da Jornada (inclusive a do dia da semana) prevalece sobre o horário individual da Configuração (ex.: almoço de 2h no quadro), como já ocorre com as pausas. O regime preservado continua como no quadro.
+
 ## Pausas por dia e por colaborador — 09/12/2026
 
 - **Dias e quem faz cada pausa** (aba Jornada): cada pausa da empresa tem os dias da semana em que acontece (ex.: sábado sem a pausa da tarde) e quem a faz (toda a equipe ou colaboradores marcados), em `dias` e `colaboradores` da pausa. No cartão do colaborador, “Seguir as da empresa” usa só as pausas marcadas para ele, e os horários próprios também têm dias (`pausasConfiguradas(config, colaborador, diaDaSemana)`; campos em `ui/pausas-campos.js`).

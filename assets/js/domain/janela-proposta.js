@@ -2,7 +2,7 @@ import { janelaPermitida } from "./restricoes.js";
 import { normalizarJornada, minToTime } from "./datas-horas.js";
 import { janelaPlanejada, planejamento5x2 } from "./janelas-planejamento.js";
 import { referenciaDia, intervaloMinimo } from "./ec141.js";
-import { duracaoAlmocoEmpresa } from "./politica-intervalo.js";
+import { duracaoAlmocoEmpresa, duracaoIntervaloDoDia, jornadaComIntervaloDoDia } from "./politica-intervalo.js";
 
 /** Ajusta a janela antes de repartir horas; recortar só depois perde carga que
  * poderia ser alocada nos outros dias. Mantém a duração do intervalo declarado. */
@@ -23,9 +23,17 @@ export function janelaDaProposta(config, colaborador, dia, fonte) {
   }
   let j = normalizarJornada(fonte);
   if (!j) return fonte;
-  // Duração do almoço definida pela empresa (aba Jornada): vale para o horário da
-  // empresa (não para o horário individual importado) nos dias acima de 6h de trabalho.
-  const almoco = planejamento5x2(config) && !config.perfilDominioId && !colaborador?.aContratar ? duracaoAlmocoEmpresa(config, dia.data) : null;
+  // Duração do almoço definida pela empresa (aba Jornada): na proposta, a Jornada
+  // prevalece também sobre o horário individual da Configuração (quadro importado),
+  // nos dias acima de 6h de trabalho. O regime preservado segue o quadro.
+  const jornadaVale = planejamento5x2(config) && !colaborador?.aContratar && !(config.perfilDominioId && config.usarHorasQuadro);
+  // Intervalo diferente em algum dia: no horário da empresa já vem aplicado (conversão);
+  // no horário individual, aplica aqui.
+  if (jornadaVale && config.perfilDominioId) {
+    const doDia = jornadaComIntervaloDoDia(fonte, duracaoIntervaloDoDia(config, dia.weekday), intervaloMinimo(config, dia.data));
+    if (doDia !== fonte) { fonte = doDia; j = normalizarJornada(fonte); }
+  }
+  const almoco = jornadaVale ? duracaoAlmocoEmpresa(config, dia.data) : null;
   const porDiaAlvo = (Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas) / 5) * 60;
   if (almoco && j.intervalo > 0 && j.intervalo !== almoco && porDiaAlvo > 360 && Number(colaborador?.horasSemana) > 0) {
     fonte = { ...fonte, intFim: minToTime(j.intInicio + almoco) };

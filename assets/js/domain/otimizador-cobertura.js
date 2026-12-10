@@ -17,7 +17,7 @@ import { contextoModelo, periodoModelo } from "./modelo-escala.js";
 import { configDoPerfil } from "./perfil-dominio.js";
 import { limiteDiario, intervaloMinimo } from "./ec141.js";
 import { iniciosIntervalo, janelasAlmoco } from "./politica-intervalo.js";
-import { pausaMinimaPlanejada, funcionamentoDoDia } from "./janelas-planejamento.js";
+import { pausaMinimaPlanejada, pausaMinimaDoDia, funcionamentoDoDia } from "./janelas-planejamento.js";
 import { trabalhoDentroDoFuncionamento } from "./funcionamento-empresa.js";
 import { descansoMinimo, repousoDoDia, sequenciasDomingo, regrasDomingo } from "./descanso.js";
 import { bloqueioNaData, janelaPermitida } from "./restricoes.js";
@@ -309,7 +309,7 @@ export function otimizarCobertura(config, escala, ctx) {
     const pausaOriginal = modeloDia.intervaloReduzido?.de ?? modeloDia.intervaloMin ?? 0;
     const funcoes = [...new Set([funcaoDoDia(p.c, modeloDia), ...funcoesDemanda].filter((f) => habilitadoPara(p.c, f)))];
     for (const j of ctx.janelas(config, p.c, base)) {
-      const pMin = pausaMinimaPlanejada(pausaOriginal, intervaloMinimo(config, base.data));
+      const pMin = pausaMinimaDoDia(config, base.data, pausaOriginal);
       const starts = new Set();
       for (let s = j.inicio; s + trabalhoMin + pMin <= j.fim; s += 15) starts.add(s);
       if (modeloDia.entradaMin >= j.inicio) starts.add(modeloDia.entradaMin);

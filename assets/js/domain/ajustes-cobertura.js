@@ -7,7 +7,7 @@ import { configDaEscala } from "./contexto-escala.js";
 import { trabalhoDentroDoFuncionamento, validarFuncionamentoEmpresa } from "./funcionamento-empresa.js";
 import { criarRegistroBusca, explicarResultadoBusca } from "./explicacao-busca.js";
 import { janelasDeclaradas as janelas } from "./disponibilidade.js";
-import { pausaMinimaPlanejada } from "./janelas-planejamento.js";
+import { pausaMinimaPlanejada, pausaMinimaDoDia } from "./janelas-planejamento.js";
 import { otimizarCobertura, limitesCobertura, explicarLimites } from "./otimizador-cobertura.js";
 import { analisarCobertura, normalizarFuncao } from "./cobertura.js";
 import { habilitadoPara, funcaoDoDia, alocarFuncaoNoPeriodo, alocacoesDoDia, semAlocacoesFuncao, minutosEmFuncaoSecundaria } from "./funcoes.js";
@@ -137,9 +137,9 @@ function horario(config, c, base, modelo, inicio, funcao, conferirJanela=true, p
   const trabalho = Math.round(modelo.horas * 60);
   if (conferirJanela && inicio >= 0 && inicio < 1440) {
     // Funcionamento rígido: se não couber, a pausa pode ser reduzida até 1h.
-    const minimo = intervaloMinimo(config, base.data);
-    const janela = janelas(config, c, base).find((j) => inicio >= j.inicio && inicio + trabalho + pausaMinimaPlanejada(pausa, minimo) <= j.fim);
-    if (janela) pausa = Math.min(pausa, Math.max(pausaMinimaPlanejada(pausa, minimo), janela.fim - inicio - trabalho));
+    const minimo = pausaMinimaDoDia(config, base.data, pausa);
+    const janela = janelas(config, c, base).find((j) => inicio >= j.inicio && inicio + trabalho + minimo <= j.fim);
+    if (janela) pausa = Math.min(pausa, Math.max(minimo, janela.fim - inicio - trabalho));
   }
   const duracao = trabalho + pausa;
   if (
