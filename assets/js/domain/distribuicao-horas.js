@@ -1,4 +1,4 @@
-import { planejamento5x2, pausaMinimaDoDia } from "./janelas-planejamento.js";
+import { planejamento5x2, pausaMinimaDoDia, pausaMaximaDoDia } from "./janelas-planejamento.js";
 import { limiteDiarioPlanejado, referenciaDia, intervaloMinimo } from "./ec141.js";
 import { normalizarJornada } from "./datas-horas.js";
 
@@ -42,6 +42,32 @@ export function distribuirCargaPrevista(colaborador, dias, config) {
     Math.round(horas * 60),
     capacidades.reduce((s, c) => s + c, 0),
   );
+  // "Reduzir o almoço (mantém entrada e saída)": cada dia tem como piso o trabalho que cabe
+  // entre a entrada e a saída com o almoço cheio (o definido na Jornada, ou até 2h). A carga
+  // sobe todos os dias até um mesmo nível, sem descer do piso nem passar da capacidade; só o
+  // que passa do piso reduz o almoço. Assim a saída não é antecipada quando a carga cabe
+  // sem mexer no almoço (ex.: segunda com 2h e demais dias com 1h15).
+  if (planejamento5x2(config) && config.ajusteCargaDiaria === "intervalo") {
+    const pisos = previstos.map((d, i) => {
+      const j = normalizarJornada(d.jornadaAplicada || (config.horarioPorDia ? config.jornadaPorDia[d.weekday] || config.jornada : config.jornada));
+      if (!j || !(j.intervalo >= intervaloMinimo(config, d.data))) return 0;
+      const piso = j.saida - j.entrada - pausaMaximaDoDia(config, d.data, j.intervalo);
+      return Math.max(0, Math.min(capacidades[i], Math.ceil(piso - 1e-7)));
+    });
+    const soma = pisos.reduce((s, v) => s + v, 0);
+    if (soma > 0 && soma <= restantes) {
+      const nivel = (L) => capacidades.map((c, i) => Math.min(c, Math.max(pisos[i], L)));
+      const total = (L) => nivel(L).reduce((s, v) => s + v, 0);
+      let L = 0;
+      while (total(L) < restantes) L++;
+      const base = nivel(Math.max(0, L - 1));
+      let sobra = restantes - base.reduce((s, v) => s + v, 0);
+      const topo = nivel(L);
+      for (let i = 0; i < base.length && sobra > 0; i++)
+        if (topo[i] > base[i]) { base[i]++; sobra--; }
+      return new Map(previstos.map((d, i) => [d.data, base[i] / 60]));
+    }
+  }
   let pendentes = previstos.map((_, i) => i);
   while (pendentes.length && restantes > 0) {
     const parcela = Math.floor(restantes / pendentes.length);

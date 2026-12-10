@@ -10,7 +10,7 @@ const trabalha = (d) => ["T", "FE"].includes(d.status);
 /* Loja das 8h às 18h30 (sábado até 14h), almoço de 1h30 definido na Jornada, 1h15 na sexta e
  * 15 min no sábado. 42h = 3 × 9h + 9h15 + 5h45: cada dia cabe exatamente com o almoço definido.
  * A última pessoa tem horário individual importado (almoço de 2h). */
-function loja(ajusteCarga) {
+function loja(ajusteCarga, ajustar = () => {}) {
   const s = base(new Date(2026, 10, 1));
   s.colaboradores = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, nome: `P${i + 1}`, sexo: "feminino", cargo: "Vendedor", horasSemana: 44 }));
   const dia = { status: "trabalho", jornada: { entrada: "08:00", intInicio: "13:00", intFim: "15:00", saida: "18:00" } };
@@ -34,6 +34,7 @@ function loja(ajusteCarga) {
   ];
   s.instrumentoCompensacao = "acordo_individual";
   s.acordoIndividual = { compensacao: true, limiteDiario: 10 };
+  ajustar(s);
   return converter(s, { periodo: "2027-01", fase: "transicao42", folgas: "distribuir", prioridade: "cobertura", ajusteCarga }).proposta.config.escalaGerada;
 }
 const semana = (e) => e.resultado.map((r) => ({ id: r.colaborador.id,
@@ -57,4 +58,36 @@ test("opção reduzir o almoço: a redução continua possível", () => {
   const dias = semana(loja("intervalo")).flatMap((p) => p.dias).filter((d) => d.weekday >= 1 && d.weekday <= 4);
   assert.ok(dias.some((d) => d.intervaloMin < 90));
   assert.ok(dias.every((d) => d.intervaloMin >= 60));
+});
+
+test("reduzir o almoço sem duração definida: mantém entrada e saída e o almoço preenche o dia", () => {
+  const e = loja("intervalo", (s) => { s.duracaoAlmoco = null; s.duracaoAlmocoPorDia = { 6: 15 }; });
+  for (const { id, dias } of semana(e)) {
+    assert.equal(dias.reduce((s, d) => s + d.horas, 0), 42, `P${id}`);
+    for (const d of dias.filter((x) => x.weekday !== 6)) {
+      assert.equal(d.entradaMin, 480, `P${id} ${d.data}`);
+      if (id !== 5) assert.equal(d.saidaMin, 1110, `P${id} ${d.data}`);
+      assert.ok(d.intervaloMin >= 60 && d.intervaloMin <= 120, `P${id} ${d.data}`);
+      assert.equal(d.saidaMin - d.entradaMin - d.intervaloMin, Math.round(d.horas * 60), `P${id} ${d.data}`);
+    }
+  }
+});
+
+test("reduzir o almoço com duração por dia: só reduz se a carga não couber com o almoço definido", () => {
+  const e = loja("intervalo", (s) => { s.duracaoAlmocoPorDia = { 1: 120, 2: 75, 3: 75, 4: 75, 5: 75, 6: 15 }; });
+  for (const { id, dias } of semana(e)) {
+    assert.equal(dias.reduce((s, d) => s + d.horas, 0), 42, `P${id}`);
+    for (const d of dias) {
+      const esperado = d.weekday === 6 ? 15 : d.weekday === 1 ? 120 : 75;
+      // Horário importado até 18h: a carga não cabe na saída atual; a saída avança dentro do
+      // funcionamento e o almoço fica entre o mínimo legal e o definido.
+      if (id === 5) {
+        assert.ok(d.saidaMin <= (d.weekday === 6 ? 840 : 1110) && d.intervaloMin <= esperado, `P5 ${d.data}`);
+        assert.ok(d.intervaloMin >= (d.weekday === 6 ? 15 : 60), `P5 ${d.data}`);
+        continue;
+      }
+      assert.equal(d.intervaloMin, esperado, `P${id} ${d.data}`);
+      assert.equal(d.saidaMin, d.weekday === 6 ? 840 : 1110, `P${id} ${d.data}`);
+    }
+  }
 });

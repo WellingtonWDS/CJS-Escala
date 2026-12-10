@@ -74,6 +74,14 @@ export function almocoDefinidoNaJornada(config, data) {
   return doDia !== null ? doDia : duracaoAlmocoEmpresa(config, data);
 }
 
+/** Maior almoço do dia na proposta com "reduzir o almoço (mantém entrada e saída)": o
+ * definido na Jornada, ou até 2h (art. 71 da CLT) quando não há duração definida. Nunca
+ * abaixo do almoço do horário de referência. */
+export function pausaMaximaDoDia(config, data, intervalo) {
+  const definido = almocoDefinidoNaJornada(config, data);
+  return Math.max(intervalo || 0, definido !== null ? definido : 120);
+}
+
 /** Menor pausa do dia na proposta. Com a duração do almoço definida na aba Jornada, ela é
  * respeitada: o almoço só é reduzido para completar a carga quando a opção escolhida é
  * "reduzir o almoço". Sem duração definida, pode cair até o mínimo legal. */
@@ -82,6 +90,24 @@ export function pausaMinimaDoDia(config, data, intervalo) {
   if (config?.ajusteCargaDiaria !== "intervalo" && almocoDefinidoNaJornada(config, data) !== null)
     return Math.max(0, intervalo || 0);
   return pausaMinimaPlanejada(intervalo, minimo);
+}
+
+/** Horas por dia nos dias longos quando a semana tem dias curtos que a pessoa sempre
+ * trabalha (fora dos dias em que a folga pode cair, ex.: sábado das 8h às 14h): o que o
+ * dia curto não comporta passa para os demais. 0 quando não há dia curto certo. */
+function porDiaComDiasCurtos(config, colaborador, dia, semanal) {
+  const folgas = config.diasFolgaProposta || config.folgaDiasPermitidos;
+  if (!Array.isArray(folgas) || !folgas.length || !(semanal > 0)) return 0;
+  let curtos = 0, capacidade = 0;
+  for (const w of new Set(config.diasTrabalho || [])) {
+    if (w === dia.weekday || folgas.includes(w)) continue;
+    const j = normalizarJornada(config.horarioPorDia ? config.jornadaPorDia?.[w] || config.jornada : config.jornada);
+    const f = funcionamentoDoDia(config, w, colaborador);
+    if (!j || !f) continue;
+    const cabe = Math.max(0, Math.min(j.saida, f.saida) - Math.max(j.entrada, f.entrada) - j.intervalo) / 60;
+    if (cabe < semanal / 5) { curtos++; capacidade += cabe; }
+  }
+  return curtos && curtos < 5 ? (semanal - capacidade) / (5 - curtos) : 0;
 }
 
 /** O quadro atual é referência; o funcionamento da empresa é limite rígido.
@@ -117,7 +143,8 @@ export function janelaPlanejada(config, colaborador, dia, fonte, explorar = fals
       // Completar a carga no almoço: mantém entrada e saída atuais e reduz o intervalo
       // (mínimo de 1h); só estende a saída se nem assim couber.
       const semanalA = Math.min(Number(colaborador?.horasSemana) || 0, referenciaDia(config, dia.data, colaborador).horas);
-      const precisa = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), semanalA / 5) * 60) + pausaMinimaPlanejada(j.intervalo, intervaloMinimo(config, dia.data));
+      const porDia = Math.max(semanalA / 5, porDiaComDiasCurtos(config, colaborador, dia, semanalA));
+      const precisa = Math.round(Math.min(limiteDiarioPlanejado(config, dia.data, colaborador), porDia) * 60) + pausaMinimaPlanejada(j.intervalo, intervaloMinimo(config, dia.data));
       fim = Math.max(fim, inicio + precisa);
     } else
       fim = Math.max(fim, inicio + Math.round(limiteDiarioPlanejado(config, dia.data, colaborador) * 60) + j.intervalo);

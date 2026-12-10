@@ -1,5 +1,5 @@
 import { pausasConfiguradas, pausasForaDaJornada, minutosPausasDoDia, afastarAlmocoDasPausas } from "./pausas-extras.js";
-import { planejamento5x2, pausaMinimaDoDia, funcionamentoDoDia, margensForaHorario } from "./janelas-planejamento.js";
+import { planejamento5x2, pausaMinimaDoDia, pausaMaximaDoDia, funcionamentoDoDia, margensForaHorario } from "./janelas-planejamento.js";
 import { analisarRateioSemanal } from "./rateio-semanal.js";
 import { ajustarIntervaloDaProposta, iniciosIntervalo } from "./politica-intervalo.js";
 import { apurarSemana } from "./resumo-semanal.js";
@@ -514,6 +514,15 @@ export function createGerador(state, jornada, feriados, validacao) {
         const reduzida = Math.max(pausaMinimaDoDia(state, d.data, pausa), cabe);
         if (reduzida < pausa) { d.intervaloReduzido = { de: pausa, para: reduzida }; pausa = reduzida; }
       }
+    }
+    // "Reduzir o almoço (mantém entrada e saída)": a saída é a do horário do dia; o almoço
+    // ocupa o tempo entre a carga e a saída, até o definido na Jornada (ou 2h).
+    if (state.aplicarProposta5x2 && state.ajusteCargaDiaria === "intervalo" && d.jornadaAplicada && !d.ajusteManual &&
+        !c?.saidaAntecipada && d.horas > 6 && pausa >= intervaloMinimo(state, d.data)) {
+      let limite = timeToMin(d.jornadaAplicada.saida);
+      while (Number.isFinite(limite) && limite <= d.entradaMin) limite += 1440;
+      const sobra = limite - d.entradaMin - Math.round(d.horas * 60);
+      if (sobra > pausa) pausa = Math.min(sobra, pausaMaximaDoDia(state, d.data, intervaloMin(j)));
     }
     // Sair mais cedo (aba Jornada, por colaborador): no dia com almoço, a pausa fica no
     // mínimo legal (1h, ou o reduzido do ACT/CCT) e o dia termina assim que a carga é
