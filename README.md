@@ -701,7 +701,7 @@ O servidor local usa a porta 3000. Para outra porta, use `PORT=3001 npm run dev`
 index.html                      Estrutura e conteúdo da aplicação
 login.html                      Página de entrada
 middleware.js                   Proteção de páginas e recursos na Vercel
-api/auth.js                     Login, consulta da sessão e saída
+api/index.js                    Função única da Vercel (rewrite de /api/*); rotas em server/routes.js
 server/auth.js                  Senha, assinatura e validação das sessões
 assets/css/styles.css           Estilos próprios e impressão
 assets/js/
@@ -897,7 +897,7 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:browser
 
 `npm run build` prepara `dist/` com `index.html`, `login.html`, `assets/` e o leitor Excel local com sua licença. A configuração em `vercel.json` define esse comando e essa pasta para os arquivos estáticos. Não há bundler para os módulos da aplicação: eles são publicados com seus caminhos relativos, e testes e ferramentas de desenvolvimento ficam fora da saída.
 
-A implantação também precisa do middleware da raiz, de `api/auth.js` e do módulo de autenticação em `server/`, processados pela Vercel separadamente dos arquivos estáticos. Publicar somente `dist/` em um servidor estático não reproduz a proteção de acesso. Configure `AUTH_SESSION_SECRET` nos ambientes utilizados e faça novo deploy, conforme [Login e sessão de 12 horas](#login-e-sessão-de-12-horas).
+A implantação também precisa do middleware da raiz, da função `api/index.js` (com o rewrite de `/api/*` do `vercel.json`) e do módulo de autenticação em `server/`, processados pela Vercel separadamente dos arquivos estáticos. Publicar somente `dist/` em um servidor estático não reproduz a proteção de acesso. Configure `AUTH_SESSION_SECRET` nos ambientes utilizados e faça novo deploy, conforme [Login e sessão de 12 horas](#login-e-sessão-de-12-horas).
 
 O Tailwind não é mais carregado por CDN: `npm run build` compila as classes usadas em HTML/JavaScript, gerando `assets/css/utilities.css` e copiando-o para `dist`. `npm run dev` executa esse preparo automaticamente. O arquivo gerado não é versionado; a versão do compilador está fixada no projeto. As fontes do Google continuam opcionais, com fallback local. Os dados permanecem no navegador e na origem do site; mudar o domínio da implantação não transfere o `localStorage` de uma origem para outra.
 
@@ -947,7 +947,7 @@ A aplicação exige a senha compartilhada configurada no servidor. O navegador r
 
 **Antes de publicar na Vercel:** em Settings → Environment Variables, cadastre `AUTH_SESSION_SECRET` com um segredo aleatório de pelo menos 32 caracteres (gere com `openssl rand -hex 32`), nos ambientes usados, e faça um novo deploy. Não use a senha de acesso como segredo e não publique o valor no repositório. Sem essa variável, o acesso em produção fica bloqueado. Trocar o segredo invalida as sessões anteriores. O hash da senha é verificado no servidor; a senha não é enviada nos arquivos públicos. Não configure cache público para páginas protegidas.
 
-`npm run dev` gera um segredo temporário em memória quando a variável não está definida; reiniciar o servidor encerra essas sessões. Para manter sessões locais, exporte a variável antes de iniciar. Os arquivos `.env` são apenas modelo de configuração: o servidor nativo não os carrega automaticamente. O build estático sozinho não fornece autenticação: na hospedagem devem estar ativos o middleware e a função `api/auth.js` da Vercel.
+`npm run dev` gera um segredo temporário em memória quando a variável não está definida; reiniciar o servidor encerra essas sessões. Para manter sessões locais, exporte a variável antes de iniciar. Os arquivos `.env` são apenas modelo de configuração: o servidor nativo não os carrega automaticamente. O build estático sozinho não fornece autenticação: na hospedagem devem estar ativos o middleware e a função `api/index.js` da Vercel.
 
 Validação específica: `node --test tests/auth.test.cjs` e `npm run test:auth:browser`. A suíte anterior de interface usa um servidor de teste sem autenticação para isolar as regressões funcionais; a suíte de autenticação usa o bloqueio real, inclusive nos recursos estáticos.
 

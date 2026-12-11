@@ -6,6 +6,12 @@
   "regions": [
     "arn1"
   ],
+  "rewrites": [
+    {
+      "source": "/api/:rota*",
+      "destination": "/api"
+    }
+  ],
   "headers": [
     {
       "source": "/assets/js/app/(.*)",

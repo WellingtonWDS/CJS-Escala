@@ -1,4 +1,4 @@
-# Registro de implantação — atualizado em 18/11/2026
+# Registro de implantação — atualizado em 11/12/2026
 
 Consultar este registro antes de orientar o operador. Distinguir código disponível, testes locais e resultados informados pelo operador. Não contém senhas, chaves ou identificadores pessoais.
 
@@ -6,6 +6,10 @@ Consultar este registro antes de orientar o operador. Distinguir código dispon�
 
 
 
+
+## Função única na Vercel e login sem variáveis do n8n — 11/12/2026
+
+As dez funções de `api/` viraram uma só (`api/index.js`), com o rewrite `/api/:rota*` → `/api` no `vercel.json`; as rotas continuam em `server/routes.js` e os endereços `/api/...` não mudam. Motivo: o plano Hobby aceita até 12 funções por deploy. O login direto (migração 021) não exige mais `N8N_LOGIN_URL`, `N8N_JWT_SECRET`, `N8N_JWT_ISSUER` e `N8N_JWT_AUDIENCE`; depois de confirmar o login em produção, elas podem ser apagadas da Vercel. Sem migração nem mudança no n8n.
 
 ## Termos de Uso e Privacidade (LGPD) — 01/12/2026
 

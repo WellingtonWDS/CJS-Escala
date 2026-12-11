@@ -139,7 +139,7 @@ test("adaptadores da Vercel aplicam proteção e emitem o cookie de login", asyn
       ).headers.get("cache-control"),
       "private, no-store",
     );
-    const { default: handler } = await import("../api/auth.js");
+    const { default: handler } = await import("../api/index.js");
     const result = {
       headers: {},
       setHeader(name, value) {
@@ -152,6 +152,7 @@ test("adaptadores da Vercel aplicam proteção e emitem o cookie de login", asyn
     await handler(
       {
         method: "POST",
+        url: "/api/auth",
         headers: {
           host: "example.com",
           origin: "https://example.com",
