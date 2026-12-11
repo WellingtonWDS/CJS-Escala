@@ -29,27 +29,26 @@ export function createIdentityService(
   env,
   { fetchImpl = fetch, now = Date.now } = {},
 ) {
-  for (const k of [
-    "N8N_LOGIN_URL",
-    "N8N_SERVICE_SECRET",
-    "N8N_JWT_SECRET",
-    "N8N_JWT_ISSUER",
-    "N8N_JWT_AUDIENCE",
-    "PERSISTENCE_JWT_SECRET",
-  ])
+  // Login direto pelo banco (migração 021): bastam a URL e a chave do PostgREST. O fluxo
+  // antigo pelo n8n só é usado se as quatro variáveis dele estiverem configuradas.
+  for (const k of ["PERSISTENCE_RPC_URL", "PERSISTENCE_JWT_SECRET"])
     if (typeof env[k] !== "string" || !env[k])
       throw new IdentityError("Login individual não configurado.");
+  if (env.PERSISTENCE_JWT_SECRET.length < 32)
+    throw new IdentityError("Chaves de autenticação inválidas.");
+  const n8nLogin = ["N8N_LOGIN_URL", "N8N_JWT_SECRET", "N8N_JWT_ISSUER", "N8N_JWT_AUDIENCE"]
+    .every((k) => typeof env[k] === "string" && env[k]);
   if (
-    env.N8N_JWT_SECRET.length < 32 ||
-    env.PERSISTENCE_JWT_SECRET.length < 32 ||
-    env.N8N_SERVICE_SECRET.length < 32 ||
-    env.N8N_JWT_SECRET === env.PERSISTENCE_JWT_SECRET
+    n8nLogin &&
+    (env.N8N_JWT_SECRET.length < 32 ||
+      typeof env.N8N_SERVICE_SECRET !== "string" ||
+      env.N8N_SERVICE_SECRET.length < 32 ||
+      env.N8N_JWT_SECRET === env.PERSISTENCE_JWT_SECRET)
   )
     throw new IdentityError("Chaves de autenticação inválidas.");
-  const loginUrl = endpoint(
-      env.N8N_LOGIN_URL,
-      env.PERSISTENCE_ALLOW_LOCAL_HTTP,
-    ),
+  const loginUrl = n8nLogin
+      ? endpoint(env.N8N_LOGIN_URL, env.PERSISTENCE_ALLOW_LOCAL_HTTP)
+      : null,
     rpcUrl = endpoint(
       env.PERSISTENCE_RPC_URL,
       env.PERSISTENCE_ALLOW_LOCAL_HTTP,
@@ -137,6 +136,7 @@ export function createIdentityService(
       // conferida aqui, fora da VPS. Sem a migração, segue o fluxo do n8n.
       const direto = await loginDireto(email, password);
       if (direto) return direto;
+      if (!loginUrl) throw new IdentityError("Login indisponível: aplique a migração 021 no banco.");
       let r;
       try {
         r = await fetchImpl(loginUrl, {
@@ -188,7 +188,7 @@ export function createIdentityService(
     try {
       r = await rpc("login_lookup", gateway("login"), { p_email: email });
     } catch (error) {
-      // Função ausente (migração 021 não aplicada): usa o n8n.
+      // Função ausente (migração 021 não aplicada): usa o n8n, se configurado.
       if (error.status === 404 || error.ausente) return null;
       throw error;
     }

@@ -1,5 +1,7 @@
 # Reescala — login individual e homologação
 
+> **Atual:** com a migração `021_login_direto.sql` aplicada, o login é feito direto pelo banco (a senha é conferida no backend) e não passa pelo n8n. `N8N_LOGIN_URL`, `N8N_JWT_SECRET`, `N8N_JWT_ISSUER` e `N8N_JWT_AUDIENCE` só servem ao fluxo antigo abaixo e podem ficar fora da hospedagem. O n8n segue necessário para os e-mails (`N8N_MAIL_URL` e `N8N_SERVICE_SECRET`).
+
 A aplicação já tem login individual, sessão revogável no PostgreSQL, rotas de autenticação/persistência na Vercel e no servidor Node.js e interface de empresas/rascunhos. A ativação depende da configuração abaixo. O login compartilhado continua sendo o padrão; nenhum serviço real foi alterado.
 
 ## 1. Banco e identidade
@@ -36,11 +38,11 @@ Manter inicialmente `AUTH_MODE=shared` e `PERSISTENCE_ENABLED=false`. Preparar a
 | `APP_ORIGIN` | Origem pública completa, sem caminho, como `https://reescala.fintria.com.br`. |
 | `PERSISTENCE_RPC_URL` | URL da instância dedicada de escalas, inclusive seu prefixo se houver. |
 | `PERSISTENCE_JWT_SECRET` | Chave da instância PostgREST de escalas; usada para tokens internos de 60s. |
-| `N8N_LOGIN_URL` | URL pública do novo webhook. Com o Caddy informado, `https://api.fintria.com.br/auth/cjs-login` é reescrito para `/webhook/auth/cjs-login` no n8n. |
+| `N8N_LOGIN_URL` (só login antigo) | URL pública do novo webhook. Com o Caddy informado, `https://api.fintria.com.br/auth/cjs-login` é reescrito para `/webhook/auth/cjs-login` no n8n. |
 | `N8N_SERVICE_SECRET` | Valor da credencial Header Auth do webhook. |
-| `N8N_JWT_SECRET` | Mesmo valor da chave na nova credencial JWT Auth do n8n. |
-| `N8N_JWT_ISSUER` | `fintria-cjs-identity`, conforme o payload do nó JWT. |
-| `N8N_JWT_AUDIENCE` | `fintria-cjs-login`, conforme o payload do nó JWT. |
+| `N8N_JWT_SECRET` (só login antigo) | Mesmo valor da chave na nova credencial JWT Auth do n8n. |
+| `N8N_JWT_ISSUER` (só login antigo) | `fintria-cjs-identity`, conforme o payload do nó JWT. |
+| `N8N_JWT_AUDIENCE` (só login antigo) | `fintria-cjs-login`, conforme o payload do nó JWT. |
 
 Depois de validar o novo fluxo e as migrações, ativar o modo de homologação com `AUTH_MODE=n8n` e `PERSISTENCE_ENABLED=true`. O formulário passa a exigir e-mail e senha. Não há fallback para a senha compartilhada se o n8n ou o banco falhar. A chave de assinatura de identidade nunca é a chave de RPC; a aplicação rejeita essa reutilização.
 

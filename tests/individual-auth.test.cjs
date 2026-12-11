@@ -246,10 +246,13 @@ test("sessão revogada ou serviço indisponível não são tratados como autenti
 test("modo n8n mal configurado falha fechado e não usa a senha compartilhada", async () => {
   const r = await auth(
     request({ email: "a@example.test", password: "correct" }),
-    { ...env, N8N_JWT_SECRET: "" },
+    { ...env, PERSISTENCE_JWT_SECRET: "" },
     now,
   );
   assert.equal(r.status, 503);
+  // n8n incompleto com chave curta continua recusado.
+  const curta = await auth(request({ email: "a@example.test", password: "correct" }), { ...env, N8N_JWT_SECRET: "curta" }, now);
+  assert.equal(curta.status, 503);
   const config = await auth(
     new Request("https://escala.example/api/auth?config=1"),
     env,
@@ -286,4 +289,25 @@ test("login direto (migração 021): confere a senha no backend, sem n8n e sem e
     assert.equal(r.status, 401);
     assert.match((await r.json()).error, /E-mail ou senha inválidos/);
   }
+});
+
+test("login direto funciona sem as variáveis de login do n8n; sem a migração 021, avisa", async () => {
+  const bcrypt = require("bcryptjs");
+  const hash = bcrypt.hashSync("correct-pass", 4);
+  const provider = "70000000-0000-4000-8000-000000000002";
+  const semN8n = { ...env };
+  for (const k of ["N8N_LOGIN_URL", "N8N_JWT_SECRET", "N8N_JWT_ISSUER", "N8N_JWT_AUDIENCE"]) delete semN8n[k];
+  const fetchImpl = async (url, opts) => {
+    if (url.endsWith("/login_lookup")) return Response.json({ found: true, userId: provider, hash });
+    return upstream("unused", [])(url, opts);
+  };
+  const ok = await auth(request({ email: "user@example.test", password: "correct-pass" }), semN8n, now, { fetchImpl });
+  assert.equal(ok.status, 200);
+  const semMigracao = async (url, opts) => {
+    if (url.endsWith("/login_lookup")) return Response.json({ code: "PGRST202" }, { status: 404 });
+    return upstream("unused", [])(url, opts);
+  };
+  const r = await auth(request({ email: "user@example.test", password: "correct-pass" }), semN8n, now, { fetchImpl: semMigracao });
+  assert.equal(r.status, 503);
+  assert.match((await r.json()).error, /migração 021/);
 });
